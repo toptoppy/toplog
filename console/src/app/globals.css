@@ -10,6 +10,12 @@
     --astryx-canvas: #f4f4f6;
     --astryx-card: #ffffff;
     --astryx-border: rgba(0, 0, 0, 0.08);
+    /* The console UI is light-only. Without this, the Astryx theme's
+       light-dark() variables resolve against the OS preference, and in OS
+       dark mode base element text (p, h1-h6, small) renders white on the
+       light surfaces (invisible text). `data-theme="light"` on <html>
+       enforces light color-scheme; this is a defensive fallback. */
+    color-scheme: light;
   }
 
   body {

@@ -53,6 +53,9 @@ services:
       - "8080:8080"
     env_file:
       - .env.app
+      # Local AI secrets (OPENROUTER_API_KEY / AI_MODEL); optional, gitignored.
+      - path: .env.ai.local
+        required: false
     environment:
       DATABASE_URL: jdbc:postgresql://db:5432/${DB_NAME:-blogdb}
       DATABASE_USER: ${DB_USER:-postgres}
