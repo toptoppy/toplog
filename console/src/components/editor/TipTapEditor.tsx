@@ -38,6 +38,11 @@ import {
   Check,
   Compass,
 } from 'lucide-react'
+import { Button } from '@astryxdesign/core/Button'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
+import { Spinner } from '@astryxdesign/core/Spinner'
+import { ToggleButton } from '@astryxdesign/core/ToggleButton'
 
 interface TipTapEditorProps {
   content: string
@@ -297,8 +302,8 @@ export default function TipTapEditor({
 
   if (!editor) {
     return (
-      <div className="flex h-64 items-center justify-center border border-zinc-200 rounded-xl bg-white">
-        <div className="h-6 w-6 animate-spin rounded-full border-2 border-zinc-400 border-t-zinc-900"></div>
+      <div className="flex h-64 items-center justify-center border border-zinc-200 rounded-element bg-white">
+        <Spinner size="md" aria-label="Loading editor" />
       </div>
     )
   }
@@ -343,7 +348,7 @@ export default function TipTapEditor({
     }
   }
 
-  // Floating Selection Bubble Menu
+  // Floating Selection Bubble Menu (dark floating overlay, custom by design)
   const floatingBubbleMenu =
     bubblePos && activeTab === 'edit' ? (
       isImageSelected ? (
@@ -534,130 +539,106 @@ export default function TipTapEditor({
   const toolbarContent = (
     <div className="flex flex-wrap items-center justify-between gap-1 border-b border-zinc-200/80 bg-zinc-50/70 p-2 text-zinc-600">
       <div className="flex flex-wrap items-center gap-1">
-        <button
-          type="button"
-          onClick={() => editor.chain().focus().toggleBold().run()}
-          className={`rounded p-1.5 hover:bg-zinc-200/80 transition ${
-            editor.isActive('bold') ? 'bg-zinc-200 text-zinc-900 font-bold' : ''
-          }`}
-          title="Bold (Cmd+B)"
-        >
-          <Bold className="h-4 w-4" />
-        </button>
+        <ToggleButton
+          label="Bold (Cmd+B)"
+          isIconOnly
+          size="sm"
+          isPressed={editor.isActive('bold')}
+          icon={<Bold className="h-4 w-4" />}
+          onPressedChange={() => editor.chain().focus().toggleBold().run()}
+        />
 
-        <button
-          type="button"
-          onClick={() => editor.chain().focus().toggleItalic().run()}
-          className={`rounded p-1.5 hover:bg-zinc-200/80 transition ${
-            editor.isActive('italic') ? 'bg-zinc-200 text-zinc-900 font-bold' : ''
-          }`}
-          title="Italic (Cmd+I)"
-        >
-          <Italic className="h-4 w-4" />
-        </button>
+        <ToggleButton
+          label="Italic (Cmd+I)"
+          isIconOnly
+          size="sm"
+          isPressed={editor.isActive('italic')}
+          icon={<Italic className="h-4 w-4" />}
+          onPressedChange={() => editor.chain().focus().toggleItalic().run()}
+        />
 
-        <button
-          type="button"
-          onClick={() => editor.chain().focus().toggleStrike().run()}
-          className={`rounded p-1.5 hover:bg-zinc-200/80 transition ${
-            editor.isActive('strike') ? 'bg-zinc-200 text-zinc-900 font-bold' : ''
-          }`}
-          title="Strikethrough"
-        >
-          <Strikethrough className="h-4 w-4" />
-        </button>
+        <ToggleButton
+          label="Strikethrough"
+          isIconOnly
+          size="sm"
+          isPressed={editor.isActive('strike')}
+          icon={<Strikethrough className="h-4 w-4" />}
+          onPressedChange={() => editor.chain().focus().toggleStrike().run()}
+        />
 
-        <button
-          type="button"
-          onClick={() => editor.chain().focus().toggleCode().run()}
-          className={`rounded p-1.5 hover:bg-zinc-200/80 transition ${
-            editor.isActive('code') ? 'bg-zinc-200 text-zinc-900 font-bold' : ''
-          }`}
-          title="Inline Code"
-        >
-          <Code className="h-4 w-4" />
-        </button>
+        <ToggleButton
+          label="Inline Code"
+          isIconOnly
+          size="sm"
+          isPressed={editor.isActive('code')}
+          icon={<Code className="h-4 w-4" />}
+          onPressedChange={() => editor.chain().focus().toggleCode().run()}
+        />
 
         <div className="h-4 w-px bg-zinc-200 mx-1"></div>
 
-        <button
-          type="button"
-          onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}
-          className={`rounded p-1.5 hover:bg-zinc-200/80 transition ${
-            editor.isActive('heading', { level: 1 }) ? 'bg-zinc-200 text-zinc-900 font-bold' : ''
-          }`}
-          title="Heading 1"
-        >
-          <Heading1 className="h-4 w-4" />
-        </button>
+        <ToggleButton
+          label="Heading 1"
+          isIconOnly
+          size="sm"
+          isPressed={editor.isActive('heading', { level: 1 })}
+          icon={<Heading1 className="h-4 w-4" />}
+          onPressedChange={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}
+        />
 
-        <button
-          type="button"
-          onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
-          className={`rounded p-1.5 hover:bg-zinc-200/80 transition ${
-            editor.isActive('heading', { level: 2 }) ? 'bg-zinc-200 text-zinc-900 font-bold' : ''
-          }`}
-          title="Heading 2"
-        >
-          <Heading2 className="h-4 w-4" />
-        </button>
+        <ToggleButton
+          label="Heading 2"
+          isIconOnly
+          size="sm"
+          isPressed={editor.isActive('heading', { level: 2 })}
+          icon={<Heading2 className="h-4 w-4" />}
+          onPressedChange={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
+        />
 
-        <button
-          type="button"
-          onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
-          className={`rounded p-1.5 hover:bg-zinc-200/80 transition ${
-            editor.isActive('heading', { level: 3 }) ? 'bg-zinc-200 text-zinc-900 font-bold' : ''
-          }`}
-          title="Heading 3"
-        >
-          <Heading3 className="h-4 w-4" />
-        </button>
+        <ToggleButton
+          label="Heading 3"
+          isIconOnly
+          size="sm"
+          isPressed={editor.isActive('heading', { level: 3 })}
+          icon={<Heading3 className="h-4 w-4" />}
+          onPressedChange={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
+        />
 
         <div className="h-4 w-px bg-zinc-200 mx-1"></div>
 
-        <button
-          type="button"
-          onClick={() => editor.chain().focus().toggleBulletList().run()}
-          className={`rounded p-1.5 hover:bg-zinc-200/80 transition ${
-            editor.isActive('bulletList') ? 'bg-zinc-200 text-zinc-900 font-bold' : ''
-          }`}
-          title="Bullet List"
-        >
-          <List className="h-4 w-4" />
-        </button>
+        <ToggleButton
+          label="Bullet List"
+          isIconOnly
+          size="sm"
+          isPressed={editor.isActive('bulletList')}
+          icon={<List className="h-4 w-4" />}
+          onPressedChange={() => editor.chain().focus().toggleBulletList().run()}
+        />
 
-        <button
-          type="button"
-          onClick={() => editor.chain().focus().toggleOrderedList().run()}
-          className={`rounded p-1.5 hover:bg-zinc-200/80 transition ${
-            editor.isActive('orderedList') ? 'bg-zinc-200 text-zinc-900 font-bold' : ''
-          }`}
-          title="Numbered List"
-        >
-          <ListOrdered className="h-4 w-4" />
-        </button>
+        <ToggleButton
+          label="Numbered List"
+          isIconOnly
+          size="sm"
+          isPressed={editor.isActive('orderedList')}
+          icon={<ListOrdered className="h-4 w-4" />}
+          onPressedChange={() => editor.chain().focus().toggleOrderedList().run()}
+        />
 
-        <button
-          type="button"
-          onClick={() => editor.chain().focus().toggleBlockquote().run()}
-          className={`rounded p-1.5 hover:bg-zinc-200/80 transition ${
-            editor.isActive('blockquote') ? 'bg-zinc-200 text-zinc-900 font-bold' : ''
-          }`}
-          title="Blockquote"
-        >
-          <Quote className="h-4 w-4" />
-        </button>
+        <ToggleButton
+          label="Blockquote"
+          isIconOnly
+          size="sm"
+          isPressed={editor.isActive('blockquote')}
+          icon={<Quote className="h-4 w-4" />}
+          onPressedChange={() => editor.chain().focus().toggleBlockquote().run()}
+        />
 
-        <button
-          type="button"
+        <IconButton
+          label="Insert Link"
+          size="sm"
+          icon={<LinkIcon className="h-4 w-4" />}
           onClick={setLink}
-          className={`rounded p-1.5 hover:bg-zinc-200/80 transition ${
-            editor.isActive('link') ? 'bg-zinc-200 text-zinc-900 font-bold' : ''
-          }`}
-          title="Insert Link"
-        >
-          <LinkIcon className="h-4 w-4" />
-        </button>
+        />
 
         <input
           type="file"
@@ -667,62 +648,56 @@ export default function TipTapEditor({
           className="hidden"
         />
 
-        <button
-          type="button"
-          disabled={uploadingImage}
+        <IconButton
+          label="Upload Image"
+          size="sm"
+          isDisabled={uploadingImage}
+          icon={
+            uploadingImage ? (
+              <Spinner size="sm" aria-label="Uploading image" />
+            ) : (
+              <ImageIcon className="h-4 w-4" />
+            )
+          }
           onClick={handleImageClick}
-          className="rounded p-1.5 hover:bg-zinc-200/80 transition flex items-center gap-1 disabled:opacity-50"
-          title="Upload Image"
-        >
-          {uploadingImage ? (
-            <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
-          ) : (
-            <ImageIcon className="h-4 w-4" />
-          )}
-        </button>
+        />
 
-        <button
-          type="button"
+        <IconButton
+          label="Insert Image via URL"
+          size="sm"
+          icon={<Globe className="h-4 w-4 text-zinc-500" />}
           onClick={addImageByUrl}
-          className="rounded p-1.5 hover:bg-zinc-200/80 transition"
-          title="Insert Image via URL"
-        >
-          <Globe className="h-4 w-4 text-zinc-500" />
-        </button>
+        />
 
         {blogId && (
-          <button
-            type="button"
+          <Button
+            label="Open Media Vault"
+            variant="ghost"
+            size="sm"
+            icon={<FolderOpen className="h-4 w-4 text-blue-600" />}
             onClick={() => setShowVaultDrawer(true)}
-            className="rounded p-1.5 hover:bg-zinc-200/80 transition flex items-center gap-1 text-zinc-700 hover:text-blue-600"
-            title="Open Media Vault"
           >
-            <FolderOpen className="h-4 w-4 text-blue-600" />
             <span className="hidden md:inline text-xs font-medium">Vault</span>
-          </button>
+          </Button>
         )}
 
         <div className="h-4 w-px bg-zinc-200 mx-1"></div>
 
-        <button
-          type="button"
+        <IconButton
+          label="Undo"
+          size="sm"
+          isDisabled={!editor.can().undo()}
+          icon={<Undo className="h-4 w-4" />}
           onClick={() => editor.chain().focus().undo().run()}
-          disabled={!editor.can().undo()}
-          className="rounded p-1.5 hover:bg-zinc-200/80 transition disabled:opacity-30"
-          title="Undo"
-        >
-          <Undo className="h-4 w-4" />
-        </button>
+        />
 
-        <button
-          type="button"
+        <IconButton
+          label="Redo"
+          size="sm"
+          isDisabled={!editor.can().redo()}
+          icon={<Redo className="h-4 w-4" />}
           onClick={() => editor.chain().focus().redo().run()}
-          disabled={!editor.can().redo()}
-          className="rounded p-1.5 hover:bg-zinc-200/80 transition disabled:opacity-30"
-          title="Redo"
-        >
-          <Redo className="h-4 w-4" />
-        </button>
+        />
       </div>
 
       {/* Right Toolbar Controls: Word count, Goal tracker, Preview toggle, Zen mode */}
@@ -774,7 +749,7 @@ export default function TipTapEditor({
 
           {/* Goal Popover */}
           {showGoalMenu && (
-            <div className="absolute right-0 top-full mt-1.5 z-50 w-64 rounded-xl border border-zinc-200 bg-white p-3 shadow-lg animate-in fade-in zoom-in-95">
+            <div className="absolute right-0 top-full mt-1.5 z-50 w-64 rounded-element border border-zinc-200 bg-white p-3 shadow-lg animate-in fade-in zoom-in-95">
               <div className="flex items-center justify-between pb-2 border-b border-zinc-100">
                 <span className="text-xs font-semibold text-zinc-900 flex items-center gap-1.5">
                   <Target className="h-3.5 w-3.5 text-indigo-600" />
@@ -821,9 +796,11 @@ export default function TipTapEditor({
                   min="50"
                   max="100000"
                 />
-                <button
-                  type="button"
-                  disabled={!customGoalInput || Number(customGoalInput) <= 0}
+                <Button
+                  label="Set writing goal"
+                  variant="primary"
+                  size="sm"
+                  isDisabled={!customGoalInput || Number(customGoalInput) <= 0}
                   onClick={() => {
                     const n = Number(customGoalInput)
                     if (n > 0) {
@@ -831,10 +808,9 @@ export default function TipTapEditor({
                       setCustomGoalInput('')
                     }
                   }}
-                  className="rounded bg-zinc-900 px-2.5 py-1 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-40"
                 >
                   Set
-                </button>
+                </Button>
               </div>
             </div>
           )}
@@ -842,17 +818,15 @@ export default function TipTapEditor({
 
         {/* Document Outline / Table of Contents Menu */}
         <div className="relative" ref={outlineMenuRef}>
-          <button
-            type="button"
+          <IconButton
+            label="Document Outline & Table of Contents"
+            size="sm"
+            icon={<Compass className="h-3.5 w-3.5" />}
             onClick={() => setShowOutlineMenu(!showOutlineMenu)}
-            className="hidden sm:inline-flex items-center gap-1 text-zinc-500 hover:text-zinc-800 p-1.5 rounded-lg border border-transparent hover:border-zinc-200 hover:bg-zinc-100 transition"
-            title="Document Outline & Table of Contents"
-          >
-            <Compass className="h-3.5 w-3.5" />
-          </button>
+          />
 
           {showOutlineMenu && (
-            <div className="absolute right-0 top-full mt-1.5 z-50 w-72 rounded-xl border border-zinc-200 bg-white p-3 shadow-lg animate-in fade-in zoom-in-95 max-h-80 overflow-y-auto">
+            <div className="absolute right-0 top-full mt-1.5 z-50 w-72 rounded-element border border-zinc-200 bg-white p-3 shadow-lg animate-in fade-in zoom-in-95 max-h-80 overflow-y-auto">
               <div className="flex items-center justify-between pb-2 border-b border-zinc-100">
                 <span className="text-xs font-semibold text-zinc-900 flex items-center gap-1.5">
                   <Compass className="h-3.5 w-3.5 text-indigo-600" />
@@ -895,45 +869,24 @@ export default function TipTapEditor({
           )}
         </div>
 
-        <div className="flex items-center rounded-lg border border-zinc-200 bg-white p-0.5 text-xs">
-          <button
-            type="button"
-            onClick={() => setActiveTab('edit')}
-            className={`inline-flex items-center gap-1 rounded px-2 py-0.5 font-medium transition ${
-              activeTab === 'edit'
-                ? 'bg-zinc-900 text-white shadow-xs'
-                : 'text-zinc-500 hover:text-zinc-900'
-            }`}
-          >
-            <Edit3 className="h-3 w-3" />
-            <span>Edit</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('preview')}
-            className={`inline-flex items-center gap-1 rounded px-2 py-0.5 font-medium transition ${
-              activeTab === 'preview'
-                ? 'bg-zinc-900 text-white shadow-xs'
-                : 'text-zinc-500 hover:text-zinc-900'
-            }`}
-          >
-            <Eye className="h-3 w-3" />
-            <span>Preview</span>
-          </button>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setIsZenMode(!isZenMode)}
-          className={`rounded-lg border p-1.5 transition ${
-            isZenMode
-              ? 'border-zinc-900 bg-zinc-900 text-white'
-              : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900'
-          }`}
-          title={isZenMode ? 'Exit Zen Mode (Esc)' : 'Zen Focus Mode (Cmd+Shift+F)'}
+        <SegmentedControl
+          label="Editor mode"
+          value={activeTab}
+          onChange={(v) => setActiveTab(v as 'edit' | 'preview')}
+          size="sm"
         >
-          {isZenMode ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
-        </button>
+          <SegmentedControlItem value="edit" label="Edit" />
+          <SegmentedControlItem value="preview" label="Preview" />
+        </SegmentedControl>
+
+        <ToggleButton
+          label="Zen Focus Mode (Cmd+Shift+F)"
+          isIconOnly
+          size="sm"
+          isPressed={isZenMode}
+          icon={isZenMode ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+          onPressedChange={(pressed) => setIsZenMode(pressed)}
+        />
       </div>
     </div>
   )
@@ -977,17 +930,13 @@ export default function TipTapEditor({
         {/* Floating Zen Header Bar */}
         <div className="sticky top-0 z-40 flex items-center justify-between border-b border-zinc-200/80 bg-white/90 px-6 py-3 backdrop-blur-md">
           <div className="flex items-center gap-3">
-            <button
-              type="button"
+            <Button
+              label="Exit Zen Mode (Esc)"
+              variant="secondary"
+              size="sm"
+              icon={<Minimize2 className="h-3.5 w-3.5" />}
               onClick={() => setIsZenMode(false)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 transition shadow-xs"
-            >
-              <Minimize2 className="h-3.5 w-3.5" />
-              <span>Exit Zen Mode</span>
-              <kbd className="rounded border border-zinc-300 bg-white px-1 font-mono text-[10px] text-zinc-500">
-                Esc
-              </kbd>
-            </button>
+            />
             {wordGoal > 0 ? (
               <span className={`inline-flex items-center gap-1.5 font-mono text-xs px-2.5 py-1 rounded-md border ${
                 isGoalReached
@@ -1023,34 +972,15 @@ export default function TipTapEditor({
             )}
           </div>
 
-          <div className="flex items-center gap-2">
-            <div className="flex items-center rounded-lg border border-zinc-200 bg-zinc-50 p-0.5 text-xs">
-              <button
-                type="button"
-                onClick={() => setActiveTab('edit')}
-                className={`inline-flex items-center gap-1 rounded px-2.5 py-1 font-medium transition ${
-                  activeTab === 'edit'
-                    ? 'bg-zinc-900 text-white shadow-xs'
-                    : 'text-zinc-500 hover:text-zinc-900'
-                }`}
-              >
-                <Edit3 className="h-3 w-3" />
-                <span>Edit</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('preview')}
-                className={`inline-flex items-center gap-1 rounded px-2.5 py-1 font-medium transition ${
-                  activeTab === 'preview'
-                    ? 'bg-zinc-900 text-white shadow-xs'
-                    : 'text-zinc-500 hover:text-zinc-900'
-                }`}
-              >
-                <Eye className="h-3 w-3" />
-                <span>Preview</span>
-              </button>
-            </div>
-          </div>
+          <SegmentedControl
+            label="Editor mode"
+            value={activeTab}
+            onChange={(v) => setActiveTab(v as 'edit' | 'preview')}
+            size="sm"
+          >
+            <SegmentedControlItem value="edit" label="Edit" />
+            <SegmentedControlItem value="preview" label="Preview" />
+          </SegmentedControl>
         </div>
 
         {/* Zen Writing Canvas */}
@@ -1080,7 +1010,7 @@ export default function TipTapEditor({
   }
 
   return (
-    <div className="rounded-xl border border-zinc-200/90 bg-white shadow-xs overflow-hidden focus-within:border-zinc-300">
+    <div className="rounded-container border border-zinc-200/90 bg-white shadow-astryx-low overflow-hidden focus-within:border-zinc-300">
       {floatingBubbleMenu}
       {uploadBanner}
       {toolbarContent}
