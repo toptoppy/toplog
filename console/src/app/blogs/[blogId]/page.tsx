@@ -19,6 +19,12 @@ import {
   ArrowRight,
   Settings,
 } from 'lucide-react'
+import { Badge } from '@astryxdesign/core/Badge'
+import { Banner } from '@astryxdesign/core/Banner'
+import { Button } from '@astryxdesign/core/Button'
+import { Card } from '@astryxdesign/core/Card'
+import { EmptyState } from '@astryxdesign/core/EmptyState'
+import { Spinner } from '@astryxdesign/core/Spinner'
 
 export default function BlogOverviewPage() {
   const params = useParams()
@@ -64,10 +70,7 @@ export default function BlogOverviewPage() {
   if (loading || !blog) {
     return (
       <div className="flex h-96 items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <div className="h-6 w-6 animate-spin rounded-full border-2 border-zinc-400 border-t-zinc-900"></div>
-          <span className="text-xs font-mono text-zinc-400">Loading overview...</span>
-        </div>
+        <Spinner size="md" aria-label="Loading overview" />
       </div>
     )
   }
@@ -83,15 +86,9 @@ export default function BlogOverviewPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b border-zinc-200/80">
         <div>
           <div className="flex items-center gap-2 mb-1.5">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-zinc-100 border border-zinc-200 text-[11px] font-mono font-medium text-zinc-600">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-              {blog.subdomain}
-            </span>
+            <Badge label={blog.subdomain} variant="neutral" />
             {blog.customDomain && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-50 border border-blue-200 text-[11px] font-mono font-medium text-blue-700">
-                <Globe className="h-3 w-3" />
-                {blog.customDomain}
-              </span>
+              <Badge label={blog.customDomain} variant="info" icon={<Globe className="h-3 w-3" />} />
             )}
             <span className="text-xs font-mono text-zinc-400 uppercase tracking-wider">
               {blog.defaultLanguage}
@@ -105,37 +102,39 @@ export default function BlogOverviewPage() {
 
         <div className="flex items-center gap-2.5 shrink-0">
           {publicUrl && (
-            <a
+            <Button
+              label="Visit Site"
               href={publicUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs font-medium text-zinc-700 shadow-sm hover:bg-zinc-50 hover:text-zinc-900 transition"
-            >
-              <ExternalLink className="h-3.5 w-3.5 text-zinc-400" />
-              <span>Visit Site</span>
-            </a>
+              variant="secondary"
+              size="sm"
+              icon={<ExternalLink className="h-3.5 w-3.5" />}
+            />
           )}
-          <Link
+          <Button
+            label="Settings"
             href={`/blogs/${blogId}/settings`}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs font-medium text-zinc-700 shadow-sm hover:bg-zinc-50 hover:text-zinc-900 transition"
-          >
-            <Settings className="h-3.5 w-3.5 text-zinc-400" />
-            <span>Settings</span>
-          </Link>
-          <Link
+            as={Link}
+            variant="secondary"
+            size="sm"
+            icon={<Settings className="h-3.5 w-3.5" />}
+          />
+          <Button
+            label="New Post"
             href={`/blogs/${blogId}/posts/new`}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-zinc-800 active:bg-black transition"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>New Post</span>
-          </Link>
+            as={Link}
+            variant="primary"
+            size="sm"
+            icon={<Plus className="h-3.5 w-3.5" />}
+          />
         </div>
       </div>
 
       {/* Metric Cards - Astryx Stat Grid */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {/* Total Posts */}
-        <div className="group rounded-container border border-zinc-200/90 bg-white p-5 shadow-astryx-low hover:border-zinc-300 transition">
+        <Card padding={5} className="group transition">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-mono font-medium text-zinc-400 uppercase tracking-wider">
               Total Posts
@@ -148,10 +147,10 @@ export default function BlogOverviewPage() {
             <span className="text-3xl font-bold tracking-tight text-zinc-900">{posts.length}</span>
             <span className="text-xs text-zinc-400">articles</span>
           </div>
-        </div>
+        </Card>
 
         {/* Published */}
-        <div className="group rounded-container border border-zinc-200/90 bg-white p-5 shadow-astryx-low hover:border-zinc-300 transition">
+        <Card padding={5} className="group transition">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-mono font-medium text-zinc-400 uppercase tracking-wider">
               Published
@@ -167,10 +166,10 @@ export default function BlogOverviewPage() {
               Live
             </span>
           </div>
-        </div>
+        </Card>
 
         {/* Drafts */}
-        <div className="group rounded-container border border-zinc-200/90 bg-white p-5 shadow-astryx-low hover:border-zinc-300 transition">
+        <Card padding={5} className="group transition">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-mono font-medium text-zinc-400 uppercase tracking-wider">
               In Draft
@@ -183,10 +182,10 @@ export default function BlogOverviewPage() {
             <span className="text-3xl font-bold tracking-tight text-zinc-900">{draftCount}</span>
             <span className="text-xs text-zinc-400">unpublished</span>
           </div>
-        </div>
+        </Card>
 
         {/* Scheduled / Status */}
-        <div className="group rounded-container border border-zinc-200/90 bg-white p-5 shadow-astryx-low hover:border-zinc-300 transition">
+        <Card padding={5} className="group transition">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-mono font-medium text-zinc-400 uppercase tracking-wider">
               Scheduled
@@ -199,37 +198,30 @@ export default function BlogOverviewPage() {
             <span className="text-3xl font-bold tracking-tight text-zinc-900">{scheduledCount}</span>
             <span className="text-xs text-zinc-400">queued</span>
           </div>
-        </div>
+        </Card>
       </div>
 
       {/* Quick Info & Health Banner */}
-      <div className="rounded-container border border-zinc-800 bg-[#121215] p-5 text-white shadow-astryx-med flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div className="flex items-center gap-3.5">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-element bg-white/10 border border-white/15 text-blue-400">
-            <Sparkles className="h-5 w-5" />
-          </div>
-          <div>
-            <h3 className="text-sm font-semibold text-white tracking-tight">
-              TopLog Multi-Tenant Engine Active
-            </h3>
-            <p className="text-xs text-zinc-400 mt-0.5">
-              Serving posts with PostgreSQL 18 & Ktor 3 high-speed cached variants.
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-3">
-          <Link
+      <Banner
+        status="success"
+        title="TopLog Multi-Tenant Engine Active"
+        description="Serving posts with PostgreSQL 18 & Ktor 3 high-speed cached variants."
+        container="section"
+        icon={<Sparkles className="h-5 w-5" />}
+        endContent={(
+          <Button
+            label="View Analytics"
             href={`/blogs/${blogId}/analytics`}
-            className="inline-flex items-center gap-1.5 rounded-inner bg-white/10 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-white/20 transition shadow-astryx-low"
-          >
-            <span>View Analytics</span>
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
-        </div>
-      </div>
+            as={Link}
+            variant="secondary"
+            size="sm"
+            endContent={<ArrowRight className="h-3.5 w-3.5" />}
+          />
+        )}
+      />
 
       {/* Recent Posts Section */}
-      <div className="rounded-container border border-zinc-200/90 bg-white shadow-astryx-low overflow-hidden">
+      <Card padding={0} className="overflow-hidden">
         <div className="flex items-center justify-between px-6 py-4 border-b border-zinc-100 bg-zinc-50/60">
           <div className="flex items-center gap-2">
             <h2 className="text-xs font-mono font-semibold uppercase tracking-wider text-zinc-700">
@@ -239,32 +231,32 @@ export default function BlogOverviewPage() {
               {posts.length}
             </span>
           </div>
-          <Link
-            href={`/blogs/${blogId}/posts`}
-            className="text-xs font-medium text-zinc-500 hover:text-zinc-900 flex items-center gap-1 transition"
-          >
-            <span>View all</span>
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
+            <Button
+              label="View all posts"
+              href={`/blogs/${blogId}/posts`}
+              as={Link}
+              variant="ghost"
+              size="sm"
+              endContent={<ArrowRight className="h-3.5 w-3.5" />}
+            />
         </div>
 
         {recentPosts.length === 0 ? (
-          <div className="p-12 text-center text-zinc-500">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-zinc-100 text-zinc-400 mb-3">
-              <FileText className="h-6 w-6" />
-            </div>
-            <h3 className="text-sm font-semibold text-zinc-900">No posts written yet</h3>
-            <p className="text-xs text-zinc-500 mt-1 max-w-sm mx-auto">
-              Get started by drafting your first article with markdown or rich text.
-            </p>
-            <Link
-              href={`/blogs/${blogId}/posts/new`}
-              className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-zinc-800 transition"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>Write First Post</span>
-            </Link>
-          </div>
+          <EmptyState
+            title="No posts written yet"
+            description="Get started by drafting your first article with markdown or rich text."
+            icon={<FileText className="h-6 w-6" />}
+            actions={(
+              <Button
+                label="Write First Post"
+                href={`/blogs/${blogId}/posts/new`}
+                as={Link}
+                variant="primary"
+                size="sm"
+                icon={<Plus className="h-3.5 w-3.5" />}
+              />
+            )}
+          />
         ) : (
           <div className="divide-y divide-zinc-100">
             {recentPosts.map((p) => {
@@ -286,32 +278,14 @@ export default function BlogOverviewPage() {
                         {p.variant?.title || 'Untitled Post'}
                       </Link>
                       {p.isFeatured && (
-                        <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 border border-amber-200">
-                          Featured
-                        </span>
+                          <Badge label="Featured" variant="warning" />
                       )}
                     </div>
                     <div className="flex items-center gap-2 mt-1">
-                      <span
-                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-mono font-medium ${
-                          status === 'PUBLISHED'
-                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                            : status === 'SCHEDULED'
-                            ? 'bg-purple-50 text-purple-700 border border-purple-200'
-                            : 'bg-zinc-100 text-zinc-600 border border-zinc-200'
-                        }`}
-                      >
-                        <span
-                          className={`h-1.5 w-1.5 rounded-full ${
-                            status === 'PUBLISHED'
-                              ? 'bg-emerald-500'
-                              : status === 'SCHEDULED'
-                              ? 'bg-purple-500'
-                              : 'bg-zinc-400'
-                          }`}
-                        />
-                        {status}
-                      </span>
+                      <Badge
+                        label={status}
+                        variant={status === 'PUBLISHED' ? 'success' : status === 'SCHEDULED' ? 'info' : 'neutral'}
+                      />
                       <span className="text-xs font-mono text-zinc-400">/{postSlug}</span>
                       <span className="text-zinc-300">&bull;</span>
                       <span className="text-xs text-zinc-400">
@@ -326,29 +300,31 @@ export default function BlogOverviewPage() {
 
                   <div className="flex items-center gap-2 shrink-0">
                     {status === 'PUBLISHED' && livePostUrl && (
-                      <a
+                      <Button
+                        label="View live post"
                         href={livePostUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex h-7 w-7 items-center justify-center rounded-md border border-zinc-200 text-zinc-400 hover:text-zinc-900 hover:border-zinc-300 transition"
-                        title="View live post"
-                      >
-                        <ArrowUpRight className="h-3.5 w-3.5" />
-                      </a>
+                        variant="ghost"
+                        size="sm"
+                        isIconOnly
+                        icon={<ArrowUpRight className="h-3.5 w-3.5" />}
+                      />
                     )}
-                    <Link
+                    <Button
+                      label="Edit"
                       href={`/blogs/${blogId}/posts/${p.id}`}
-                      className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 shadow-sm hover:bg-zinc-50 hover:text-zinc-900 transition"
-                    >
-                      Edit
-                    </Link>
+                      as={Link}
+                      variant="secondary"
+                      size="sm"
+                    />
                   </div>
                 </div>
               )
             })}
           </div>
         )}
-      </div>
+      </Card>
     </div>
   )
 }
