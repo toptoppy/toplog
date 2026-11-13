@@ -3,6 +3,19 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import AddLanguageModal from './AddLanguageModal'
 
+/**
+ * Matches the shallowest element whose full textContent equals `text`.
+ * Astryx components (Badge, Button) may split a label across nested
+ * spans, so plain getByText (which only reads direct text nodes) can
+ * miss them.
+ */
+function getByShallowText(text: string) {
+  return screen.getByText((content, element) => {
+    if (!element || element.textContent !== text) return false
+    return !Array.from(element.children).some((child) => child.textContent === text)
+  })
+}
+
 describe('AddLanguageModal', () => {
   const defaultProps = {
     isOpen: true,
@@ -27,7 +40,7 @@ describe('AddLanguageModal', () => {
 
   it('disables already added language and marks it as Added', () => {
     render(<AddLanguageModal {...defaultProps} existingLanguages={['en']} />)
-    expect(screen.getByText('Added')).toBeInTheDocument()
+    expect(getByShallowText('Added')).toBeInTheDocument()
     const enButton = screen.getByRole('button', { name: /English/i })
     expect(enButton).toBeDisabled()
   })
@@ -54,7 +67,8 @@ describe('AddLanguageModal', () => {
     render(<AddLanguageModal {...defaultProps} onAdd={onAdd} />)
 
     const addButton = screen.getByRole('button', { name: /Add Variant/i })
-    expect(addButton).not.toBeDisabled()
+    // Astryx disables via aria-disabled instead of native disabled.
+    expect(addButton).not.toHaveAttribute('aria-disabled', 'true')
     fireEvent.click(addButton)
     expect(onAdd).toHaveBeenCalledTimes(1)
   })
@@ -62,7 +76,7 @@ describe('AddLanguageModal', () => {
   it('disables Add Variant when no language is selected or language is already added', () => {
     render(<AddLanguageModal {...defaultProps} newLangCode="" />)
     const addButton = screen.getByRole('button', { name: /Add Variant/i })
-    expect(addButton).toBeDisabled()
+    expect(addButton).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('triggers onClose when Cancel is clicked', () => {

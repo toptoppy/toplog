@@ -3,6 +3,18 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import PublishChecklistPopover from './PublishChecklistPopover'
 
+/**
+ * Matches the shallowest element whose full textContent equals `text`.
+ * Astryx components may split a label across nested spans, so plain
+ * getByText (which only reads direct text nodes) can miss them.
+ */
+function getByShallowText(text: string) {
+  return screen.getByText((content, element) => {
+    if (!element || element.textContent !== text) return false
+    return !Array.from(element.children).some((child) => child.textContent === text)
+  })
+}
+
 describe('PublishChecklistPopover', () => {
   const defaultProps = {
     title: 'My Complete Article Title',
@@ -19,7 +31,7 @@ describe('PublishChecklistPopover', () => {
     render(<PublishChecklistPopover {...defaultProps} />)
 
     expect(screen.getByText('Pre-Flight Checklist')).toBeInTheDocument()
-    expect(screen.getByText('5/5 passed')).toBeInTheDocument()
+    expect(getByShallowText('5/5 passed')).toBeInTheDocument()
     expect(screen.getByText('Ready to publish')).toBeInTheDocument()
   })
 
@@ -37,14 +49,14 @@ describe('PublishChecklistPopover', () => {
       />
     )
 
-    expect(screen.getByText('3/5 passed')).toBeInTheDocument()
+    expect(getByShallowText('3/5 passed')).toBeInTheDocument()
 
-    const addExcerptBtn = screen.getByText('Add excerpt')
+    const addExcerptBtn = screen.getByRole('button', { name: 'Add excerpt' })
     expect(addExcerptBtn).toBeInTheDocument()
     fireEvent.click(addExcerptBtn)
     expect(onOpenSeo).toHaveBeenCalledTimes(1)
 
-    const uploadCoverBtn = screen.getByText('Upload cover')
+    const uploadCoverBtn = screen.getByRole('button', { name: 'Upload cover' })
     expect(uploadCoverBtn).toBeInTheDocument()
     fireEvent.click(uploadCoverBtn)
     expect(onOpenSettings).toHaveBeenCalledTimes(1)

@@ -11,6 +11,12 @@ import {
   Link as LinkIcon,
   Calendar,
 } from 'lucide-react'
+import { Badge } from '@astryxdesign/core/Badge'
+import { Button } from '@astryxdesign/core/Button'
+import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { TextArea } from '@astryxdesign/core/TextArea'
+import { TextInput } from '@astryxdesign/core/TextInput'
 
 interface PostSettingsDrawerProps {
   isOpen: boolean
@@ -81,12 +87,13 @@ export default function PostSettingsDrawer({
         <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-700">
           Post Settings
         </h3>
-        <button
+        <IconButton
+          label="Close post settings"
+          variant="ghost"
+          size="sm"
+          icon={<X className="h-3.5 w-3.5" />}
           onClick={onClose}
-          className="text-neutral-400 hover:text-neutral-600 p-1 rounded-inner hover:bg-neutral-100 transition"
-        >
-          <X className="h-3.5 w-3.5" />
-        </button>
+        />
       </div>
 
       {/* SEO & Social Card Preview Trigger */}
@@ -132,14 +139,18 @@ export default function PostSettingsDrawer({
           </div>
         ) : null}
 
-        <div className="flex gap-2">
-          <input
-            type="text"
-            placeholder="https://... or upload"
-            value={featuredImageUrl}
-            onChange={(e) => setFeaturedImageUrl(e.target.value)}
-            className="w-full rounded-inner border border-neutral-200 px-2.5 py-1.5 text-xs text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900"
-          />
+        <div className="flex gap-2 items-center">
+          <div className="flex-1 min-w-0">
+            <TextInput
+              type="text"
+              label="Featured Cover Image URL"
+              isLabelHidden
+              value={featuredImageUrl}
+              onChange={setFeaturedImageUrl}
+              placeholder="https://... or upload"
+              htmlName="featuredImageUrlDrawer"
+            />
+          </div>
           <input
             type="file"
             ref={fileInputRef as any}
@@ -147,14 +158,13 @@ export default function PostSettingsDrawer({
             accept="image/*"
             onChange={handleImageUpload}
           />
-          <button
-            type="button"
+          <IconButton
+            label="Upload image from device"
+            variant="secondary"
+            icon={<ImageIcon className="h-4 w-4" />}
+            tooltip="Upload image from device"
             onClick={() => fileInputRef.current?.click()}
-            className="rounded-inner border border-neutral-200 px-2.5 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-50 transition"
-            title="Upload image from device"
-          >
-            <ImageIcon className="h-4 w-4" />
-          </button>
+          />
         </div>
       </div>
 
@@ -165,26 +175,26 @@ export default function PostSettingsDrawer({
             Meta Description ({activeLang.toUpperCase()})
           </label>
           <div className="flex items-center gap-2">
-            <button
-              type="button"
+            <Button
+              label={generatingSeo ? 'Generating...' : 'AI Generate'}
+              variant="ghost"
+              size="sm"
+              icon={<Sparkles className="h-3 w-3 text-blue-600" />}
+              isDisabled={generatingSeo}
               onClick={handleGenerateSeo}
-              disabled={generatingSeo}
-              className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:text-blue-700 disabled:opacity-50"
-            >
-              <Sparkles className="h-3 w-3 text-blue-600" />
-              {generatingSeo ? 'Generating...' : 'AI Generate'}
-            </button>
+            />
             <span className={`text-[10px] font-mono ${description.length > 160 ? 'text-red-600 font-bold' : 'text-neutral-400'}`}>
               {description.length} / 160
             </span>
           </div>
         </div>
-        <textarea
+        <TextArea
+          label={`Meta Description (${activeLang.toUpperCase()})`}
+          isLabelHidden
           rows={3}
           value={description}
-          onChange={(e) => setDescription(e.target.value)}
+          onChange={setDescription}
           placeholder="SEO summary and article excerpt..."
-          className="w-full rounded-inner border border-neutral-200 p-2 text-xs text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900"
         />
       </div>
 
@@ -198,12 +208,14 @@ export default function PostSettingsDrawer({
             </span>
             <span className="text-[10px] font-mono text-neutral-400">Optional</span>
           </label>
-          <input
+          <TextInput
             type="url"
+            label="Canonical URL Override"
+            isLabelHidden
             value={canonicalUrl || ''}
-            onChange={(e) => setCanonicalUrl(e.target.value)}
+            onChange={(value) => setCanonicalUrl(value)}
             placeholder="https://original-source.com/post"
-            className="w-full rounded-inner border border-neutral-200 px-2.5 py-1.5 text-xs text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900"
+            htmlName="canonicalUrlDrawer"
           />
         </div>
       )}
@@ -215,13 +227,12 @@ export default function PostSettingsDrawer({
             <span className="flex items-center gap-1">
               <Sparkles className="h-3.5 w-3.5 text-blue-600" /> AI Suggestions
             </span>
-            <button
-              type="button"
+            <Button
+              label="Dismiss"
+              variant="ghost"
+              size="sm"
               onClick={() => setSeoSuggestions(null)}
-              className="text-neutral-400 hover:text-neutral-600 text-[10px]"
-            >
-              Dismiss
-            </button>
+            />
           </div>
           {seoSuggestions.titles && seoSuggestions.titles.length > 0 && (
             <div>
@@ -250,12 +261,7 @@ export default function PostSettingsDrawer({
               </span>
               <div className="flex flex-wrap gap-1">
                 {seoSuggestions.tags.map((tag, idx) => (
-                  <span
-                    key={idx}
-                    className="inline-block rounded-inner bg-neutral-200/80 px-1.5 py-0.5 text-[10px] font-medium text-neutral-800"
-                  >
-                    #{tag}
-                  </span>
+                  <Badge key={idx} label={`#${tag}`} variant="gray" />
                 ))}
               </div>
             </div>
@@ -285,6 +291,9 @@ export default function PostSettingsDrawer({
             </div>
           ) : (
             <div>
+              <label className="block text-[11px] font-mono font-medium uppercase tracking-wider text-neutral-500 mb-1.5 sr-only">
+                Publish date picker
+              </label>
               <input
                 type="datetime-local"
                 value={
@@ -299,7 +308,7 @@ export default function PostSettingsDrawer({
                     setPublishedAt(null)
                   }
                 }}
-                className="w-full rounded-inner border border-neutral-200 px-2.5 py-1.5 text-xs text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900"
+                className="w-full rounded-element border border-neutral-200 px-2.5 py-1.5 text-xs text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900"
               />
               <p className="text-[10px] text-neutral-400 mt-1">
                 Customize publish date or backdate imported stories.
@@ -311,39 +320,36 @@ export default function PostSettingsDrawer({
 
       {/* Visibility & Flags */}
       <div className="space-y-2.5 pt-3 border-t border-neutral-100">
-        <label className="flex items-center gap-2 cursor-pointer select-none">
-          <input
-            type="checkbox"
-            checked={isFeatured}
-            onChange={(e) => setIsFeatured(e.target.checked)}
-            className="rounded-inner border-neutral-300 text-neutral-900 focus:ring-neutral-900"
+        <div className="flex items-center gap-2">
+          <CheckboxInput
+            label="Featured Article"
+            isLabelHidden
+            value={isFeatured}
+            onChange={(checked) => setIsFeatured(checked)}
+            htmlName="isFeatured"
           />
           <span className="text-xs font-medium text-neutral-700 flex items-center gap-1.5">
             <Star className="h-3.5 w-3.5 text-amber-500 fill-amber-500" /> Featured Article
           </span>
-        </label>
+        </div>
 
-        <label className="flex items-center gap-2 cursor-pointer select-none">
-          <input
-            type="checkbox"
-            checked={isPage}
-            onChange={(e) => setIsPage(e.target.checked)}
-            className="rounded-inner border-neutral-300 text-neutral-900 focus:ring-neutral-900"
-          />
-          <span className="text-xs font-medium text-neutral-700">Static Page (No dates)</span>
-        </label>
+        <CheckboxInput
+          label="Static Page (No dates)"
+          value={isPage}
+          onChange={(checked) => setIsPage(checked)}
+          htmlName="isPage"
+        />
       </div>
 
       {/* Danger Zone */}
       <div className="pt-4 border-t border-neutral-100">
-        <button
-          type="button"
+        <Button
+          label="Delete Post"
+          variant="destructive"
+          icon={<Trash2 className="h-3.5 w-3.5" />}
+          width="100%"
           onClick={handleDeletePost}
-          className="w-full inline-flex items-center justify-center gap-1.5 rounded-inner border border-red-200 bg-red-50 py-2 text-xs font-semibold text-red-600 hover:bg-red-100 shadow-astryx-low transition"
-        >
-          <Trash2 className="h-3.5 w-3.5" />
-          <span>Delete Post</span>
-        </button>
+        />
       </div>
     </aside>
   )

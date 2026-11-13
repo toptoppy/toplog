@@ -53,7 +53,8 @@ describe('PostSettingsDrawer', () => {
     expect(canonicalInput).toHaveValue('https://original.dev/post')
 
     fireEvent.change(canonicalInput, { target: { value: 'https://new-canonical.dev' } })
-    expect(defaultProps.setCanonicalUrl).toHaveBeenCalledWith('https://new-canonical.dev')
+    // Astryx TextInput calls onChange(value, event) — assert the value arg.
+    expect(defaultProps.setCanonicalUrl.mock.calls[0][0]).toBe('https://new-canonical.dev')
   })
 
   it('renders publish date input and allows backdating', () => {
@@ -74,6 +75,7 @@ describe('PostSettingsDrawer', () => {
     expect(dateInput).toBeInTheDocument()
 
     fireEvent.change(dateInput, { target: { value: '2023-01-01T09:00' } })
-    expect(setPublishedAt).toHaveBeenCalledWith(new Date('2023-01-01T09:00').toISOString())
+    // Astryx TextInput calls onChange(value, event) — assert the value arg.
+    expect(setPublishedAt.mock.calls[0][0]).toBe(new Date('2023-01-01T09:00').toISOString())
   })
 })

@@ -48,7 +48,7 @@ describe('BulkActionsBar', () => {
     fireEvent.click(screen.getByText('Delete'))
     expect(onDelete).toHaveBeenCalledTimes(1)
 
-    fireEvent.click(screen.getByTitle('Clear selection (Esc)'))
+    fireEvent.click(screen.getByRole('button', { name: 'Clear selection (Esc)' }))
     expect(onClear).toHaveBeenCalledTimes(1)
   })
 

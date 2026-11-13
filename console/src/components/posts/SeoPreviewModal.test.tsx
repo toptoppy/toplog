@@ -3,6 +3,21 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import SeoPreviewModal from './SeoPreviewModal'
 
+/**
+ * Matches the shallowest element whose full textContent equals `text`
+ * (or matches, when `text` is a RegExp). Astryx components (Badge,
+ * Button) may split a label across nested spans, so plain getByText
+ * (which only reads direct text nodes) can miss them.
+ */
+function getByShallowText(text: string | RegExp) {
+  const matches = (t: string) =>
+    typeof text === 'string' ? t === text : text.test(t)
+  return screen.getByText((content, element) => {
+    if (!element || !matches(element.textContent ?? '')) return false
+    return !Array.from(element.children).some((child) => matches(child.textContent ?? ''))
+  })
+}
+
 describe('SeoPreviewModal', () => {
   const defaultProps = {
     isOpen: true,
@@ -47,29 +62,29 @@ describe('SeoPreviewModal', () => {
     // SERP Snippet description
     expect(screen.getByText(defaultProps.description)).toBeInTheDocument()
 
-    // Health score
-    expect(screen.getByText(/SEO Score:/i)).toBeInTheDocument()
+    // Health score (Badge label may be split across nested spans)
+    expect(getByShallowText(/SEO Score: \d+\/100/)).toBeInTheDocument()
   })
 
   it('switches preview between Twitter/X, Facebook, and LinkedIn platforms in Social Cards tab', () => {
     render(<SeoPreviewModal {...defaultProps} />)
 
-    // Switch to Social Cards tab
-    const socialCardsTab = screen.getByRole('button', { name: /Social Cards/i })
+    // Switch to Social Cards tab (TabList renders role="tab")
+    const socialCardsTab = screen.getByRole('tab', { name: /Social Cards/i })
     fireEvent.click(socialCardsTab)
 
-    // Switch to Twitter/X platform
-    const twitterTab = screen.getByRole('button', { name: /Twitter \/ X/i })
+    // Switch to Twitter/X platform (SegmentedControl renders role="radio")
+    const twitterTab = screen.getByRole('radio', { name: /Twitter \/ X/i })
     fireEvent.click(twitterTab)
     expect(screen.getByText('@tech-insights')).toBeInTheDocument()
 
     // Switch to Facebook platform
-    const fbTab = screen.getByRole('button', { name: /Facebook/i })
+    const fbTab = screen.getByRole('radio', { name: /Facebook/i })
     fireEvent.click(fbTab)
     expect(screen.getByText('Published • Public')).toBeInTheDocument()
 
     // Switch to LinkedIn platform
-    const linkedinTab = screen.getByRole('button', { name: /LinkedIn/i })
+    const linkedinTab = screen.getByRole('radio', { name: /LinkedIn/i })
     fireEvent.click(linkedinTab)
     expect(screen.getByText('Engineering & Tech Publication')).toBeInTheDocument()
   })
@@ -78,14 +93,15 @@ describe('SeoPreviewModal', () => {
     render(<SeoPreviewModal {...defaultProps} />)
 
     // Switch to Metadata & Canonical tab
-    const metaTab = screen.getByRole('button', { name: /Metadata & Canonical/i })
+    const metaTab = screen.getByRole('tab', { name: /Metadata & Canonical/i })
     fireEvent.click(metaTab)
 
     const canonicalInput = screen.getByDisplayValue('https://original-publisher.com/kotlin-guide')
     expect(canonicalInput).toBeInTheDocument()
 
     fireEvent.change(canonicalInput, { target: { value: 'https://syndicated.dev/kotlin' } })
-    expect(defaultProps.setCanonicalUrl).toHaveBeenCalledWith('https://syndicated.dev/kotlin')
+    // Astryx TextInput calls onChange(value, event) — assert the value arg.
+    expect(defaultProps.setCanonicalUrl.mock.calls[0][0]).toBe('https://syndicated.dev/kotlin')
   })
 
   it('invokes onClose when Done button is clicked', () => {

@@ -3,6 +3,21 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import AiTranslateModal from './AiTranslateModal'
 
+/**
+ * Matches the shallowest element whose full textContent equals `text`
+ * (or matches, when `text` is a RegExp). Astryx components (Badge,
+ * Button) may split a label across nested spans, so plain getByText
+ * (which only reads direct text nodes) can miss them.
+ */
+function getByShallowText(text: string | RegExp) {
+  const matches = (t: string) =>
+    typeof text === 'string' ? t === text : text.test(t)
+  return screen.getByText((content, element) => {
+    if (!element || !matches(element.textContent ?? '')) return false
+    return !Array.from(element.children).some((child) => matches(child.textContent ?? ''))
+  })
+}
+
 describe('AiTranslateModal', () => {
   const defaultProps = {
     isOpen: true,
@@ -30,7 +45,8 @@ describe('AiTranslateModal', () => {
     expect(screen.getByText('AI Auto-Translate')).toBeInTheDocument()
     expect(screen.getByText(/Translate from/i)).toBeInTheDocument()
     expect(screen.getAllByText(/English \(EN\)/i).length).toBeGreaterThanOrEqual(1)
-    expect(screen.getByText(/OpenAI: gpt-4o-mini/i)).toBeInTheDocument()
+    // Status is a Badge whose label may be split across nested spans
+    expect(getByShallowText(/OpenAI: gpt-4o-mini/i)).toBeInTheDocument()
   })
 
   it('automatically suggests counterpart Thai (th) when source is English (en)', () => {
@@ -71,16 +87,17 @@ describe('AiTranslateModal', () => {
     render(<AiTranslateModal {...defaultProps} onTranslate={onTranslate} />)
 
     const translateButton = screen.getByRole('button', { name: /Translate to Thai/i })
-    expect(translateButton).not.toBeDisabled()
+    // Astryx disables via aria-disabled instead of native disabled.
+    expect(translateButton).not.toHaveAttribute('aria-disabled', 'true')
     fireEvent.click(translateButton)
     expect(onTranslate).toHaveBeenCalledTimes(1)
   })
 
   it('disables action button while translating is in progress', () => {
     render(<AiTranslateModal {...defaultProps} translating={true} />)
-    expect(screen.getByText(/Translating into Thai.../i)).toBeInTheDocument()
+    expect(getByShallowText(/Translating into Thai\.\.\./i)).toBeInTheDocument()
     const translateButton = screen.getByRole('button', { name: /Translating into Thai.../i })
-    expect(translateButton).toBeDisabled()
+    expect(translateButton).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('triggers onClose when Cancel is clicked', () => {
