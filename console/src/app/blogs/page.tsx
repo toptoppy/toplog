@@ -13,12 +13,19 @@ import {
   ExternalLink,
   BookOpen,
   Sparkles,
-  Layers,
   ArrowRight,
-  X,
   Users as UsersIcon,
   Shield,
 } from 'lucide-react'
+import { Badge } from '@astryxdesign/core/Badge'
+import { Banner } from '@astryxdesign/core/Banner'
+import { Button } from '@astryxdesign/core/Button'
+import { Card } from '@astryxdesign/core/Card'
+import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog'
+import { EmptyState } from '@astryxdesign/core/EmptyState'
+import { Spinner } from '@astryxdesign/core/Spinner'
+import { TextArea } from '@astryxdesign/core/TextArea'
+import { TextInput } from '@astryxdesign/core/TextInput'
 
 export default function BlogsPage() {
   const { user, loading: authLoading, logout } = useAuth()
@@ -99,10 +106,7 @@ export default function BlogsPage() {
   if (authLoading || (loading && !blogs.length)) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#fcfcfd]">
-        <div className="flex flex-col items-center gap-3">
-          <div className="h-6 w-6 animate-spin rounded-full border-2 border-zinc-400 border-t-zinc-900"></div>
-          <span className="text-xs font-mono text-zinc-400">Loading publications...</span>
-        </div>
+        <Spinner size="lg" label="Loading publications..." />
       </div>
     )
   }
@@ -144,14 +148,14 @@ export default function BlogsPage() {
                 ({user?.role || 'Admin'})
               </span>
             </div>
-            <button
+            <Button
+              label="Sign Out"
+              variant="ghost"
+              size="sm"
+              icon={<LogOut className="h-3.5 w-3.5" />}
+              tooltip="Sign Out"
               onClick={logout}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 shadow-sm hover:bg-zinc-50 hover:text-red-600 transition"
-              title="Sign Out"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Sign Out</span>
-            </button>
+            />
           </div>
         </div>
       </header>
@@ -165,59 +169,50 @@ export default function BlogsPage() {
               Select a blog workspace to manage articles, localized variants, tags, and settings.
             </p>
           </div>
-          <button
+          <Button
+            label="Create Blog"
+            variant="primary"
+            icon={<Plus className="h-4 w-4" />}
             onClick={() => setShowModal(true)}
-            className="inline-flex items-center gap-2 rounded-lg bg-zinc-900 px-4 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-zinc-800 active:bg-black transition self-start sm:self-auto"
-          >
-            <Plus className="h-4 w-4" />
-            <span>Create Blog</span>
-          </button>
+            className="self-start sm:self-auto"
+          />
         </div>
 
-        {error && (
-          <div className="mb-6 rounded-lg bg-red-50 p-4 text-xs font-mono text-red-600 border border-red-200">
-            {error}
-          </div>
-        )}
+        {error && <Banner status="error" title={error} dismissLabel="Dismiss blogs error" />}
 
         {blogs.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-zinc-300 p-12 text-center bg-white shadow-sm">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-zinc-100 text-zinc-400 mb-4">
-              <Globe className="h-6 w-6" />
-            </div>
-            <h3 className="text-base font-semibold text-zinc-900">No blogs yet</h3>
-            <p className="mt-1 text-xs text-zinc-500 max-w-sm mx-auto">
-              Get started by provisioning your first publication namespace with multilingual support.
-            </p>
-            <button
-              onClick={() => setShowModal(true)}
-              className="mt-6 inline-flex items-center gap-2 rounded-lg bg-zinc-900 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-zinc-800 transition"
-            >
-              <Plus className="h-4 w-4" />
-              Create Your First Blog
-            </button>
-          </div>
+          <EmptyState
+            icon={<Globe className="h-6 w-6" />}
+            title="No blogs yet"
+            description="Get started by provisioning your first publication namespace with multilingual support."
+            actions={
+              <Button
+                label="Create Your First Blog"
+                variant="primary"
+                icon={<Plus className="h-4 w-4" />}
+                onClick={() => setShowModal(true)}
+              />
+            }
+          />
         ) : (
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {blogs.map((b) => {
               const liveUrl = getPublicUrl(b)
               return (
-                <div
-                  key={b.id}
-                  className="flex flex-col justify-between rounded-xl border border-zinc-200/90 bg-white p-6 shadow-[0_1px_2px_rgba(0,0,0,0.03)] hover:border-zinc-300 hover:shadow-md transition-all group"
-                >
+                <Card key={b.id} padding={6} className="flex flex-col justify-between">
                   <div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 border border-zinc-200 px-2.5 py-0.5 text-[11px] font-mono font-medium text-zinc-700">
-                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
-                        {b.subdomain}
-                      </span>
+                      <Badge
+                        variant="gray"
+                        label={b.subdomain}
+                        icon={<span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />}
+                      />
                       <span className="text-[10px] font-mono font-semibold uppercase text-zinc-400">
                         {b.defaultLanguage}
                       </span>
                     </div>
 
-                    <h3 className="mt-4 text-base font-bold text-zinc-900 tracking-tight group-hover:text-blue-600 transition">
+                    <h3 className="mt-4 text-base font-bold text-zinc-900 tracking-tight">
                       {b.title}
                     </h3>
                     <p className="mt-1.5 text-xs text-zinc-500 line-clamp-2 leading-relaxed">
@@ -251,130 +246,93 @@ export default function BlogsPage() {
                       <ExternalLink className="h-3.5 w-3.5" />
                     </a>
                   </div>
-                </div>
+                </Card>
               )
             })}
           </div>
         )}
       </main>
 
-      {/* Create Blog Modal - Linear Style */}
-      {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl border border-zinc-200 animate-in fade-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
-              <div>
-                <h2 className="text-base font-bold text-zinc-900 tracking-tight">Create Publication</h2>
-                <p className="text-xs text-zinc-500 mt-0.5">
-                  Set up a new isolated multi-tenant blog instance.
-                </p>
-              </div>
-              <button
-                onClick={() => setShowModal(false)}
-                className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600 transition"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+      {/* Create Blog Modal */}
+      <Dialog
+        isOpen={showModal}
+        onOpenChange={setShowModal}
+        purpose="form"
+        width={480}
+      >
+        <DialogHeader
+          title="Create Publication"
+          subtitle="Set up a new isolated multi-tenant blog instance."
+          onOpenChange={setShowModal}
+        />
 
-            {createError && (
-              <div className="mt-4 rounded-lg bg-red-50 p-3 text-xs font-mono text-red-600 border border-red-200">
-                {createError}
-              </div>
-            )}
-
-            <form onSubmit={handleCreateBlog} className="mt-5 space-y-4">
-              <div>
-                <label className="block text-xs font-mono font-medium uppercase tracking-wider text-zinc-600 mb-1.5">
-                  Blog Title
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={title}
-                  onChange={(e) => {
-                    setTitle(e.target.value)
-                    if (!subdomain) {
-                      setSubdomain(
-                        e.target.value
-                          .toLowerCase()
-                          .replace(/[^a-z0-9]+/g, '-')
-                          .replace(/^-+|-+$/g, '')
-                      )
-                    }
-                  }}
-                  placeholder="My Engineering Journal"
-                  className="w-full rounded-lg border border-zinc-200 px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-mono font-medium uppercase tracking-wider text-zinc-600 mb-1.5">
-                  Subdomain Slug
-                </label>
-                <div className="flex rounded-lg border border-zinc-200 focus-within:border-zinc-900 focus-within:ring-1 focus-within:ring-zinc-900 overflow-hidden">
-                  <input
-                    type="text"
-                    required
-                    pattern="^[a-z0-9-]+$"
-                    value={subdomain}
-                    onChange={(e) => setSubdomain(e.target.value.toLowerCase())}
-                    placeholder="engineering"
-                    className="w-full px-3 py-2 text-sm font-mono text-zinc-900 placeholder:text-zinc-400 focus:outline-none"
-                  />
-                  <span className="bg-zinc-50 px-3 py-2 text-xs font-mono text-zinc-400 flex items-center border-l border-zinc-200">
-                    .localhost
-                  </span>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-mono font-medium uppercase tracking-wider text-zinc-600 mb-1.5">
-                  Description (Optional)
-                </label>
-                <textarea
-                  rows={2}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Deep dives on backend systems, cloud infra, and web performance..."
-                  className="w-full rounded-lg border border-zinc-200 px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-mono font-medium uppercase tracking-wider text-zinc-600 mb-1.5">
-                  Default Language Code
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={defaultLanguage}
-                  onChange={(e) => setDefaultLanguage(e.target.value.toLowerCase())}
-                  placeholder="en"
-                  className="w-24 rounded-lg border border-zinc-200 px-3 py-2 text-sm font-mono uppercase text-zinc-900 focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900"
-                />
-              </div>
-
-              <div className="mt-6 flex items-center justify-end gap-2.5 pt-4 border-t border-zinc-100">
-                <button
-                  type="button"
-                  onClick={() => setShowModal(false)}
-                  className="rounded-lg px-3.5 py-2 text-xs font-medium text-zinc-600 hover:bg-zinc-100 transition"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={creating}
-                  className="rounded-lg bg-zinc-900 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-zinc-800 disabled:opacity-50 transition"
-                >
-                  {creating ? 'Creating...' : 'Create Publication'}
-                </button>
-              </div>
-            </form>
+        {createError && (
+          <div className="mt-4">
+            <Banner status="error" title={createError} dismissLabel="Dismiss create error" />
           </div>
-        </div>
-      )}
+        )}
+
+        <form onSubmit={handleCreateBlog} className="mt-5 space-y-4">
+          <TextInput
+            label="Blog Title"
+            value={title}
+            onChange={(value) => {
+              setTitle(value)
+              if (!subdomain) {
+                setSubdomain(
+                  value
+                    .toLowerCase()
+                    .replace(/[^a-z0-9]+/g, '-')
+                    .replace(/^-+|-+$/g, '')
+                )
+              }
+            }}
+            placeholder="My Engineering Journal"
+            isRequired
+            htmlName="title"
+          />
+
+          <TextInput
+            label="Subdomain Slug"
+            value={subdomain}
+            onChange={(value) => setSubdomain(value.toLowerCase())}
+            placeholder="engineering"
+            isRequired
+            htmlName="subdomain"
+            description={`Your blog will live at ${subdomain || 'your-slug'}.localhost`}
+          />
+
+          <TextArea
+            label="Description"
+            value={description}
+            onChange={setDescription}
+            placeholder="Deep dives on backend systems, cloud infra, and web performance..."
+            isOptional
+            rows={2}
+          />
+
+          <TextInput
+            label="Default Language Code"
+            value={defaultLanguage}
+            onChange={(value) => setDefaultLanguage(value.toLowerCase())}
+            placeholder="en"
+            isRequired
+            htmlName="defaultLanguage"
+            description="Two-letter language code, e.g. en"
+            width={160}
+          />
+
+          <div className="mt-6 flex items-center justify-end gap-2.5 pt-4 border-t border-zinc-100">
+            <Button label="Cancel" variant="ghost" onClick={() => setShowModal(false)} />
+            <Button
+              label="Create Publication"
+              variant="primary"
+              type="submit"
+              isLoading={creating}
+            />
+          </div>
+        </form>
+      </Dialog>
     </div>
   )
 }

@@ -1,4 +1,13 @@
 @import '@astryxdesign/theme-neutral/fonts.css';
+/* Astryx cascade (each file registers its own layer order):
+   reset (@layer reset) -> astryx.css (@layer astryx-base) -> theme.css (@layer astryx-theme).
+   Tailwind's output is unlayered, so it outranks the Astryx layers by design:
+   utilities stay the escape hatch on top of component styles. Tailwind's
+   preflight is disabled (tailwind.config.js) — the Astryx reset takes its role,
+   otherwise preflight's unlayered element rules would flatten Astryx's layered
+   component styles (e.g. primary Button backgrounds). */
+@import '@astryxdesign/core/reset.css';
+@import '@astryxdesign/core/astryx.css';
 @import '@astryxdesign/theme-neutral/theme.css';
 
 @tailwind base;
