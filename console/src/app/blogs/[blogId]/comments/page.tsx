@@ -8,13 +8,18 @@ import { Comment, CommentStatus } from '@/lib/types'
 import {
   MessageSquare,
   CheckCircle2,
-  AlertTriangle,
   Trash2,
-  ExternalLink,
   ShieldAlert,
-  Search,
-  Filter,
 } from 'lucide-react'
+import { Badge } from '@astryxdesign/core/Badge'
+import { Banner } from '@astryxdesign/core/Banner'
+import { Button } from '@astryxdesign/core/Button'
+import { Card } from '@astryxdesign/core/Card'
+import { EmptyState } from '@astryxdesign/core/EmptyState'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
+import { Spinner } from '@astryxdesign/core/Spinner'
+import { TextInput } from '@astryxdesign/core/TextInput'
 
 export default function CommentsPage() {
   const params = useParams()
@@ -100,62 +105,58 @@ export default function CommentsPage() {
       </div>
 
       {error && (
-        <div className="rounded-lg bg-red-50 p-4 text-sm text-red-600 border border-red-200">
-          {error}
-        </div>
+        <Banner status="error" title={error} container="section" />
       )}
       {message && (
-        <div className="rounded-lg bg-emerald-50 p-4 text-sm text-emerald-700 border border-emerald-200">
-          {message}
-        </div>
+        <Banner status="success" title={message} container="section" />
       )}
 
       {/* Filter and Search Bar */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div className="relative w-full sm:w-80">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-          <input
+        <div className="w-full sm:w-80">
+          <TextInput
             type="text"
-            placeholder="Search by author, content, or post..."
+            label="Search comments"
+            isLabelHidden
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm focus:border-blue-600 focus:outline-none"
+            onChange={setSearch}
+            placeholder="Search by author, content, or post..."
+            htmlName="commentSearch"
+            width="100%"
           />
         </div>
 
         <div className="flex items-center gap-1.5 w-full sm:w-auto">
-          {(['ALL', 'PENDING', 'APPROVED', 'SPAM'] as const).map((s) => (
-            <button
-              key={s}
-              onClick={() => setStatusFilter(s)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold uppercase transition ${
-                statusFilter === s
-                  ? 'bg-slate-900 text-white shadow-sm'
-                  : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
-              }`}
-            >
-              {s}
-            </button>
-          ))}
+          <SegmentedControl
+            label="Filter comments by status"
+            size="sm"
+            value={statusFilter}
+            onChange={(v) => setStatusFilter(v as 'ALL' | CommentStatus)}
+          >
+            <SegmentedControlItem value="ALL" label="ALL" />
+            <SegmentedControlItem value="PENDING" label="PENDING" />
+            <SegmentedControlItem value="APPROVED" label="APPROVED" />
+            <SegmentedControlItem value="SPAM" label="SPAM" />
+          </SegmentedControl>
         </div>
       </div>
 
       {/* Comments List */}
-      <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+      <Card padding={0} className="overflow-hidden">
         {loading ? (
           <div className="flex h-64 items-center justify-center">
-            <div className="h-8 w-8 animate-spin rounded-full border-4 border-blue-600 border-t-transparent" />
+            <Spinner size="md" aria-label="Loading comments" />
           </div>
         ) : filtered.length === 0 ? (
-          <div className="p-12 text-center text-slate-500">
-            <MessageSquare className="mx-auto h-12 w-12 text-slate-300 mb-3" />
-            <p className="text-base font-medium text-slate-900">No comments found</p>
-            <p className="text-sm text-slate-400 mt-1">
-              {search || statusFilter !== 'ALL'
+          <EmptyState
+            icon={<MessageSquare className="h-12 w-12 text-slate-300" />}
+            title="No comments found"
+            description={
+              search || statusFilter !== 'ALL'
                 ? 'Try adjusting your filters.'
-                : 'Reader comments on your blog posts will appear here for review.'}
-            </p>
-          </div>
+                : 'Reader comments on your blog posts will appear here for review.'
+            }
+          />
         ) : (
           <div className="divide-y divide-slate-100">
             {filtered.map((comment) => (
@@ -171,17 +172,16 @@ export default function CommentsPage() {
                     <span className="text-xs text-slate-400 font-mono">
                       &lt;{comment.authorEmail}&gt;
                     </span>
-                    <span
-                      className={`inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-bold uppercase ${
+                    <Badge
+                      label={comment.status}
+                      variant={
                         comment.status === 'APPROVED'
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          ? 'success'
                           : comment.status === 'SPAM'
-                          ? 'bg-red-50 text-red-700 border border-red-200'
-                          : 'bg-amber-50 text-amber-700 border border-amber-200'
-                      }`}
-                    >
-                      {comment.status}
-                    </span>
+                          ? 'error'
+                          : 'warning'
+                      }
+                    />
                   </div>
 
                   <p className="text-sm text-slate-700 leading-relaxed bg-slate-50 p-3 rounded-xl border border-slate-100 font-sans">
@@ -206,42 +206,40 @@ export default function CommentsPage() {
                 {/* Moderation Actions */}
                 <div className="flex items-center gap-2 shrink-0">
                   {comment.status !== 'APPROVED' && (
-                    <button
-                      type="button"
+                    <Button
+                      label="Approve"
+                      variant="secondary"
+                      size="sm"
+                      icon={<CheckCircle2 className="h-3.5 w-3.5" />}
                       onClick={() => handleUpdateStatus(comment.id, 'APPROVED')}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition shadow-sm"
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      Approve
-                    </button>
+                    />
                   )}
 
                   {comment.status !== 'SPAM' && (
-                    <button
-                      type="button"
+                    <Button
+                      label="Spam"
+                      variant="secondary"
+                      size="sm"
+                      icon={<ShieldAlert className="h-3.5 w-3.5" />}
+                      tooltip="Mark as Spam"
                       onClick={() => handleUpdateStatus(comment.id, 'SPAM')}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-red-50 hover:text-red-700 transition"
-                      title="Mark as Spam"
-                    >
-                      <ShieldAlert className="h-3.5 w-3.5" />
-                      Spam
-                    </button>
+                    />
                   )}
 
-                  <button
-                    type="button"
+                  <IconButton
+                    label="Delete Comment"
+                    variant="ghost"
+                    size="sm"
+                    icon={<Trash2 className="h-4 w-4" />}
+                    tooltip="Delete Comment"
                     onClick={() => handleDeleteComment(comment.id)}
-                    className="p-1.5 text-slate-400 hover:text-red-600 rounded-lg hover:bg-red-50 transition"
-                    title="Delete Comment"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                  />
                 </div>
               </div>
             ))}
           </div>
         )}
-      </div>
+      </Card>
     </div>
   )
 }

@@ -4,7 +4,14 @@ import { useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
 import { api } from '@/lib/api'
 import { Tag } from '@/lib/types'
-import { Plus, Tag as TagIcon, Trash2, Edit2, Check, X, Palette } from 'lucide-react'
+import { Plus, Tag as TagIcon, Trash2, Edit2, Palette } from 'lucide-react'
+import { Banner } from '@astryxdesign/core/Banner'
+import { Button } from '@astryxdesign/core/Button'
+import { Card } from '@astryxdesign/core/Card'
+import { EmptyState } from '@astryxdesign/core/EmptyState'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { Spinner } from '@astryxdesign/core/Spinner'
+import { TextInput } from '@astryxdesign/core/TextInput'
 
 const TAG_COLOR_PRESETS = [
   { name: 'Slate', value: '#64748B' },
@@ -131,7 +138,7 @@ export default function TagsPage() {
   if (loading) {
     return (
       <div className="flex h-96 items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-blue-600 border-t-transparent"></div>
+        <Spinner size="md" aria-label="Loading tags" />
       </div>
     )
   }
@@ -146,109 +153,106 @@ export default function TagsPage() {
       </div>
 
       {error && (
-        <div className="mb-6 rounded-lg bg-red-50 p-3 text-sm text-red-600 border border-red-200">
-          {error}
-        </div>
+        <Banner status="error" title={error} container="section" />
       )}
 
       {/* Create Tag Card */}
-      <form
-        onSubmit={handleCreate}
-        className="mb-8 flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
-      >
-        <div className="flex flex-col sm:flex-row items-end gap-3">
-          <div className="w-full sm:flex-1">
-            <label className="block text-xs font-semibold uppercase text-slate-500 mb-1">
-              Tag Name
-            </label>
-            <input
-              type="text"
-              required
-              placeholder="e.g. Architecture"
-              value={name}
-              onChange={(e) => handleNameChange(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600"
+      <form onSubmit={handleCreate} className="mb-8">
+        <Card padding={5} className="flex flex-col gap-4">
+          <div className="flex flex-col sm:flex-row items-end gap-3">
+            <div className="w-full sm:flex-1">
+              <TextInput
+                type="text"
+                label="Tag Name"
+                isRequired
+                placeholder="e.g. Architecture"
+                value={name}
+                onChange={handleNameChange}
+                htmlName="tagName"
+                width="100%"
+              />
+            </div>
+
+            <div className="w-full sm:flex-1">
+              <TextInput
+                type="text"
+                label="Tag Slug"
+                isRequired
+                placeholder="e.g. architecture"
+                value={slug}
+                onChange={(val) => setSlug(val.toLowerCase())}
+                htmlName="tagSlug"
+                width="100%"
+              />
+            </div>
+
+            <Button
+              label="Add Tag"
+              variant="primary"
+              type="submit"
+              icon={creating ? undefined : <Plus className="h-4 w-4" />}
+              isLoading={creating}
+              isDisabled={creating}
             />
           </div>
 
-          <div className="w-full sm:flex-1">
-            <label className="block text-xs font-semibold uppercase text-slate-500 mb-1">
-              Tag Slug
-            </label>
-            <input
-              type="text"
-              required
-              placeholder="e.g. architecture"
-              value={slug}
-              onChange={(e) => setSlug(e.target.value.toLowerCase())}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600"
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={creating}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow hover:bg-blue-700 disabled:opacity-50 transition shrink-0 h-[38px]"
-          >
-            <Plus className="h-4 w-4" />
-            Add Tag
-          </button>
-        </div>
-
-        {/* Color Palette Swatches */}
-        <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-3">
-          <span className="text-xs font-medium text-slate-500 flex items-center gap-1">
-            <Palette className="h-3.5 w-3.5" /> Badge Color:
-          </span>
-          <div className="flex items-center gap-1.5 flex-wrap">
-            {TAG_COLOR_PRESETS.map((p) => {
-              const active = color === p.value
-              return (
-                <button
-                  key={p.value}
-                  type="button"
-                  onClick={() => setColor(p.value)}
-                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition border ${
-                    active
-                      ? 'border-slate-800 bg-slate-50 font-semibold'
-                      : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
-                  }`}
-                >
-                  <span
-                    className="h-2.5 w-2.5 rounded-full shrink-0"
-                    style={{ backgroundColor: p.value }}
-                  />
-                  <span>{p.name}</span>
-                </button>
-              )
-            })}
-          </div>
-
-          {/* Badge Preview */}
-          <div className="ml-auto flex items-center gap-2">
-            <span className="text-[11px] font-mono text-slate-400">Preview:</span>
-            <span
-              className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold"
-              style={{
-                backgroundColor: `${color}15`,
-                color: color,
-                border: `1px solid ${color}40`,
-              }}
-            >
-              <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: color }} />
-              #{name.trim() || 'preview'}
+          {/* Color Palette Swatches */}
+          <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-3">
+            <span className="text-xs font-medium text-slate-500 flex items-center gap-1">
+              <Palette className="h-3.5 w-3.5" /> Badge Color:
             </span>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {TAG_COLOR_PRESETS.map((p) => {
+                const active = color === p.value
+                return (
+                  <button
+                    key={p.value}
+                    type="button"
+                    onClick={() => setColor(p.value)}
+                    className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition border ${
+                      active
+                        ? 'border-slate-800 bg-slate-50 font-semibold'
+                        : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
+                    }`}
+                  >
+                    <span
+                      className="h-2.5 w-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: p.value }}
+                    />
+                    <span>{p.name}</span>
+                  </button>
+                )
+              })}
+            </div>
+
+            {/* Badge Preview */}
+            <div className="ml-auto flex items-center gap-2">
+              <span className="text-[11px] font-mono text-slate-400">Preview:</span>
+              <span
+                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold"
+                style={{
+                  backgroundColor: `${color}15`,
+                  color: color,
+                  border: `1px solid ${color}40`,
+                }}
+              >
+                <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: color }} />
+                #{name.trim() || 'preview'}
+              </span>
+            </div>
           </div>
-        </div>
+        </Card>
       </form>
 
       {/* Tags List */}
-      <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+      <Card padding={0} className="overflow-hidden">
         {tags.length === 0 ? (
-          <div className="p-8 text-center text-slate-500">
-            <TagIcon className="mx-auto h-10 w-10 text-slate-300 mb-2" />
-            <p className="text-sm">No tags created yet.</p>
-          </div>
+          <EmptyState
+            isCompact
+            icon={<TagIcon className="h-10 w-10 text-slate-300" />}
+            title="No tags created yet."
+            description="Create your first tag above to organize posts into categories."
+          />
         ) : (
           <div className="divide-y divide-slate-100">
             {tags.map((t) => {
@@ -263,22 +267,30 @@ export default function TagsPage() {
                     className="p-4 bg-slate-50 flex flex-col gap-3"
                   >
                     <div className="flex flex-wrap items-center gap-3">
-                      <input
-                        type="text"
-                        value={editName}
-                        onChange={(e) => setEditName(e.target.value)}
-                        placeholder="Tag Name"
-                        className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs text-slate-900 bg-white focus:outline-none focus:ring-1 focus:ring-blue-600 flex-1 min-w-[120px]"
-                        required
-                      />
-                      <input
-                        type="text"
-                        value={editSlug}
-                        onChange={(e) => setEditSlug(e.target.value.toLowerCase())}
-                        placeholder="Tag Slug"
-                        className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs text-slate-900 bg-white font-mono focus:outline-none focus:ring-1 focus:ring-blue-600 flex-1 min-w-[120px]"
-                        required
-                      />
+                      <div className="flex-1 min-w-[120px]">
+                        <TextInput
+                          type="text"
+                          label="Edit tag name"
+                          isLabelHidden
+                          value={editName}
+                          onChange={setEditName}
+                          placeholder="Tag Name"
+                          htmlName="editTagName"
+                          width="100%"
+                        />
+                      </div>
+                      <div className="flex-1 min-w-[120px]">
+                        <TextInput
+                          type="text"
+                          label="Edit tag slug"
+                          isLabelHidden
+                          value={editSlug}
+                          onChange={(val) => setEditSlug(val.toLowerCase())}
+                          placeholder="Tag Slug"
+                          htmlName="editTagSlug"
+                          width="100%"
+                        />
+                      </div>
                       <div className="flex items-center gap-1">
                         {TAG_COLOR_PRESETS.map((p) => (
                           <button
@@ -296,22 +308,20 @@ export default function TagsPage() {
                         ))}
                       </div>
                       <div className="flex items-center gap-1 ml-auto">
-                        <button
+                        <Button
+                          label="Save"
+                          variant="primary"
+                          size="sm"
                           type="submit"
-                          disabled={updating}
-                          className="inline-flex items-center gap-1 rounded-md bg-blue-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 transition"
-                        >
-                          <Check className="h-3.5 w-3.5" />
-                          Save
-                        </button>
-                        <button
-                          type="button"
+                          isLoading={updating}
+                          isDisabled={updating}
+                        />
+                        <Button
+                          label="Cancel"
+                          variant="ghost"
+                          size="sm"
                           onClick={cancelEdit}
-                          className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 transition"
-                        >
-                          <X className="h-3.5 w-3.5" />
-                          Cancel
-                        </button>
+                        />
                       </div>
                     </div>
                   </form>
@@ -339,29 +349,29 @@ export default function TagsPage() {
                   </div>
 
                   <div className="flex items-center gap-1">
-                    <button
-                      type="button"
+                    <IconButton
+                      label="Edit Tag"
+                      variant="ghost"
+                      size="sm"
+                      icon={<Edit2 className="h-3.5 w-3.5" />}
+                      tooltip="Edit Tag"
                       onClick={() => startEdit(t)}
-                      className="rounded p-1.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 transition"
-                      title="Edit Tag"
-                    >
-                      <Edit2 className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
+                    />
+                    <IconButton
+                      label="Delete Tag"
+                      variant="ghost"
+                      size="sm"
+                      icon={<Trash2 className="h-3.5 w-3.5" />}
+                      tooltip="Delete Tag"
                       onClick={() => handleDelete(t.id, t.name)}
-                      className="rounded p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 transition"
-                      title="Delete Tag"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    />
                   </div>
                 </div>
               )
             })}
           </div>
         )}
-      </div>
+      </Card>
     </div>
   )
 }

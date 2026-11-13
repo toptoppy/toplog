@@ -9,15 +9,20 @@ import {
   Plus,
   Mail,
   Trash2,
-  CheckCircle2,
-  AlertCircle,
-  Search,
-  Send,
-  Calendar,
   UserCheck,
   UserX,
   History,
 } from 'lucide-react'
+import { Badge } from '@astryxdesign/core/Badge'
+import { Banner } from '@astryxdesign/core/Banner'
+import { Button } from '@astryxdesign/core/Button'
+import { Card } from '@astryxdesign/core/Card'
+import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog'
+import { EmptyState } from '@astryxdesign/core/EmptyState'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { Spinner } from '@astryxdesign/core/Spinner'
+import { Tab, TabList } from '@astryxdesign/core/TabList'
+import { TextInput } from '@astryxdesign/core/TextInput'
 
 export default function SubscribersPage() {
   const params = useParams()
@@ -108,7 +113,7 @@ export default function SubscribersPage() {
   if (loading) {
     return (
       <div className="flex h-64 items-center justify-center">
-        <div className="h-6 w-6 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
+        <Spinner size="md" aria-label="Loading subscribers" />
       </div>
     )
   }
@@ -127,111 +132,103 @@ export default function SubscribersPage() {
           </p>
         </div>
 
-        <button
+        <Button
+          label="Add Subscriber"
+          variant="primary"
+          icon={<Plus className="h-4 w-4" />}
           onClick={() => setShowAddModal(true)}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 transition w-fit"
-        >
-          <Plus className="h-4 w-4" />
-          Add Subscriber
-        </button>
+        />
       </div>
 
       {error && (
-        <div className="rounded-lg bg-red-50 p-4 text-sm text-red-600 border border-red-200 flex items-center gap-2">
-          <AlertCircle className="h-4 w-4 shrink-0" />
-          <span>{error}</span>
-        </div>
+        <Banner status="error" title={error} container="section" />
       )}
 
       {message && (
-        <div className="rounded-lg bg-emerald-50 p-4 text-sm text-emerald-700 border border-emerald-200 flex items-center gap-2">
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
-          <span>{message}</span>
-        </div>
+        <Banner status="success" title={message} container="section" />
       )}
 
       {/* Stats Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <Card padding={5}>
           <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase mb-1">
             <span>Total Audience</span>
             <Users className="h-4 w-4 text-blue-500" />
           </div>
           <div className="text-2xl font-extrabold text-slate-900">{subscribers.length}</div>
           <div className="text-xs text-slate-400 mt-1">Registered email subscribers</div>
-        </div>
+        </Card>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <Card padding={5}>
           <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase mb-1">
             <span>Active Subscribers</span>
             <UserCheck className="h-4 w-4 text-emerald-500" />
           </div>
           <div className="text-2xl font-extrabold text-emerald-600">{activeCount}</div>
           <div className="text-xs text-slate-400 mt-1">{unsubscribedCount} unsubscribed</div>
-        </div>
+        </Card>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <Card padding={5}>
           <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase mb-1">
             <span>Newsletters Sent</span>
             <Mail className="h-4 w-4 text-indigo-500" />
           </div>
           <div className="text-2xl font-extrabold text-slate-900">{newsletters.length}</div>
           <div className="text-xs text-slate-400 mt-1">Dispatched to subscribers</div>
-        </div>
+        </Card>
       </div>
 
       {/* Tabs */}
-      <div className="flex border-b border-slate-200 gap-2">
-        <button
-          type="button"
-          onClick={() => setActiveTab('subscribers')}
-          className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition ${
-            activeTab === 'subscribers'
-              ? 'border-blue-600 text-blue-600'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          <Users className="h-4 w-4" />
-          Subscribers ({subscribers.length})
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('history')}
-          className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition ${
-            activeTab === 'history'
-              ? 'border-blue-600 text-blue-600'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          <History className="h-4 w-4" />
-          Campaign History ({newsletters.length})
-        </button>
-      </div>
+      <TabList
+        value={activeTab}
+        onChange={(v) => setActiveTab(v as 'subscribers' | 'history')}
+        hasDivider
+      >
+        <Tab
+          value="subscribers"
+          label={`Subscribers (${subscribers.length})`}
+          icon={<Users className="h-4 w-4" />}
+        />
+        <Tab
+          value="history"
+          label={`Campaign History (${newsletters.length})`}
+          icon={<History className="h-4 w-4" />}
+        />
+      </TabList>
 
       {/* Tab 1: Subscribers List */}
       {activeTab === 'subscribers' && (
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-4">
-            <div className="relative flex-1 max-w-sm">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-              <input
+            <div className="flex-1 max-w-sm">
+              <TextInput
                 type="text"
-                placeholder="Search by email or name..."
+                label="Search subscribers"
+                isLabelHidden
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 py-1.5 pl-9 pr-3 text-xs focus:border-blue-600 focus:outline-none"
+                onChange={setSearchQuery}
+                placeholder="Search by email or name..."
+                htmlName="subscriberSearch"
+                width="100%"
               />
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white overflow-hidden shadow-sm">
+          <Card padding={0} className="overflow-hidden">
             {filteredSubscribers.length === 0 ? (
-              <div className="p-8 text-center text-sm text-slate-500">
-                {subscribers.length === 0
-                  ? 'No subscribers yet. Readers can subscribe directly from your blog footer!'
-                  : 'No subscribers match your search filter.'}
-              </div>
+              <EmptyState
+                isCompact
+                title={
+                  subscribers.length === 0
+                    ? 'No subscribers yet'
+                    : 'No subscribers match your search filter.'
+                }
+                description={
+                  subscribers.length === 0
+                    ? 'Readers can subscribe directly from your blog footer!'
+                    : undefined
+                }
+              />
             ) : (
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase">
@@ -252,55 +249,51 @@ export default function SubscribersPage() {
                         )}
                       </td>
                       <td className="p-3.5">
-                        <span
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
-                            sub.status === 'ACTIVE'
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : 'bg-slate-100 text-slate-600'
-                          }`}
-                        >
-                          {sub.status === 'ACTIVE' ? (
-                            <UserCheck className="h-3 w-3" />
-                          ) : (
-                            <UserX className="h-3 w-3" />
-                          )}
-                          {sub.status}
-                        </span>
+                        <Badge
+                          label={sub.status}
+                          variant={sub.status === 'ACTIVE' ? 'success' : 'neutral'}
+                          icon={
+                            sub.status === 'ACTIVE' ? (
+                              <UserCheck className="h-3 w-3" />
+                            ) : (
+                              <UserX className="h-3 w-3" />
+                            )
+                          }
+                        />
                       </td>
                       <td className="p-3.5 text-slate-500">
                         {new Date(sub.createdAt).toLocaleDateString()}
                       </td>
                       <td className="p-3.5 pr-5 text-right">
-                        <button
-                          type="button"
+                        <IconButton
+                          label="Delete subscriber"
+                          variant="ghost"
+                          size="sm"
+                          icon={<Trash2 className="h-4 w-4" />}
+                          tooltip="Delete subscriber"
                           onClick={() => handleDeleteSubscriber(sub.id)}
-                          className="rounded p-1 text-slate-400 hover:text-red-600 transition"
-                          title="Delete subscriber"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
+                        />
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             )}
-          </div>
+          </Card>
         </div>
       )}
 
       {/* Tab 2: Campaign History */}
       {activeTab === 'history' && (
         <div className="space-y-4">
-          <div className="rounded-xl border border-slate-200 bg-white overflow-hidden shadow-sm">
+          <Card padding={0} className="overflow-hidden">
             {newsletters.length === 0 ? (
-              <div className="p-10 text-center text-sm text-slate-500">
-                <Mail className="mx-auto h-8 w-8 text-slate-300 mb-2" />
-                <p>No newsletters sent yet.</p>
-                <p className="text-xs text-slate-400 mt-1">
-                  You can dispatch an email newsletter to your active subscribers directly from the Post Studio!
-                </p>
-              </div>
+              <EmptyState
+                isCompact
+                icon={<Mail className="h-8 w-8 text-slate-300" />}
+                title="No newsletters sent yet"
+                description="You can dispatch an email newsletter to your active subscribers directly from the Post Studio!"
+              />
             ) : (
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase">
@@ -327,68 +320,63 @@ export default function SubscribersPage() {
                 </tbody>
               </table>
             )}
-          </div>
+          </Card>
         </div>
       )}
 
       {/* Add Subscriber Modal */}
-      {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl space-y-4">
-            <h3 className="text-lg font-bold text-slate-900">Add New Subscriber</h3>
-            <p className="text-xs text-slate-500">
-              Manually register a reader into this blog&apos;s active newsletter audience.
-            </p>
+      <Dialog
+        isOpen={showAddModal}
+        onOpenChange={(open) => !open && setShowAddModal(false)}
+        purpose="form"
+        width={448}
+      >
+        <DialogHeader
+          title="Add New Subscriber"
+          subtitle="Manually register a reader into this blog's active newsletter audience."
+          onOpenChange={() => setShowAddModal(false)}
+        />
 
-            <form onSubmit={handleAddSubscriber} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
-                  Email Address
-                </label>
-                <input
-                  type="email"
-                  required
-                  placeholder="subscriber@example.com"
-                  value={newEmail}
-                  onChange={(e) => setNewEmail(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
-                />
-              </div>
+        <form onSubmit={handleAddSubscriber} className="mt-4 space-y-4">
+          <TextInput
+            type="email"
+            label="Email Address"
+            isRequired
+            placeholder="subscriber@example.com"
+            value={newEmail}
+            onChange={setNewEmail}
+            htmlName="newSubscriberEmail"
+            width="100%"
+          />
 
-              <div>
-                <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
-                  Full Name (Optional)
-                </label>
-                <input
-                  type="text"
-                  placeholder="Alex Doe"
-                  value={newName}
-                  onChange={(e) => setNewName(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
-                />
-              </div>
+          <TextInput
+            type="text"
+            label="Full Name (Optional)"
+            isOptional
+            placeholder="Alex Doe"
+            value={newName}
+            onChange={setNewName}
+            htmlName="newSubscriberName"
+            width="100%"
+          />
 
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setShowAddModal(false)}
-                  disabled={adding}
-                  className="rounded-lg px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={adding || !newEmail.trim()}
-                  className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow hover:bg-blue-700 disabled:opacity-50"
-                >
-                  {adding ? 'Adding...' : 'Add Subscriber'}
-                </button>
-              </div>
-            </form>
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+            <Button
+              label="Cancel"
+              variant="ghost"
+              isDisabled={adding}
+              onClick={() => setShowAddModal(false)}
+            />
+            <Button
+              label={adding ? 'Adding...' : 'Add Subscriber'}
+              variant="primary"
+              type="submit"
+              isLoading={adding}
+              isDisabled={adding || !newEmail.trim()}
+            />
           </div>
-        </div>
-      )}
+        </form>
+      </Dialog>
     </div>
   )
 }

@@ -173,7 +173,7 @@ describe('TeamPage use cases (admin + editor roles)', () => {
       expect(screen.getByText('Team Editor')).toBeInTheDocument()
     })
 
-    const removeButtons = screen.getAllByTitle('Remove member')
+    const removeButtons = screen.getAllByRole('button', { name: 'Remove member' })
     fireEvent.click(removeButtons[0])
 
     await waitFor(() => {
@@ -194,7 +194,7 @@ describe('TeamPage use cases (admin + editor roles)', () => {
       expect(screen.getByText('Team Editor')).toBeInTheDocument()
     })
 
-    const removeButtons = screen.getAllByTitle('Remove member')
+    const removeButtons = screen.getAllByRole('button', { name: 'Remove member' })
     fireEvent.click(removeButtons[0])
 
     expect(api.team.removeMember).not.toHaveBeenCalled()
@@ -207,7 +207,7 @@ describe('TeamPage use cases (admin + editor roles)', () => {
     fireEvent.click(inviteButton)
 
     expect(screen.getByText('Invite Team Member')).toBeInTheDocument()
-    const dialog = screen.getByText('Invite Team Member').closest('div.fixed') as HTMLElement
+    const dialog = screen.getByText('Invite Team Member').closest('dialog') as HTMLElement
     const roleSelect = within(dialog).getByRole('combobox') as HTMLSelectElement
     expect(roleSelect.value).toBe('AUTHOR') // default role
   })
@@ -222,7 +222,7 @@ describe('TeamPage use cases (admin + editor roles)', () => {
     const inviteButton = await screen.findByRole('button', { name: /invite member/i })
     fireEvent.click(inviteButton)
 
-    const dialog = screen.getByText('Invite Team Member').closest('div.fixed') as HTMLElement
+    const dialog = screen.getByText('Invite Team Member').closest('dialog') as HTMLElement
 
     fireEvent.change(screen.getByPlaceholderText('teammate@company.com'), {
       target: { value: 'new-editor@example.com' },
@@ -297,7 +297,7 @@ describe('TeamPage use cases (admin + editor roles)', () => {
       expect(screen.getByText('pending@example.com')).toBeInTheDocument()
     })
 
-    const revokeButtons = screen.getAllByTitle('Revoke invitation')
+    const revokeButtons = screen.getAllByRole('button', { name: 'Revoke invitation' })
     fireEvent.click(revokeButtons[0])
 
     await waitFor(() => {

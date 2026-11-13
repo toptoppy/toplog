@@ -9,7 +9,6 @@ import { getLanguageOption, SUPPORTED_LANGUAGES } from '@/lib/constants'
 import BulkActionsBar from '@/components/posts/BulkActionsBar'
 import {
   Plus,
-  Search,
   Trash2,
   Edit3,
   ExternalLink,
@@ -17,11 +16,18 @@ import {
   Star,
   Clock,
   CheckCircle2,
-  FileEdit,
-  Sparkles,
   Copy,
   Languages,
 } from 'lucide-react'
+import { Badge } from '@astryxdesign/core/Badge'
+import { Banner } from '@astryxdesign/core/Banner'
+import { Button } from '@astryxdesign/core/Button'
+import { Card } from '@astryxdesign/core/Card'
+import { EmptyState } from '@astryxdesign/core/EmptyState'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
+import { Spinner } from '@astryxdesign/core/Spinner'
+import { TextInput } from '@astryxdesign/core/TextInput'
 
 export default function PostsListPage() {
   const params = useParams()
@@ -301,10 +307,7 @@ export default function PostsListPage() {
   if (loading || !blog) {
     return (
       <div className="flex h-96 items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <div className="h-6 w-6 animate-spin rounded-full border-2 border-zinc-400 border-t-zinc-900"></div>
-          <span className="text-xs font-mono text-zinc-400">Loading articles...</span>
-        </div>
+        <Spinner size="lg" aria-label="Loading articles..." />
       </div>
     )
   }
@@ -353,9 +356,7 @@ export default function PostsListPage() {
         <div>
           <div className="flex items-center gap-2 mb-1">
             <h1 className="text-2xl font-bold tracking-tight text-zinc-900">Posts</h1>
-            <span className="rounded-full bg-zinc-100 border border-zinc-200 px-2 py-0.5 text-xs font-mono font-medium text-zinc-600">
-              {posts.length}
-            </span>
+            <Badge label={String(posts.length)} variant="neutral" />
           </div>
           <p className="text-sm text-zinc-500">
             Write, localize, schedule, and publish articles across your publication.
@@ -363,9 +364,14 @@ export default function PostsListPage() {
         </div>
         <div className="flex items-center gap-2.5 self-start sm:self-auto">
           {counts.SCHEDULED > 0 && (
-            <button
-              type="button"
-              disabled={runningScheduler}
+            <Button
+              label={runningScheduler ? 'Checking...' : 'Check Due Posts'}
+              variant="secondary"
+              size="sm"
+              icon={runningScheduler ? undefined : <Clock className="h-3.5 w-3.5" />}
+              isLoading={runningScheduler}
+              isDisabled={runningScheduler}
+              tooltip="Immediately check and publish any scheduled posts that have reached their target time"
               onClick={async () => {
                 setRunningScheduler(true)
                 setSchedulerMessage(null)
@@ -379,38 +385,32 @@ export default function PostsListPage() {
                   setRunningScheduler(false)
                 }
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-purple-200 bg-purple-50 px-3.5 py-2 text-xs font-semibold text-purple-700 shadow-sm hover:bg-purple-100 disabled:opacity-50 transition"
-              title="Immediately check and publish any scheduled posts that have reached their target time"
-            >
-              <Clock className={`h-3.5 w-3.5 ${runningScheduler ? 'animate-spin' : ''}`} />
-              <span>{runningScheduler ? 'Checking...' : 'Check Due Posts'}</span>
-            </button>
+            />
           )}
-          <Link
+          <Button
+            label="New Post"
+            variant="primary"
+            size="sm"
+            icon={<Plus className="h-4 w-4" />}
             href={`/blogs/${blogId}/posts/new`}
-            className="inline-flex items-center gap-2 rounded-lg bg-zinc-900 px-4 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-zinc-800 active:bg-black transition"
-          >
-            <Plus className="h-4 w-4" />
-            <span>New Post</span>
-          </Link>
+            as={Link}
+          />
         </div>
       </div>
 
       {schedulerMessage && (
-        <div className="rounded-lg bg-purple-50 p-3 text-xs font-mono text-purple-700 border border-purple-200 flex items-center justify-between">
-          <span>{schedulerMessage}</span>
-          <button
-            type="button"
-            onClick={() => setSchedulerMessage(null)}
-            className="text-purple-400 hover:text-purple-700 ml-2"
-          >
-            &times;
-          </button>
-        </div>
+        <Banner
+          status="info"
+          title={schedulerMessage}
+          container="section"
+          isDismissable
+          onDismiss={() => setSchedulerMessage(null)}
+          dismissLabel="Dismiss scheduler message"
+        />
       )}
 
       {/* Bilingual Translation Progress Widget */}
-      <div className="rounded-container border border-zinc-200/80 bg-white p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs shadow-astryx-low">
+      <Card padding={4} className="flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
         <div className="flex items-center gap-3.5">
           <div className="flex h-10 w-10 items-center justify-center rounded-element bg-zinc-100 text-zinc-800 border border-zinc-200/80 shrink-0 shadow-astryx-low">
             <Languages className="h-5 w-5" />
@@ -418,9 +418,7 @@ export default function PostsListPage() {
           <div>
             <div className="flex items-center gap-2">
               <span className="font-semibold text-zinc-900 text-sm">Bilingual Translation Health</span>
-              <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200/60 font-semibold">
-                {coveragePercent}% Translated
-              </span>
+              <Badge label={`${coveragePercent}% Translated`} variant="info" />
             </div>
             <p className="text-[11px] text-zinc-500 mt-0.5">
               {translationStats.fullyTranslated} of {translationStats.total} articles have both English 🇬🇧 and Thai 🇹🇭 versions.
@@ -480,72 +478,64 @@ export default function PostsListPage() {
             </button>
           )}
         </div>
-      </div>
+      </Card>
 
       {/* Filter and Search Bar */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
         {/* Search Input */}
-        <div className="relative w-full sm:w-80">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-zinc-400" />
-          <input
+        <div className="w-full sm:w-80">
+          <TextInput
             type="text"
-            placeholder="Search by title or slug..."
+            label="Search posts"
+            isLabelHidden
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full rounded-element border border-zinc-200/90 bg-white py-2 pl-9 pr-3 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900 shadow-astryx-low"
+            onChange={setSearch}
+            placeholder="Search by title or slug..."
+            htmlName="postSearch"
+            width="100%"
           />
         </div>
 
-        {/* Segmented Filter Control - Linear Style */}
-        <div className="inline-flex items-center p-1 rounded-element bg-zinc-100 border border-zinc-200/80 self-start sm:self-auto overflow-x-auto shadow-astryx-low">
-          {(['ALL', 'PUBLISHED', 'SCHEDULED', 'DRAFT'] as const).map((s) => {
-            const active = statusFilter === s
-            return (
-              <button
-                key={s}
-                onClick={() => setStatusFilter(s)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-inner text-xs font-medium transition-all ${
-                  active
-                    ? 'bg-white text-zinc-900 shadow-astryx-low font-semibold'
-                    : 'text-zinc-500 hover:text-zinc-900'
-                }`}
-              >
-                <span>{s}</span>
-                <span
-                  className={`text-[10px] font-mono px-1.5 py-0.2 rounded-full ${
-                    active ? 'bg-zinc-100 text-zinc-700' : 'text-zinc-400'
-                  }`}
-                >
-                  {counts[s]}
-                </span>
-              </button>
-            )
-          })}
+        {/* Status Filter */}
+        <div className="self-start sm:self-auto">
+          <SegmentedControl
+            label="Filter posts by status"
+            size="sm"
+            value={statusFilter}
+            onChange={(v) => setStatusFilter(v)}
+          >
+            {(['ALL', 'PUBLISHED', 'SCHEDULED', 'DRAFT'] as const).map((s) => (
+              <SegmentedControlItem key={s} value={s} label={`${s} (${counts[s]})`} />
+            ))}
+          </SegmentedControl>
         </div>
       </div>
 
       {/* Posts Table */}
-      <div className="rounded-container border border-zinc-200/90 bg-white shadow-astryx-low overflow-hidden">
+      <Card padding={0} className="overflow-hidden">
         {filteredPosts.length === 0 ? (
-          <div className="p-12 text-center text-zinc-500">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-zinc-100 text-zinc-400 mb-3">
-              <FileText className="h-6 w-6" />
-            </div>
-            <p className="text-sm font-semibold text-zinc-900">No posts found</p>
-            <p className="text-xs text-zinc-500 mt-1">
-              {search || statusFilter !== 'ALL'
-                ? 'Try adjusting your filters or search keywords.'
-                : 'Get started by composing your first article.'}
-            </p>
-            {!search && statusFilter === 'ALL' && (
-              <Link
-                href={`/blogs/${blogId}/posts/new`}
-                className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-zinc-800 transition"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                <span>Write Post</span>
-              </Link>
-            )}
+          <div className="p-12">
+            <EmptyState
+              icon={<FileText className="h-6 w-6 text-zinc-400" />}
+              title="No posts found"
+              description={
+                search || statusFilter !== 'ALL'
+                  ? 'Try adjusting your filters or search keywords.'
+                  : 'Get started by composing your first article.'
+              }
+              actions={
+                !search && statusFilter === 'ALL' ? (
+                  <Button
+                    label="Write Post"
+                    variant="primary"
+                    size="sm"
+                    icon={<Plus className="h-3.5 w-3.5" />}
+                    href={`/blogs/${blogId}/posts/new`}
+                    as={Link}
+                  />
+                ) : undefined
+              }
+            />
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -652,26 +642,27 @@ export default function PostsListPage() {
 
                       <td className="px-4 py-4">
                         <div className="flex flex-col items-start gap-1">
-                          <span
-                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-mono font-medium ${
+                          <Badge
+                            label={status}
+                            variant={
                               status === 'PUBLISHED'
-                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                ? 'success'
                                 : status === 'SCHEDULED'
-                                ? 'bg-purple-50 text-purple-700 border border-purple-200'
-                                : 'bg-zinc-100 text-zinc-600 border border-zinc-200'
-                            }`}
-                          >
-                            <span
-                              className={`h-1.5 w-1.5 rounded-full ${
-                                status === 'PUBLISHED'
-                                  ? 'bg-emerald-500'
-                                  : status === 'SCHEDULED'
-                                  ? 'bg-purple-500'
-                                  : 'bg-zinc-400'
-                              }`}
-                            />
-                            {status}
-                          </span>
+                                ? 'purple'
+                                : 'neutral'
+                            }
+                            icon={
+                              <span
+                                className={`h-1.5 w-1.5 rounded-full ${
+                                  status === 'PUBLISHED'
+                                    ? 'bg-emerald-500'
+                                    : status === 'SCHEDULED'
+                                    ? 'bg-purple-500'
+                                    : 'bg-zinc-400'
+                                }`}
+                              />
+                            }
+                          />
                           {status === 'PUBLISHED' && p.variant?.publishedAt && (
                             <span className="text-[10px] font-mono text-zinc-400">
                               {new Date(p.variant.publishedAt).toLocaleDateString([], {
@@ -820,38 +811,42 @@ export default function PostsListPage() {
                       <td className="px-6 py-4 text-right">
                         <div className="flex items-center justify-end gap-1.5">
                           {status === 'PUBLISHED' && livePostUrl && (
-                            <a
+                            <IconButton
+                              label="View Live"
+                              variant="ghost"
+                              size="sm"
+                              icon={<ExternalLink className="h-3.5 w-3.5" />}
+                              tooltip="View Live"
                               href={livePostUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="flex h-7 w-7 items-center justify-center rounded-inner border border-zinc-200 bg-white text-zinc-400 hover:text-zinc-900 hover:border-zinc-300 transition shadow-astryx-low"
-                              title="View Live"
-                            >
-                              <ExternalLink className="h-3.5 w-3.5" />
-                            </a>
+                            />
                           )}
-                          <Link
+                          <IconButton
+                            label="Edit Post"
+                            variant="ghost"
+                            size="sm"
+                            icon={<Edit3 className="h-3.5 w-3.5" />}
+                            tooltip="Edit Post"
                             href={`/blogs/${blogId}/posts/${p.id}`}
-                            className="flex h-7 w-7 items-center justify-center rounded-inner border border-zinc-200 bg-white text-zinc-500 hover:text-zinc-900 hover:border-zinc-300 transition shadow-astryx-low"
-                            title="Edit Post"
-                          >
-                            <Edit3 className="h-3.5 w-3.5" />
-                          </Link>
-                          <button
-                            type="button"
+                            as={Link}
+                          />
+                          <IconButton
+                            label="Duplicate as Draft"
+                            variant="ghost"
+                            size="sm"
+                            icon={<Copy className="h-3.5 w-3.5" />}
+                            tooltip="Duplicate as Draft"
                             onClick={() => handleDuplicateOne(p.id, title)}
-                            className="flex h-7 w-7 items-center justify-center rounded-inner border border-zinc-200 bg-white text-zinc-500 hover:text-blue-600 hover:border-blue-200 hover:bg-blue-50/50 transition shadow-astryx-low"
-                            title="Duplicate as Draft"
-                          >
-                            <Copy className="h-3.5 w-3.5" />
-                          </button>
-                          <button
+                          />
+                          <IconButton
+                            label="Delete Post"
+                            variant="ghost"
+                            size="sm"
+                            icon={<Trash2 className="h-3.5 w-3.5" />}
+                            tooltip="Delete Post"
                             onClick={() => handleDelete(p.id, title)}
-                            className="flex h-7 w-7 items-center justify-center rounded-inner border border-zinc-200 bg-white text-zinc-400 hover:text-red-600 hover:border-red-200 hover:bg-red-50/50 transition shadow-astryx-low"
-                            title="Delete Post"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
+                          />
                         </div>
                       </td>
                     </tr>
@@ -861,7 +856,7 @@ export default function PostsListPage() {
             </table>
           </div>
         )}
-      </div>
+      </Card>
 
       {/* Floating Bulk Actions Bar */}
       <BulkActionsBar

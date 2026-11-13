@@ -14,11 +14,15 @@ import {
   Monitor,
   Tablet,
   Globe,
-  ExternalLink,
   ShieldCheck,
   RefreshCw,
   FileText,
 } from 'lucide-react'
+import { Banner } from '@astryxdesign/core/Banner'
+import { Card } from '@astryxdesign/core/Card'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
+import { Spinner } from '@astryxdesign/core/Spinner'
 
 export default function AnalyticsPage() {
   const params = useParams()
@@ -67,7 +71,7 @@ export default function AnalyticsPage() {
             </div>
             <div>
               <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-                Analytics & Performance
+                Analytics &amp; Performance
               </h1>
               <p className="text-sm text-slate-500">
                 Privacy-first, cookieless metrics on traffic, top essays, and audience channels.
@@ -77,43 +81,36 @@ export default function AnalyticsPage() {
         </div>
 
         <div className="flex items-center gap-3">
-          <div className="flex items-center rounded-lg border border-slate-200 bg-white p-1 shadow-sm">
-            {[7, 30, 90].map((d) => (
-              <button
-                key={d}
-                type="button"
-                onClick={() => setDays(d)}
-                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
-                  days === d
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {d} Days
-              </button>
-            ))}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => loadAnalytics(days)}
-            className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 hover:bg-slate-50 shadow-sm transition"
-            title="Refresh metrics"
+          <SegmentedControl
+            label="Select date range"
+            size="sm"
+            value={String(days)}
+            onChange={(v) => setDays(Number(v))}
           >
-            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin text-blue-600' : ''}`} />
-          </button>
+            <SegmentedControlItem value="7" label="7 Days" />
+            <SegmentedControlItem value="30" label="30 Days" />
+            <SegmentedControlItem value="90" label="90 Days" />
+          </SegmentedControl>
+
+          <IconButton
+            label="Refresh metrics"
+            variant="secondary"
+            icon={<RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin text-blue-600' : ''}`} />}
+            tooltip="Refresh metrics"
+            onClick={() => loadAnalytics(days)}
+          />
         </div>
       </div>
 
       {loading && !data ? (
         <div className="flex h-96 items-center justify-center">
-          <div className="h-8 w-8 animate-spin rounded-full border-4 border-blue-600 border-t-transparent"></div>
+          <Spinner size="lg" label="Loading analytics..." />
         </div>
       ) : data ? (
         <div className="space-y-8">
           {/* Overview Stat Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <Card padding={6}>
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                   Total Views
@@ -126,9 +123,9 @@ export default function AnalyticsPage() {
                 {data.totalViews.toLocaleString()}
               </p>
               <p className="mt-1 text-xs text-slate-500">All-time recorded page views</p>
-            </div>
+            </Card>
 
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <Card padding={6}>
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                   Past 7 Days
@@ -141,9 +138,9 @@ export default function AnalyticsPage() {
                 {data.views7d.toLocaleString()}
               </p>
               <p className="mt-1 text-xs text-emerald-600 font-medium">Recent reader activity</p>
-            </div>
+            </Card>
 
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <Card padding={6}>
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                   Views Today
@@ -156,9 +153,9 @@ export default function AnalyticsPage() {
                 {data.viewsToday.toLocaleString()}
               </p>
               <p className="mt-1 text-xs text-slate-500">Since 00:00 UTC</p>
-            </div>
+            </Card>
 
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <Card padding={6}>
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                   Primary Device
@@ -181,11 +178,11 @@ export default function AnalyticsPage() {
                     )}% of audience`
                   : 'Awaiting view data'}
               </p>
-            </div>
+            </Card>
           </div>
 
           {/* Interactive Bar Chart */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <Card padding={6}>
             <div className="flex items-center justify-between mb-6">
               <div>
                 <h2 className="text-base font-bold text-slate-900">Traffic Timeseries</h2>
@@ -239,12 +236,12 @@ export default function AnalyticsPage() {
                 </div>
               </div>
             )}
-          </div>
+          </Card>
 
           {/* Breakdown Section: Top Posts & Top Referrers */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
             {/* Top Posts */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <Card padding={6}>
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-2">
                   <FileText className="h-4 w-4 text-blue-600" />
@@ -290,12 +287,12 @@ export default function AnalyticsPage() {
                   })}
                 </div>
               )}
-            </div>
+            </Card>
 
             {/* Referrers & Devices */}
             <div className="space-y-8">
               {/* Top Referrers */}
-              <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+              <Card padding={6}>
                 <div className="flex items-center justify-between mb-4">
                   <div className="flex items-center gap-2">
                     <Globe className="h-4 w-4 text-purple-600" />
@@ -339,10 +336,10 @@ export default function AnalyticsPage() {
                     })}
                   </div>
                 )}
-              </div>
+              </Card>
 
               {/* Devices Breakdown */}
-              <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+              <Card padding={6}>
                 <h2 className="text-base font-bold text-slate-900 mb-4">Device Distribution</h2>
                 <div className="grid grid-cols-3 gap-3">
                   {['desktop', 'mobile', 'tablet'].map((device) => {
@@ -370,19 +367,23 @@ export default function AnalyticsPage() {
                     )
                   })}
                 </div>
-              </div>
+              </Card>
             </div>
           </div>
 
           {/* Privacy & Compliance Banner */}
-          <div className="rounded-2xl bg-slate-50 border border-slate-200 p-5 flex items-start gap-3">
-            <ShieldCheck className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
-            <div className="text-xs text-slate-600 leading-relaxed">
-              <strong className="text-slate-800">Cookieless, GDPR/CCPA Compliant Analytics:</strong>{' '}
-              All metrics are recorded without cookies, cross-site trackers, or personally identifiable information (PII).
-              Traffic data is collected via non-blocking browser beacons directly to your self-hosted infrastructure.
-            </div>
-          </div>
+          <Banner
+            status="success"
+            title="Cookieless, GDPR/CCPA Compliant Analytics"
+            description={
+              <span>
+                All metrics are recorded without cookies, cross-site trackers, or personally
+                identifiable information (PII). Traffic data is collected via non-blocking browser
+                beacons directly to your self-hosted infrastructure.
+              </span>
+            }
+            container="section"
+          />
         </div>
       ) : null}
     </div>

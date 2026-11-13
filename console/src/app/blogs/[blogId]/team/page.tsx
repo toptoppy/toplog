@@ -11,11 +11,15 @@ import {
   Mail,
   Copy,
   Check,
-  RefreshCw,
-  Clock,
-  UserCheck,
-  AlertCircle,
 } from 'lucide-react'
+import { Badge } from '@astryxdesign/core/Badge'
+import { Banner } from '@astryxdesign/core/Banner'
+import { Button } from '@astryxdesign/core/Button'
+import { Card } from '@astryxdesign/core/Card'
+import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { Spinner } from '@astryxdesign/core/Spinner'
+import { TextInput } from '@astryxdesign/core/TextInput'
 
 export default function TeamPage() {
   const params = useParams()
@@ -125,7 +129,7 @@ export default function TeamPage() {
   if (loading || !blog || !team) {
     return (
       <div className="flex h-96 items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-blue-600 border-t-transparent" />
+        <Spinner size="lg" label="Loading team..." />
       </div>
     )
   }
@@ -141,7 +145,7 @@ export default function TeamPage() {
             </div>
             <div>
               <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-                Team & Permissions
+                Team &amp; Permissions
               </h1>
               <p className="text-sm text-slate-500">
                 Collaborate with authors, editors, and co-administrators on this publication.
@@ -150,35 +154,36 @@ export default function TeamPage() {
           </div>
         </div>
 
-        <button
-          type="button"
+        <Button
+          label="Invite Member"
+          variant="primary"
+          icon={<UserPlus className="h-4 w-4" />}
           onClick={() => {
             setInviteEmail('')
             setInviteRole('AUTHOR')
             setNewInviteToken(null)
             setShowInviteModal(true)
           }}
-          className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow hover:bg-blue-700 transition"
-        >
-          <UserPlus className="h-4 w-4" />
-          Invite Member
-        </button>
+        />
       </div>
 
       {error && (
-        <div className="rounded-lg bg-red-50 p-4 text-sm text-red-600 border border-red-200 flex items-center gap-2">
-          <AlertCircle className="h-4 w-4 shrink-0" />
-          {error}
-        </div>
+        <Banner
+          status="error"
+          title={error}
+          container="section"
+        />
       )}
       {message && (
-        <div className="rounded-lg bg-emerald-50 p-4 text-sm text-emerald-700 border border-emerald-200">
-          {message}
-        </div>
+        <Banner
+          status="success"
+          title={message}
+          container="section"
+        />
       )}
 
       {/* Active Team Members */}
-      <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+      <Card padding={0} className="overflow-hidden">
         <div className="p-6 border-b border-slate-100 flex items-center justify-between">
           <div>
             <h2 className="text-base font-bold text-slate-900">Active Team ({team.members.length})</h2>
@@ -204,9 +209,7 @@ export default function TeamPage() {
                     <div className="flex items-center gap-2">
                       <span className="font-semibold text-slate-900 text-sm">{member.name}</span>
                       {isOwner && (
-                        <span className="rounded bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700 border border-amber-200">
-                          PRIMARY OWNER
-                        </span>
+                        <Badge label="PRIMARY OWNER" variant="warning" />
                       )}
                     </div>
                     <p className="text-xs text-slate-500">{member.email}</p>
@@ -215,9 +218,7 @@ export default function TeamPage() {
 
                 <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
                   {isOwner ? (
-                    <span className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 uppercase">
-                      ADMIN
-                    </span>
+                    <Badge label="ADMIN" variant="neutral" />
                   ) : (
                     <select
                       value={member.role}
@@ -231,25 +232,25 @@ export default function TeamPage() {
                   )}
 
                   {!isOwner && (
-                    <button
-                      type="button"
+                    <IconButton
+                      label="Remove member"
+                      variant="ghost"
+                      size="sm"
+                      icon={<Trash2 className="h-4 w-4" />}
+                      tooltip="Remove member"
                       onClick={() => handleRemoveMember(member.userId, member.name)}
-                      className="p-2 text-slate-400 hover:text-red-600 transition rounded-lg hover:bg-red-50"
-                      title="Remove member"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
+                    />
                   )}
                 </div>
               </div>
             )
           })}
         </div>
-      </div>
+      </Card>
 
       {/* Pending Invitations */}
       {team.pendingInvites.length > 0 && (
-        <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+        <Card padding={0} className="overflow-hidden">
           <div className="p-6 border-b border-slate-100">
             <h2 className="text-base font-bold text-slate-900">
               Pending Invitations ({team.pendingInvites.length})
@@ -282,132 +283,120 @@ export default function TeamPage() {
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <button
-                    type="button"
+                  <Button
+                    label="Copy Token"
+                    variant="secondary"
+                    size="sm"
+                    icon={<Copy className="h-3.5 w-3.5" />}
                     onClick={() => copyInviteLink(invite.token)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition shadow-sm"
-                  >
-                    <Copy className="h-3.5 w-3.5" />
-                    Copy Token
-                  </button>
-                  <button
-                    type="button"
+                  />
+                  <IconButton
+                    label="Revoke invitation"
+                    variant="ghost"
+                    size="sm"
+                    icon={<Trash2 className="h-4 w-4" />}
+                    tooltip="Revoke invitation"
                     onClick={() => handleRevokeInvite(invite.id)}
-                    className="p-1.5 text-slate-400 hover:text-red-600 transition rounded-lg hover:bg-red-50"
-                    title="Revoke invitation"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                  />
                 </div>
               </div>
             ))}
           </div>
-        </div>
+        </Card>
       )}
 
       {/* Invite Member Modal */}
-      {showInviteModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="rounded-xl bg-blue-50 p-2.5 text-blue-600">
-                <UserPlus className="h-6 w-6" />
-              </div>
-              <div>
-                <h3 className="text-lg font-bold text-slate-900">Invite Team Member</h3>
-                <p className="text-xs text-slate-500">
-                  Grant collaborator permissions to this publication.
-                </p>
-              </div>
+      <Dialog
+        isOpen={showInviteModal}
+        onOpenChange={(open) => !open && setShowInviteModal(false)}
+        purpose="form"
+        width={448}
+      >
+        <DialogHeader
+          title="Invite Team Member"
+          subtitle="Grant collaborator permissions to this publication."
+          onOpenChange={() => setShowInviteModal(false)}
+          startContent={<UserPlus className="h-4 w-4 text-blue-600" />}
+        />
+
+        {newInviteToken ? (
+          <div className="mt-4 space-y-4">
+            <Banner
+              status="success"
+              title="Invitation Created!"
+              description="Share this invitation token or direct link with your collaborator:"
+              container="section"
+            />
+
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                readOnly
+                value={newInviteToken}
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-mono select-all focus:outline-none"
+              />
+              <Button
+                label={copied ? 'Copied' : 'Copy'}
+                variant="primary"
+                size="sm"
+                icon={copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                onClick={() => copyInviteLink(newInviteToken)}
+              />
             </div>
 
-            {newInviteToken ? (
-              <div className="space-y-4">
-                <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">
-                  <p className="font-bold mb-1">Invitation Created!</p>
-                  <p>Share this invitation token or direct link with your collaborator:</p>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    readOnly
-                    value={newInviteToken}
-                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-mono select-all focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => copyInviteLink(newInviteToken)}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700 transition shrink-0"
-                  >
-                    {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-                    {copied ? 'Copied' : 'Copy'}
-                  </button>
-                </div>
-
-                <div className="flex justify-end pt-3">
-                  <button
-                    type="button"
-                    onClick={() => setShowInviteModal(false)}
-                    className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 transition"
-                  >
-                    Done
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <form onSubmit={handleInvite} className="space-y-4">
-                <div>
-                  <label className="block text-xs font-semibold uppercase text-slate-700 mb-1">
-                    Collaborator Email
-                  </label>
-                  <input
-                    type="email"
-                    required
-                    value={inviteEmail}
-                    onChange={(e) => setInviteEmail(e.target.value)}
-                    placeholder="teammate@company.com"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold uppercase text-slate-700 mb-1">
-                    Role & Permissions
-                  </label>
-                  <select
-                    value={inviteRole}
-                    onChange={(e) => setInviteRole(e.target.value as BlogRole)}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
-                  >
-                    <option value="AUTHOR">Author - Can create, write, and manage own posts</option>
-                    <option value="EDITOR">Editor - Can publish posts, manage tags & comments</option>
-                    <option value="ADMIN">Admin - Full access to blog settings, team & webhooks</option>
-                  </select>
-                </div>
-
-                <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
-                  <button
-                    type="button"
-                    onClick={() => setShowInviteModal(false)}
-                    className="rounded-lg px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 transition"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={inviting || !inviteEmail.trim()}
-                    className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow hover:bg-blue-700 disabled:opacity-50 transition"
-                  >
-                    <UserPlus className="h-4 w-4" />
-                    {inviting ? 'Generating...' : 'Generate Invite'}
-                  </button>
-                </div>
-              </form>
-            )}
+            <div className="flex justify-end pt-3">
+              <Button
+                label="Done"
+                variant="primary"
+                onClick={() => setShowInviteModal(false)}
+              />
+            </div>
           </div>
-        </div>
-      )}
+        ) : (
+          <form onSubmit={handleInvite} className="mt-4 space-y-4">
+            <TextInput
+              type="email"
+              label="Collaborator Email"
+              isRequired
+              value={inviteEmail}
+              onChange={setInviteEmail}
+              placeholder="teammate@company.com"
+              htmlName="inviteEmail"
+            />
+
+            <div>
+              <label className="block text-xs font-semibold uppercase text-slate-700 mb-1">
+                Role &amp; Permissions
+              </label>
+              <select
+                value={inviteRole}
+                onChange={(e) => setInviteRole(e.target.value as BlogRole)}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+              >
+                <option value="AUTHOR">Author - Can create, write, and manage own posts</option>
+                <option value="EDITOR">Editor - Can publish posts, manage tags &amp; comments</option>
+                <option value="ADMIN">Admin - Full access to blog settings, team &amp; webhooks</option>
+              </select>
+            </div>
+
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
+              <Button
+                label="Cancel"
+                variant="ghost"
+                onClick={() => setShowInviteModal(false)}
+              />
+              <Button
+                label={inviting ? 'Generating...' : 'Generate Invite'}
+                variant="primary"
+                type="submit"
+                isLoading={inviting}
+                isDisabled={!inviteEmail.trim()}
+                icon={inviting ? undefined : <UserPlus className="h-4 w-4" />}
+              />
+            </div>
+          </form>
+        )}
+      </Dialog>
     </div>
   )
 }

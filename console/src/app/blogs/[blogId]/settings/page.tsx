@@ -6,12 +6,15 @@ import { api } from '@/lib/api'
 import { Blog, AiStatus, AiTestResult, VerifyDomainResult } from '@/lib/types'
 import {
   Save,
-  CheckCircle2,
   Palette,
   Code2,
   Settings as SettingsIcon,
   Sparkles,
 } from 'lucide-react'
+import { Banner } from '@astryxdesign/core/Banner'
+import { Button } from '@astryxdesign/core/Button'
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
+import { Spinner } from '@astryxdesign/core/Spinner'
 import GeneralDomainTab from '@/components/settings/GeneralDomainTab'
 import BrandingTab from '@/components/settings/BrandingTab'
 import CodeInjectionTab from '@/components/settings/CodeInjectionTab'
@@ -263,7 +266,7 @@ export default function BlogSettingsPage() {
   if (loading || !blog) {
     return (
       <div className="flex h-96 items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-blue-600 border-t-transparent" />
+        <Spinner size="md" aria-label="Loading settings" />
       </div>
     )
   }
@@ -278,71 +281,24 @@ export default function BlogSettingsPage() {
       </div>
 
       {error && (
-        <div className="rounded-element bg-red-50 p-4 text-xs font-medium text-red-600 border border-red-200 shadow-astryx-low">
-          {error}
-        </div>
+        <Banner status="error" title={error} container="section" />
       )}
       {message && (
-        <div className="rounded-element bg-emerald-50 p-4 text-xs font-medium text-emerald-700 border border-emerald-200 shadow-astryx-low flex items-center gap-2">
-          <CheckCircle2 className="h-4 w-4" />
-          {message}
-        </div>
+        <Banner status="success" title={message} container="section" />
       )}
 
       {/* Astryx Segmented Tabs */}
-      <div className="flex items-center gap-1.5 p-1 rounded-container bg-neutral-200/60 border border-neutral-200/80 w-fit">
-        <button
-          type="button"
-          onClick={() => setActiveTab('general')}
-          className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-element text-xs font-semibold transition ${
-            activeTab === 'general'
-              ? 'bg-white text-neutral-900 shadow-astryx-low'
-              : 'text-neutral-600 hover:text-neutral-900'
-          }`}
-        >
-          <SettingsIcon className="h-3.5 w-3.5" />
-          General & Domain
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('branding')}
-          className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-element text-xs font-semibold transition ${
-            activeTab === 'branding'
-              ? 'bg-white text-neutral-900 shadow-astryx-low'
-              : 'text-neutral-600 hover:text-neutral-900'
-          }`}
-        >
-          <Palette className="h-3.5 w-3.5" />
-          Branding & Appearance
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('code')}
-          className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-element text-xs font-semibold transition ${
-            activeTab === 'code'
-              ? 'bg-white text-neutral-900 shadow-astryx-low'
-              : 'text-neutral-600 hover:text-neutral-900'
-          }`}
-        >
-          <Code2 className="h-3.5 w-3.5" />
-          Code Injection
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('ai')}
-          className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-element text-xs font-semibold transition ${
-            activeTab === 'ai'
-              ? 'bg-white text-neutral-900 shadow-astryx-low'
-              : 'text-neutral-600 hover:text-neutral-900'
-          }`}
-        >
-          <Sparkles className="h-3.5 w-3.5 text-blue-600" />
-          AI & OpenRouter
-        </button>
-      </div>
+      <SegmentedControl
+        label="Settings sections"
+        value={activeTab}
+        onChange={(v) => setActiveTab(v as 'general' | 'branding' | 'code' | 'ai')}
+        size="sm"
+      >
+        <SegmentedControlItem value="general" label="General & Domain" icon={<SettingsIcon className="h-3.5 w-3.5" />} />
+        <SegmentedControlItem value="branding" label="Branding & Appearance" icon={<Palette className="h-3.5 w-3.5" />} />
+        <SegmentedControlItem value="code" label="Code Injection" icon={<Code2 className="h-3.5 w-3.5" />} />
+        <SegmentedControlItem value="ai" label="AI & OpenRouter" icon={<Sparkles className="h-3.5 w-3.5 text-blue-600" />} />
+      </SegmentedControl>
 
       <form onSubmit={handleSubmit} className="space-y-6">
         {/* TAB 1: General & Domain */}
@@ -423,14 +379,14 @@ export default function BlogSettingsPage() {
 
         {activeTab !== 'ai' && (
           <div className="pt-2 flex justify-end">
-            <button
+            <Button
               type="submit"
-              disabled={saving}
-              className="inline-flex items-center gap-2 rounded-inner bg-neutral-900 px-5 py-2 text-xs font-semibold text-white shadow-astryx-low hover:bg-neutral-800 active:bg-black disabled:opacity-50 transition"
-            >
-              <Save className="h-4 w-4" />
-              {saving ? 'Saving...' : 'Save Settings'}
-            </button>
+              label={saving ? 'Saving settings' : 'Save Settings'}
+              variant="primary"
+              isLoading={saving}
+              isDisabled={saving}
+              icon={saving ? undefined : <Save className="h-4 w-4" />}
+            />
           </div>
         )}
       </form>

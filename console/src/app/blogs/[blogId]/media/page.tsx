@@ -7,7 +7,6 @@ import { MediaItem } from '@/lib/types'
 import {
   Image as ImageIcon,
   Upload,
-  Search,
   Copy,
   Check,
   Trash2,
@@ -17,11 +16,20 @@ import {
   FileArchive,
   Grid,
   List as ListIcon,
-  X,
   Code,
   HardDrive,
   FileCode,
+  X,
 } from 'lucide-react'
+import { Badge } from '@astryxdesign/core/Badge'
+import { Banner } from '@astryxdesign/core/Banner'
+import { Button } from '@astryxdesign/core/Button'
+import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog'
+import { EmptyState } from '@astryxdesign/core/EmptyState'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
+import { Spinner } from '@astryxdesign/core/Spinner'
+import { TextInput } from '@astryxdesign/core/TextInput'
 
 function formatBytes(bytes: number, decimals = 1): string {
   if (bytes === 0) return '0 B'
@@ -212,15 +220,16 @@ export default function MediaLibraryPage() {
 
       {/* Floating Feedback Alert */}
       {feedback && (
-        <div
-          className={`fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-xl px-4 py-3 text-xs font-semibold shadow-2xl transition-all animate-in fade-in slide-in-from-bottom-2 ${
-            feedback.type === 'success'
-              ? 'bg-zinc-900 text-white border border-zinc-700'
-              : 'bg-red-600 text-white'
-          }`}
-        >
-          {feedback.type === 'success' ? <Check className="h-4 w-4 text-emerald-400" /> : <X className="h-4 w-4" />}
-          <span>{feedback.message}</span>
+        <div className="fixed bottom-6 right-6 z-50 max-w-sm">
+          <Banner
+            status={feedback.type}
+            title={feedback.message}
+            container="card"
+            elevation="high"
+            isDismissable
+            onDismiss={() => setFeedback(null)}
+            dismissLabel="Dismiss notification"
+          />
         </div>
       )}
 
@@ -229,9 +238,10 @@ export default function MediaLibraryPage() {
         <div>
           <div className="flex items-center gap-2.5">
             <h1 className="text-2xl font-bold tracking-tight text-zinc-900">Media Library</h1>
-            <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-mono font-medium text-zinc-600">
-              {media.length} {media.length === 1 ? 'file' : 'files'}
-            </span>
+            <Badge
+              label={`${media.length} ${media.length === 1 ? 'file' : 'files'}`}
+              variant="neutral"
+            />
           </div>
           <p className="text-xs text-zinc-500 mt-1">
             Browse, copy links, and organize article cover images, illustrations, and documents.
@@ -253,108 +263,68 @@ export default function MediaLibraryPage() {
             onChange={(e) => handleFileUpload(e.target.files)}
           />
 
-          <button
-            type="button"
-            disabled={uploading}
+          <Button
+            label={uploading ? 'Uploading...' : 'Upload Media'}
+            variant="primary"
+            size="sm"
+            icon={uploading ? undefined : <Upload className="h-3.5 w-3.5" />}
+            isLoading={uploading}
+            isDisabled={uploading}
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-2 rounded-lg bg-zinc-900 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-zinc-800 disabled:opacity-50 transition"
-          >
-            <Upload className={`h-3.5 w-3.5 ${uploading ? 'animate-pulse text-blue-400' : ''}`} />
-            <span>{uploading ? 'Uploading...' : 'Upload Media'}</span>
-          </button>
+          />
         </div>
       </div>
 
       {/* Controls & Filter Toolbar */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2">
         {/* Search */}
-        <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-zinc-400" />
-          <input
+        <div className="flex-1 max-w-sm">
+          <TextInput
             type="text"
-            placeholder="Search assets by filename..."
+            label="Search media assets"
+            isLabelHidden
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full rounded-lg border border-zinc-200 bg-white py-1.5 pl-8 pr-3 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900"
+            onChange={setSearchQuery}
+            placeholder="Search assets by filename..."
+            htmlName="mediaSearch"
+            width="100%"
           />
         </div>
 
         <div className="flex items-center justify-between sm:justify-end gap-2">
           {/* Filter Pills */}
-          <div className="flex rounded-lg border border-zinc-200 bg-zinc-50 p-0.5 text-xs">
-            <button
-              type="button"
-              onClick={() => setFilterType('all')}
-              className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
-                filterType === 'all'
-                  ? 'bg-white text-zinc-900 shadow-sm font-semibold'
-                  : 'text-zinc-600 hover:text-zinc-900'
-              }`}
-            >
-              All
-            </button>
-            <button
-              type="button"
-              onClick={() => setFilterType('images')}
-              className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
-                filterType === 'images'
-                  ? 'bg-white text-zinc-900 shadow-sm font-semibold'
-                  : 'text-zinc-600 hover:text-zinc-900'
-              }`}
-            >
-              Images
-            </button>
-            <button
-              type="button"
-              onClick={() => setFilterType('documents')}
-              className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
-                filterType === 'documents'
-                  ? 'bg-white text-zinc-900 shadow-sm font-semibold'
-                  : 'text-zinc-600 hover:text-zinc-900'
-              }`}
-            >
-              Files
-            </button>
-          </div>
+          <SegmentedControl
+            label="Filter media by type"
+            size="sm"
+            value={filterType}
+            onChange={(v) => setFilterType(v as 'all' | 'images' | 'documents')}
+          >
+            <SegmentedControlItem value="all" label="All" />
+            <SegmentedControlItem value="images" label="Images" />
+            <SegmentedControlItem value="documents" label="Files" />
+          </SegmentedControl>
 
           {/* View Switcher */}
-          <div className="flex rounded-lg border border-zinc-200 bg-zinc-50 p-0.5 text-xs">
-            <button
-              type="button"
-              onClick={() => setViewMode('grid')}
-              className={`rounded-md p-1 transition ${
-                viewMode === 'grid'
-                  ? 'bg-white text-zinc-900 shadow-sm'
-                  : 'text-zinc-500 hover:text-zinc-900'
-              }`}
-              title="Grid View"
-            >
-              <Grid className="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('list')}
-              className={`rounded-md p-1 transition ${
-                viewMode === 'list'
-                  ? 'bg-white text-zinc-900 shadow-sm'
-                  : 'text-zinc-500 hover:text-zinc-900'
-              }`}
-              title="List View"
-            >
-              <ListIcon className="h-3.5 w-3.5" />
-            </button>
-          </div>
+          <SegmentedControl
+            label="View mode"
+            size="sm"
+            value={viewMode}
+            onChange={(v) => setViewMode(v as 'grid' | 'list')}
+          >
+            <SegmentedControlItem value="grid" label="Grid View" isLabelHidden icon={<Grid className="h-3.5 w-3.5" />} />
+            <SegmentedControlItem value="list" label="List View" isLabelHidden icon={<ListIcon className="h-3.5 w-3.5" />} />
+          </SegmentedControl>
 
           {/* Refresh */}
-          <button
-            type="button"
+          <IconButton
+            label="Refresh assets"
+            variant="secondary"
+            icon={refreshing ? undefined : <RefreshCw className="h-3.5 w-3.5" />}
+            tooltip="Refresh assets"
+            isLoading={refreshing}
+            isDisabled={refreshing}
             onClick={() => loadMedia(true)}
-            disabled={refreshing}
-            className="rounded-lg border border-zinc-200 bg-white p-1.5 text-zinc-600 hover:bg-zinc-50 disabled:opacity-50 transition"
-            title="Refresh assets"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin text-zinc-900' : ''}`} />
-          </button>
+          />
         </div>
       </div>
 

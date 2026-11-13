@@ -13,13 +13,20 @@ import {
   Edit2,
   CheckCircle2,
   AlertCircle,
-  Clock,
   ShieldCheck,
   Copy,
-  ExternalLink,
   ChevronDown,
   ChevronUp,
 } from 'lucide-react'
+import { Badge } from '@astryxdesign/core/Badge'
+import { Banner } from '@astryxdesign/core/Banner'
+import { Button } from '@astryxdesign/core/Button'
+import { Card } from '@astryxdesign/core/Card'
+import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog'
+import { EmptyState } from '@astryxdesign/core/EmptyState'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { Spinner } from '@astryxdesign/core/Spinner'
+import { TextInput } from '@astryxdesign/core/TextInput'
 
 const AVAILABLE_EVENTS = [
   { id: 'post.published', label: 'Post Published', desc: 'Triggered when a post or variant is published' },
@@ -182,7 +189,7 @@ export default function WebhooksPage() {
   if (loading) {
     return (
       <div className="flex h-64 items-center justify-center">
-        <div className="h-6 w-6 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
+        <Spinner size="md" label="Loading webhooks..." />
       </div>
     )
   }
@@ -200,62 +207,59 @@ export default function WebhooksPage() {
             Send real-time HTTP payloads to external endpoints (Zapier, n8n, Slack, Discord, or your API) with HMAC-SHA256 signatures.
           </p>
         </div>
-        <button
+        <Button
+          label="Add Webhook"
+          variant="primary"
+          icon={<Plus className="h-4 w-4" />}
           onClick={openCreateModal}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 transition w-fit"
-        >
-          <Plus className="h-4 w-4" />
-          Add Webhook
-        </button>
+        />
       </div>
 
       {error && (
-        <div className="rounded-lg bg-red-50 p-4 text-sm text-red-600 border border-red-200">
-          {error}
-        </div>
+        <Banner
+          status="error"
+          title={error}
+          container="section"
+        />
       )}
 
       {message && (
-        <div className="rounded-lg bg-emerald-50 p-4 text-sm text-emerald-700 border border-emerald-200">
-          {message}
-        </div>
+        <Banner
+          status="success"
+          title={message}
+          container="section"
+        />
       )}
 
       {/* Webhooks List */}
       {webhooks.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
-          <WebhookIcon className="mx-auto h-12 w-12 text-slate-300 mb-3" />
-          <h3 className="text-base font-semibold text-slate-800">No Webhooks Configured</h3>
-          <p className="text-sm text-slate-500 mt-1 max-w-md mx-auto">
-            Connect your blog to external automation tools to receive instant notifications when posts are published or updated.
-          </p>
-          <button
-            onClick={openCreateModal}
-            className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white shadow hover:bg-blue-700 transition"
-          >
-            <Plus className="h-4 w-4" />
-            Create Your First Webhook
-          </button>
-        </div>
+        <Card padding={0} className="rounded-2xl border-dashed p-12">
+          <EmptyState
+            title="No Webhooks Configured"
+            description="Connect your blog to external automation tools to receive instant notifications when posts are published or updated."
+            icon={<WebhookIcon className="h-12 w-12 text-slate-300" />}
+            actions={
+              <Button
+                label="Create Your First Webhook"
+                variant="primary"
+                size="sm"
+                icon={<Plus className="h-4 w-4" />}
+                onClick={openCreateModal}
+              />
+            }
+          />
+        </Card>
       ) : (
         <div className="space-y-4">
           {webhooks.map((wh) => (
-            <div
-              key={wh.id}
-              className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4"
-            >
+            <Card key={wh.id} padding={5} className="space-y-4">
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
-                    <span
-                      className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold uppercase tracking-wider ${
-                        wh.isActive
-                          ? 'bg-emerald-100 text-emerald-700'
-                          : 'bg-slate-100 text-slate-600'
-                      }`}
-                    >
-                      {wh.isActive ? 'Active' : 'Disabled'}
-                    </span>
+                    <Badge
+                      label={wh.isActive ? 'Active' : 'Disabled'}
+                      variant={wh.isActive ? 'success' : 'neutral'}
+                    />
                     <span className="font-mono text-sm font-semibold text-slate-900 break-all">
                       {wh.url}
                     </span>
@@ -276,40 +280,42 @@ export default function WebhooksPage() {
 
                 {/* Actions */}
                 <div className="flex items-center gap-2 self-end lg:self-center">
-                  <button
+                  <Button
+                    label={testingId === wh.id ? 'Sending...' : 'Test Ping'}
+                    variant="secondary"
+                    size="sm"
+                    icon={<Play className="h-3.5 w-3.5 text-emerald-600" />}
+                    isLoading={testingId === wh.id}
+                    tooltip="Send immediate test ping payload"
                     onClick={() => handleTestPing(wh.id)}
-                    disabled={testingId === wh.id}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50 transition"
-                    title="Send immediate test ping payload"
-                  >
-                    <Play className="h-3.5 w-3.5 text-emerald-600" />
-                    {testingId === wh.id ? 'Sending...' : 'Test Ping'}
-                  </button>
+                  />
 
-                  <button
+                  <Button
+                    label="Logs"
+                    variant="secondary"
+                    size="sm"
+                    icon={<History className="h-3.5 w-3.5 text-indigo-600" />}
+                    tooltip="View delivery logs & payloads"
                     onClick={() => openDeliveriesModal(wh)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition"
-                    title="View delivery logs & payloads"
-                  >
-                    <History className="h-3.5 w-3.5 text-indigo-600" />
-                    Logs
-                  </button>
+                  />
 
-                  <button
+                  <IconButton
+                    label="Edit webhook"
+                    variant="ghost"
+                    size="sm"
+                    icon={<Edit2 className="h-3.5 w-3.5" />}
+                    tooltip="Edit Webhook"
                     onClick={() => openEditModal(wh)}
-                    className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-50 transition"
-                    title="Edit Webhook"
-                  >
-                    <Edit2 className="h-3.5 w-3.5" />
-                  </button>
+                  />
 
-                  <button
+                  <IconButton
+                    label="Delete webhook"
+                    variant="ghost"
+                    size="sm"
+                    icon={<Trash2 className="h-3.5 w-3.5" />}
+                    tooltip="Delete Webhook"
                     onClick={() => handleDeleteWebhook(wh.id)}
-                    className="rounded-lg border border-red-200 p-1.5 text-red-600 hover:bg-red-50 transition"
-                    title="Delete Webhook"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+                  />
                 </div>
               </div>
 
@@ -319,14 +325,14 @@ export default function WebhooksPage() {
                   <ShieldCheck className="h-3.5 w-3.5 text-slate-400" />
                   <span className="text-slate-400">Secret:</span>
                   <span className="font-semibold text-slate-700">{wh.secret}</span>
-                  <button
-                    type="button"
+                  <IconButton
+                    label="Copy secret"
+                    variant="ghost"
+                    size="sm"
+                    icon={<Copy className="h-3 w-3" />}
+                    tooltip="Copy Secret"
                     onClick={() => copyToClipboard(wh.secret)}
-                    className="text-slate-400 hover:text-slate-600 ml-1"
-                    title="Copy Secret"
-                  >
-                    <Copy className="h-3 w-3" />
-                  </button>
+                  />
                 </div>
 
                 <span className="text-[11px] text-slate-400">
@@ -336,271 +342,254 @@ export default function WebhooksPage() {
 
               {/* Test Result Banner */}
               {testResult?.webhookId === wh.id && (
-                <div
-                  className={`rounded-lg p-3 text-xs border ${
-                    testResult.result.success
-                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                      : 'bg-red-50 text-red-800 border-red-200'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold flex items-center gap-1.5">
+                <Banner
+                  status={testResult.result.success ? 'success' : 'error'}
+                  title={
+                    <span className="flex items-center gap-1.5">
                       {testResult.result.success ? (
-                        <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                        <CheckCircle2 className="h-4 w-4" />
                       ) : (
-                        <AlertCircle className="h-4 w-4 text-red-600" />
+                        <AlertCircle className="h-4 w-4" />
                       )}
                       Test Ping {testResult.result.success ? 'Delivered' : 'Failed'}
                     </span>
-                    <span className="font-mono text-[11px]">
-                      HTTP {testResult.result.statusCode || 'N/A'} • {testResult.result.durationMs}ms
+                  }
+                  description={
+                    <span>
+                      <span className="font-mono text-[11px]">
+                        HTTP {testResult.result.statusCode || 'N/A'} &bull;{' '}
+                        {testResult.result.durationMs}ms
+                      </span>
+                      {testResult.result.errorMessage && (
+                        <span className="mt-1 block font-mono text-[11px] text-red-600">
+                          Error: {testResult.result.errorMessage}
+                        </span>
+                      )}
                     </span>
-                  </div>
-                  {testResult.result.errorMessage && (
-                    <p className="mt-1 font-mono text-[11px] text-red-600">
-                      Error: {testResult.result.errorMessage}
-                    </p>
-                  )}
-                </div>
+                  }
+                  container="section"
+                />
               )}
-            </div>
+            </Card>
           ))}
         </div>
       )}
 
       {/* Create / Edit Modal */}
-      {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl space-y-4">
-            <h3 className="text-lg font-bold text-slate-900">
-              {editingWebhook ? 'Edit Webhook' : 'Add New Webhook'}
-            </h3>
-            <p className="text-xs text-slate-500">
-              We will send a POST request with an HMAC-SHA256 signature whenever the chosen events fire.
-            </p>
+      <Dialog
+        isOpen={showModal}
+        onOpenChange={(open) => !open && setShowModal(false)}
+        purpose="form"
+        width={512}
+      >
+        <DialogHeader
+          title={editingWebhook ? 'Edit Webhook' : 'Add New Webhook'}
+          subtitle="We will send a POST request with an HMAC-SHA256 signature whenever the chosen events fire."
+          onOpenChange={() => setShowModal(false)}
+          startContent={<WebhookIcon className="h-4 w-4 text-blue-600" />}
+        />
 
-            <form onSubmit={handleSaveWebhook} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
-                  Payload URL
-                </label>
-                <input
-                  type="url"
-                  required
-                  placeholder="https://example.com/api/webhooks/blog"
-                  value={modalUrl}
-                  onChange={(e) => setModalUrl(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
-                />
-              </div>
+        <form onSubmit={handleSaveWebhook} className="mt-4 space-y-4">
+          <TextInput
+            type="url"
+            label="Payload URL"
+            isRequired
+            placeholder="https://example.com/api/webhooks/blog"
+            value={modalUrl}
+            onChange={setModalUrl}
+            htmlName="webhookUrl"
+          />
 
-              <div>
-                <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
-                  Signing Secret (Optional)
-                </label>
-                <input
-                  type="text"
-                  placeholder="Leave empty to auto-generate a secure random key"
-                  value={modalSecret}
-                  onChange={(e) => setModalSecret(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono focus:border-blue-600 focus:outline-none"
-                />
-              </div>
+          <TextInput
+            type="text"
+            label="Signing Secret (Optional)"
+            placeholder="Leave empty to auto-generate a secure random key"
+            value={modalSecret}
+            onChange={setModalSecret}
+            htmlName="webhookSecret"
+          />
 
-              <div>
-                <label className="block text-xs font-semibold uppercase text-slate-600 mb-1.5">
-                  Subscribed Events
-                </label>
-                <div className="space-y-2">
-                  {AVAILABLE_EVENTS.map((ev) => {
-                    const checked = modalEvents.includes(ev.id)
-                    return (
-                      <label
-                        key={ev.id}
-                        className="flex items-start gap-2.5 rounded-lg border border-slate-200 p-2.5 hover:bg-slate-50 cursor-pointer transition"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={(e) => {
-                            if (e.target.checked) {
-                              setModalEvents((prev) => [...prev, ev.id])
-                            } else {
-                              setModalEvents((prev) =>
-                                prev.filter((id) => id !== ev.id)
-                              )
-                            }
-                          }}
-                          className="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-                        />
-                        <div>
-                          <span className="block text-xs font-bold text-slate-800">
-                            {ev.label} <code className="text-slate-400 font-normal">({ev.id})</code>
-                          </span>
-                          <span className="block text-[11px] text-slate-500">
-                            {ev.desc}
-                          </span>
-                        </div>
-                      </label>
-                    )
-                  })}
-                </div>
-              </div>
-
-              <div>
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={modalIsActive}
-                    onChange={(e) => setModalIsActive(e.target.checked)}
-                    className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-                  />
-                  <span className="text-xs font-medium text-slate-700">
-                    Enable webhook immediately
-                  </span>
-                </label>
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setShowModal(false)}
-                  disabled={saving}
-                  className="rounded-lg px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving || modalEvents.length === 0}
-                  className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow hover:bg-blue-700 disabled:opacity-50"
-                >
-                  {saving ? 'Saving...' : editingWebhook ? 'Update Webhook' : 'Create Webhook'}
-                </button>
-              </div>
-            </form>
+          <div>
+            <label className="block text-xs font-semibold uppercase text-slate-600 mb-1.5">
+              Subscribed Events
+            </label>
+            <div className="space-y-2">
+              {AVAILABLE_EVENTS.map((ev) => {
+                const checked = modalEvents.includes(ev.id)
+                return (
+                  <label
+                    key={ev.id}
+                    className="flex items-start gap-2.5 rounded-lg border border-slate-200 p-2.5 hover:bg-slate-50 cursor-pointer transition"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          setModalEvents((prev) => [...prev, ev.id])
+                        } else {
+                          setModalEvents((prev) =>
+                            prev.filter((id) => id !== ev.id)
+                          )
+                        }
+                      }}
+                      className="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                    />
+                    <div>
+                      <span className="block text-xs font-bold text-slate-800">
+                        {ev.label} <code className="text-slate-400 font-normal">({ev.id})</code>
+                      </span>
+                      <span className="block text-[11px] text-slate-500">
+                        {ev.desc}
+                      </span>
+                    </div>
+                  </label>
+                )
+              })}
+            </div>
           </div>
-        </div>
-      )}
+
+          <div>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={modalIsActive}
+                onChange={(e) => setModalIsActive(e.target.checked)}
+                className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+              />
+              <span className="text-xs font-medium text-slate-700">
+                Enable webhook immediately
+              </span>
+            </label>
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+            <Button
+              label="Cancel"
+              variant="ghost"
+              isDisabled={saving}
+              onClick={() => setShowModal(false)}
+            />
+            <Button
+              label={saving ? 'Saving...' : editingWebhook ? 'Update Webhook' : 'Create Webhook'}
+              variant="primary"
+              type="submit"
+              isLoading={saving}
+              isDisabled={modalEvents.length === 0}
+            />
+          </div>
+        </form>
+      </Dialog>
 
       {/* Deliveries History Modal */}
-      {activeHistoryWebhook && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-          <div className="w-full max-w-2xl max-h-[85vh] rounded-2xl bg-white p-6 shadow-xl flex flex-col">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div>
-                <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                  <History className="h-4 w-4 text-indigo-600" />
-                  Recent Webhook Deliveries
-                </h3>
-                <p className="text-xs text-slate-400 font-mono mt-0.5 truncate max-w-lg">
-                  {activeHistoryWebhook.url}
-                </p>
-              </div>
-              <button
-                onClick={() => setActiveHistoryWebhook(null)}
-                className="text-xs text-slate-400 hover:text-slate-600"
-              >
-                Close
-              </button>
+      <Dialog
+        isOpen={!!activeHistoryWebhook}
+        onOpenChange={(open) => !open && setActiveHistoryWebhook(null)}
+        purpose="info"
+        width={640}
+        maxHeight="85dvh"
+      >
+        <DialogHeader
+          title="Recent Webhook Deliveries"
+          subtitle={activeHistoryWebhook?.url}
+          onOpenChange={() => setActiveHistoryWebhook(null)}
+          startContent={<History className="h-4 w-4 text-indigo-600" />}
+        />
+
+        <div className="overflow-y-auto py-4 space-y-3">
+          {loadingDeliveries ? (
+            <div className="flex h-32 items-center justify-center">
+              <Spinner size="sm" label="Loading deliveries..." />
             </div>
-
-            <div className="flex-1 overflow-y-auto py-4 space-y-3">
-              {loadingDeliveries ? (
-                <div className="flex h-32 items-center justify-center">
-                  <div className="h-5 w-5 animate-spin rounded-full border-2 border-indigo-600 border-t-transparent" />
-                </div>
-              ) : deliveries.length === 0 ? (
-                <div className="text-center py-8 text-xs text-slate-400">
-                  No delivery logs recorded yet. Try sending a &quot;Test Ping&quot; or publishing a post!
-                </div>
-              ) : (
-                deliveries.map((del) => {
-                  const isExpanded = expandedDeliveryId === del.id
-                  const isSuccess = del.responseStatus && del.responseStatus >= 200 && del.responseStatus < 300
-                  return (
-                    <div
-                      key={del.id}
-                      className="rounded-lg border border-slate-200 bg-slate-50/50 overflow-hidden text-xs"
-                    >
-                      <button
-                        onClick={() => setExpandedDeliveryId(isExpanded ? null : del.id)}
-                        className="w-full p-3 flex items-center justify-between hover:bg-slate-100/60 transition text-left"
+          ) : deliveries.length === 0 ? (
+            <div className="text-center py-8 text-xs text-slate-400">
+              No delivery logs recorded yet. Try sending a &quot;Test Ping&quot; or publishing a post!
+            </div>
+          ) : (
+            deliveries.map((del) => {
+              const isExpanded = expandedDeliveryId === del.id
+              const isSuccess = del.responseStatus && del.responseStatus >= 200 && del.responseStatus < 300
+              return (
+                <div
+                  key={del.id}
+                  className="rounded-lg border border-slate-200 bg-slate-50/50 overflow-hidden text-xs"
+                >
+                  <button
+                    onClick={() => setExpandedDeliveryId(isExpanded ? null : del.id)}
+                    className="w-full p-3 flex items-center justify-between hover:bg-slate-100/60 transition text-left"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <span
+                        className={`rounded px-1.5 py-0.5 text-[10px] font-bold font-mono ${
+                          isSuccess
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : 'bg-red-100 text-red-800'
+                        }`}
                       >
-                        <div className="flex items-center gap-2.5">
-                          <span
-                            className={`rounded px-1.5 py-0.5 text-[10px] font-bold font-mono ${
-                              isSuccess
-                                ? 'bg-emerald-100 text-emerald-800'
-                                : 'bg-red-100 text-red-800'
-                            }`}
-                          >
-                            {del.responseStatus || 'ERR'}
-                          </span>
-                          <span className="font-mono font-semibold text-slate-800">
-                            {del.event}
-                          </span>
-                        </div>
+                        {del.responseStatus || 'ERR'}
+                      </span>
+                      <span className="font-mono font-semibold text-slate-800">
+                        {del.event}
+                      </span>
+                    </div>
 
-                        <div className="flex items-center gap-3 text-slate-400 text-[11px]">
-                          <span>{del.durationMs}ms</span>
-                          <span>{new Date(del.createdAt).toLocaleTimeString()}</span>
-                          {isExpanded ? (
-                            <ChevronUp className="h-3.5 w-3.5" />
-                          ) : (
-                            <ChevronDown className="h-3.5 w-3.5" />
-                          )}
-                        </div>
-                      </button>
+                    <div className="flex items-center gap-3 text-slate-400 text-[11px]">
+                      <span>{del.durationMs}ms</span>
+                      <span>{new Date(del.createdAt).toLocaleTimeString()}</span>
+                      {isExpanded ? (
+                        <ChevronUp className="h-3.5 w-3.5" />
+                      ) : (
+                        <ChevronDown className="h-3.5 w-3.5" />
+                      )}
+                    </div>
+                  </button>
 
-                      {isExpanded && (
-                        <div className="p-3 border-t border-slate-200 bg-white space-y-3 font-mono text-[11px]">
-                          <div>
-                            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
-                              Payload Sent:
-                            </span>
-                            <pre className="p-2.5 rounded bg-slate-900 text-slate-200 overflow-x-auto text-[11px]">
-                              {(() => {
-                                try {
-                                  return JSON.stringify(JSON.parse(del.payload), null, 2)
-                                } catch {
-                                  return del.payload
-                                }
-                              })()}
-                            </pre>
+                  {isExpanded && (
+                    <div className="p-3 border-t border-slate-200 bg-white space-y-3 font-mono text-[11px]">
+                      <div>
+                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
+                          Payload Sent:
+                        </span>
+                        <pre className="p-2.5 rounded bg-slate-900 text-slate-200 overflow-x-auto text-[11px]">
+                          {(() => {
+                            try {
+                              return JSON.stringify(JSON.parse(del.payload), null, 2)
+                            } catch {
+                              return del.payload
+                            }
+                          })()}
+                        </pre>
+                      </div>
+
+                      {del.responseBody && (
+                        <div>
+                          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
+                            Response Body:
+                          </span>
+                          <pre className="p-2.5 rounded bg-slate-100 text-slate-700 overflow-x-auto text-[11px]">
+                            {del.responseBody}
+                          </pre>
+                        </div>
+                      )}
+
+                      {del.errorMessage && (
+                        <div>
+                          <span className="text-[10px] font-bold text-red-400 uppercase tracking-wider block mb-1">
+                            Delivery Error:
+                          </span>
+                          <div className="p-2 rounded bg-red-50 text-red-700">
+                            {del.errorMessage}
                           </div>
-
-                          {del.responseBody && (
-                            <div>
-                              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
-                                Response Body:
-                              </span>
-                              <pre className="p-2.5 rounded bg-slate-100 text-slate-700 overflow-x-auto text-[11px]">
-                                {del.responseBody}
-                              </pre>
-                            </div>
-                          )}
-
-                          {del.errorMessage && (
-                            <div>
-                              <span className="text-[10px] font-bold text-red-400 uppercase tracking-wider block mb-1">
-                                Delivery Error:
-                              </span>
-                              <div className="p-2 rounded bg-red-50 text-red-700">
-                                {del.errorMessage}
-                              </div>
-                            </div>
-                          )}
                         </div>
                       )}
                     </div>
-                  )
-                })
-              )}
-            </div>
-          </div>
+                  )}
+                </div>
+              )
+            })
+          )}
         </div>
-      )}
+      </Dialog>
     </div>
   )
 }
