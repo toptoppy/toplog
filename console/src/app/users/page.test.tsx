@@ -108,12 +108,22 @@ describe('UsersPage Component', () => {
     render(<UsersPage />)
 
     await waitFor(() => {
-      expect(screen.getByText('YOU')).toBeInTheDocument()
+      // Astryx Badge label may be split across nested spans
+      expect(
+        screen.getByText((content, element) =>
+          !!element && element.textContent === 'YOU' &&
+          !Array.from(element.children).some((c) => c.textContent === 'YOU')
+        )
+      ).toBeInTheDocument()
     })
 
-    const deleteButtons = screen.getAllByTitle(/delete|remove/i)
-    // First user is id: 1 (current user), button must be disabled
-    expect(deleteButtons[0]).toBeDisabled()
+    // Row action IconButtons expose their label as accessible name
+    const deleteButtons = screen.getAllByRole('button', {
+      name: /remove user \/ admin|cannot delete/i,
+    })
+    // First user is id: 1 (current user), button must be disabled.
+    // Astryx disables via aria-disabled instead of native disabled.
+    expect(deleteButtons[0]).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('filters users when search term is entered', async () => {
@@ -137,8 +147,8 @@ describe('UsersPage Component', () => {
       expect(screen.getByText('Second Admin')).toBeInTheDocument()
     })
 
-    // Click delete on Second Admin (index 1)
-    const deleteButtons = screen.getAllByTitle('Remove User / Admin')
+    // Click delete on Second Admin (index 1); the self button is disabled
+    const deleteButtons = screen.getAllByRole('button', { name: 'Remove User / Admin' })
     fireEvent.click(deleteButtons[0]) // First enabled delete button corresponds to Second Admin
 
     // Verify modal appears with security warning
@@ -146,15 +156,16 @@ describe('UsersPage Component', () => {
     expect(screen.getByText(/You are removing a/i)).toBeInTheDocument()
     expect(screen.getByText(/Publication Ownership Transfer/i)).toBeInTheDocument()
 
-    // Permanently Delete button should be disabled until email is typed
+    // Permanently Delete button should be disabled until email is typed.
+    // Astryx disables via aria-disabled instead of native disabled.
     const confirmDeleteBtn = screen.getByRole('button', { name: /permanently delete user/i })
-    expect(confirmDeleteBtn).toBeDisabled()
+    expect(confirmDeleteBtn).toHaveAttribute('aria-disabled', 'true')
 
     // Type matching confirmation email
     const emailInput = screen.getByPlaceholderText(/type email address here/i)
     fireEvent.change(emailInput, { target: { value: 'second-admin@example.com' } })
 
-    expect(confirmDeleteBtn).toBeEnabled()
+    expect(confirmDeleteBtn).not.toHaveAttribute('aria-disabled', 'true')
   })
 })
 
@@ -195,7 +206,8 @@ describe('UsersPage admin + editor role use cases', () => {
       expect(screen.getByText('Content Editor')).toBeInTheDocument()
     })
 
-    fireEvent.click(screen.getByRole('button', { name: 'EDITOR' }))
+    // Role filter is an Astryx SegmentedControl (radio group)
+    fireEvent.click(screen.getByRole('radio', { name: 'EDITOR' }))
 
     expect(screen.getByText('Content Editor')).toBeInTheDocument()
     expect(screen.queryByText('Regular Author')).not.toBeInTheDocument()
@@ -209,7 +221,7 @@ describe('UsersPage admin + editor role use cases', () => {
       expect(screen.getByText('Content Editor')).toBeInTheDocument()
     })
 
-    fireEvent.click(screen.getByRole('button', { name: 'ADMIN' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'ADMIN' }))
 
     expect(screen.getByText('Second Admin')).toBeInTheDocument()
     expect(screen.queryByText('Content Editor')).not.toBeInTheDocument()
@@ -223,10 +235,10 @@ describe('UsersPage admin + editor role use cases', () => {
       expect(screen.getByText('Content Editor')).toBeInTheDocument()
     })
 
-    fireEvent.click(screen.getByRole('button', { name: 'AUTHOR' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'AUTHOR' }))
     expect(screen.queryByText('Second Admin')).not.toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: /all roles/i }))
+    fireEvent.click(screen.getByRole('radio', { name: /all roles/i }))
     expect(screen.getByText('Second Admin')).toBeInTheDocument()
     expect(screen.getByText('Regular Author')).toBeInTheDocument()
   })
@@ -241,7 +253,9 @@ describe('UsersPage admin + editor role use cases', () => {
     })
 
     // The sole admin (self) must not be deletable
-    expect(screen.getByTitle('You cannot delete your own account')).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'You cannot delete your own account' })
+    ).toBeInTheDocument()
   })
 
   it('creates a platform user with the EDITOR role', async () => {
@@ -256,7 +270,7 @@ describe('UsersPage admin + editor role use cases', () => {
     fireEvent.click(screen.getByRole('button', { name: /create user/i }))
     expect(screen.getByText('Create Platform User')).toBeInTheDocument()
 
-    const dialog = screen.getByText('Create Platform User').closest('div.fixed') as HTMLElement
+    const dialog = screen.getByText('Create Platform User').closest('dialog') as HTMLElement
     const nameInputs = dialog.querySelectorAll('input[type="text"]')
     fireEvent.change(nameInputs[0], { target: { value: 'New Editor' } })
     fireEvent.change(dialog.querySelector('input[type="email"]') as HTMLInputElement, {
@@ -290,7 +304,7 @@ describe('UsersPage admin + editor role use cases', () => {
     })
 
     fireEvent.click(screen.getByRole('button', { name: /create user/i }))
-    const dialog = screen.getByText('Create Platform User').closest('div.fixed') as HTMLElement
+    const dialog = screen.getByText('Create Platform User').closest('dialog') as HTMLElement
     const nameInputs = dialog.querySelectorAll('input[type="text"]')
     fireEvent.change(nameInputs[0], { target: { value: 'Co Admin' } })
     fireEvent.change(dialog.querySelector('input[type="email"]') as HTMLInputElement, {
@@ -323,11 +337,13 @@ describe('UsersPage admin + editor role use cases', () => {
     })
 
     // Click edit on Regular Author (third row)
-    const editButtons = screen.getAllByTitle('Edit User')
+    const editButtons = screen.getAllByRole('button', { name: 'Edit User' })
     fireEvent.click(editButtons[2])
 
     expect(screen.getByText(/Edit User: Regular Author/i)).toBeInTheDocument()
-    const dialog = screen.getByText(/Edit User: Regular Author/i).closest('div.fixed') as HTMLElement
+    const dialog = screen
+      .getByText(/Edit User: Regular Author/i)
+      .closest('dialog') as HTMLElement
     const roleSelect = dialog.querySelector('select') as HTMLSelectElement
     expect(roleSelect.value).toBe('AUTHOR')
     fireEvent.change(roleSelect, { target: { value: 'EDITOR' } })
@@ -350,7 +366,7 @@ describe('UsersPage admin + editor role use cases', () => {
       expect(screen.getByText('Platform Admin')).toBeInTheDocument()
     })
 
-    const editButtons = screen.getAllByTitle('Edit User')
+    const editButtons = screen.getAllByRole('button', { name: 'Edit User' })
     fireEvent.click(editButtons[0])
 
     expect(
@@ -358,7 +374,7 @@ describe('UsersPage admin + editor role use cases', () => {
     ).toBeInTheDocument()
     const dialog = screen
       .getByText(/Cannot demote the last remaining platform administrator/i)
-      .closest('div.fixed') as HTMLElement
+      .closest('dialog') as HTMLElement
     expect(dialog.querySelector('select')).toBeDisabled()
   })
 })
