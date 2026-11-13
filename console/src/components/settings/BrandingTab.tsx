@@ -2,6 +2,11 @@
 
 import React from 'react'
 import { Trash2, Upload, Moon } from 'lucide-react'
+import { Button } from '@astryxdesign/core/Button'
+import { Card } from '@astryxdesign/core/Card'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { Switch } from '@astryxdesign/core/Switch'
+import { TextInput } from '@astryxdesign/core/TextInput'
 
 export const COLOR_PRESETS = [
   { name: 'Blue', hex: '#2563eb' },
@@ -56,35 +61,33 @@ export default function BrandingTab({
   setDarkModeEnabled,
 }: BrandingTabProps) {
   return (
-    <div className="space-y-6 rounded-container border border-neutral-200 bg-white p-6 shadow-astryx-low">
+    <Card padding={6} className="space-y-6">
       {/* Logo & Favicon */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Logo */}
         <div>
-          <label className="block text-xs font-semibold uppercase text-neutral-700 mb-2">
-            Publication Logo
-          </label>
+          <TextInput
+            type="text"
+            label="Publication Logo"
+            value={logoUrl}
+            onChange={setLogoUrl}
+            placeholder="https://... or upload"
+            htmlName="logoUrl"
+            description="Recommended height: 40-60px PNG or SVG"
+          />
           {logoUrl ? (
-            <div className="relative group mb-3 p-3 rounded-element border border-neutral-200 bg-neutral-50 flex items-center justify-between">
+            <div className="mt-3 p-3 rounded-element border border-neutral-200 bg-neutral-50 flex items-center justify-between">
               <img src={logoUrl} alt="Logo" className="max-h-10 object-contain" />
-              <button
-                type="button"
+              <IconButton
+                label="Remove Logo"
+                variant="ghost"
+                size="sm"
+                icon={<Trash2 className="h-4 w-4 text-red-500" />}
                 onClick={() => setLogoUrl('')}
-                className="text-red-500 hover:text-red-700 p-1 rounded-inner"
-                title="Remove Logo"
-              >
-                <Trash2 className="h-4 w-4" />
-              </button>
+              />
             </div>
           ) : null}
-          <div className="flex gap-2">
-            <input
-              type="text"
-              placeholder="https://... or upload"
-              value={logoUrl}
-              onChange={(e) => setLogoUrl(e.target.value)}
-              className="w-full rounded-inner border border-neutral-200 px-3 py-2 text-xs text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900"
-            />
+          <div className="mt-2">
             <input
               type="file"
               ref={logoInputRef}
@@ -92,44 +95,40 @@ export default function BrandingTab({
               accept="image/*"
               onChange={(e) => handleFileUpload(e, 'logo')}
             />
-            <button
-              type="button"
+            <Button
+              label="Upload"
+              variant="secondary"
+              size="sm"
+              icon={<Upload className="h-3.5 w-3.5" />}
               onClick={() => logoInputRef.current?.click()}
-              className="rounded-inner border border-neutral-200 px-3 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 flex items-center gap-1 shadow-astryx-low"
-            >
-              <Upload className="h-3.5 w-3.5" />
-              Upload
-            </button>
+            />
           </div>
-          <p className="text-[11px] text-neutral-400 mt-1">Recommended height: 40-60px PNG or SVG</p>
         </div>
 
         {/* Favicon */}
         <div>
-          <label className="block text-xs font-semibold uppercase text-neutral-700 mb-2">
-            Favicon
-          </label>
+          <TextInput
+            type="text"
+            label="Favicon"
+            value={faviconUrl}
+            onChange={setFaviconUrl}
+            placeholder="https://... or upload"
+            htmlName="faviconUrl"
+            description="Square 32x32px or 64x64px PNG / ICO"
+          />
           {faviconUrl ? (
-            <div className="relative group mb-3 p-3 rounded-element border border-neutral-200 bg-neutral-50 flex items-center justify-between">
+            <div className="mt-3 p-3 rounded-element border border-neutral-200 bg-neutral-50 flex items-center justify-between">
               <img src={faviconUrl} alt="Favicon" className="h-8 w-8 object-contain" />
-              <button
-                type="button"
+              <IconButton
+                label="Remove Favicon"
+                variant="ghost"
+                size="sm"
+                icon={<Trash2 className="h-4 w-4 text-red-500" />}
                 onClick={() => setFaviconUrl('')}
-                className="text-red-500 hover:text-red-700 p-1 rounded-inner"
-                title="Remove Favicon"
-              >
-                <Trash2 className="h-4 w-4" />
-              </button>
+              />
             </div>
           ) : null}
-          <div className="flex gap-2">
-            <input
-              type="text"
-              placeholder="https://... or upload"
-              value={faviconUrl}
-              onChange={(e) => setFaviconUrl(e.target.value)}
-              className="w-full rounded-inner border border-neutral-200 px-3 py-2 text-xs text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900"
-            />
+          <div className="mt-2">
             <input
               type="file"
               ref={faviconInputRef}
@@ -137,16 +136,14 @@ export default function BrandingTab({
               accept="image/*"
               onChange={(e) => handleFileUpload(e, 'favicon')}
             />
-            <button
-              type="button"
+            <Button
+              label="Upload"
+              variant="secondary"
+              size="sm"
+              icon={<Upload className="h-3.5 w-3.5" />}
               onClick={() => faviconInputRef.current?.click()}
-              className="rounded-inner border border-neutral-200 px-3 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 flex items-center gap-1 shadow-astryx-low"
-            >
-              <Upload className="h-3.5 w-3.5" />
-              Upload
-            </button>
+            />
           </div>
-          <p className="text-[11px] text-neutral-400 mt-1">Square 32x32px or 64x64px PNG / ICO</p>
         </div>
       </div>
 
@@ -178,13 +175,17 @@ export default function BrandingTab({
               onChange={(e) => setAccentColor(e.target.value)}
               className="h-8 w-8 cursor-pointer rounded-inner border border-neutral-200 bg-transparent p-0.5"
             />
-            <input
-              type="text"
-              value={accentColor}
-              onChange={(e) => setAccentColor(e.target.value)}
-              maxLength={7}
-              className="w-24 rounded-inner border border-neutral-200 px-2 py-1 text-xs font-mono font-medium uppercase text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900"
-            />
+            <div className="w-28">
+              <TextInput
+                type="text"
+                isLabelHidden
+                label="Custom hex color"
+                value={accentColor}
+                onChange={(value) => setAccentColor(value.toUpperCase())}
+                htmlName="accentColorHex"
+                width="100%"
+              />
+            </div>
           </div>
         </div>
         <p className="text-xs text-neutral-500">
@@ -212,27 +213,17 @@ export default function BrandingTab({
 
       {/* Dark Mode Support */}
       <div className="pt-4 border-t border-neutral-100">
-        <div className="flex items-center justify-between">
-          <div>
-            <h4 className="text-xs font-semibold uppercase text-neutral-800 flex items-center gap-1.5">
-              <Moon className="h-3.5 w-3.5 text-neutral-700" />
-              Public Dark Mode & Visitor Theme Switcher
-            </h4>
-            <p className="text-xs text-neutral-500 mt-1 max-w-md">
-              Display a theme toggle button in the header of public blog pages. Automatically detects system preferences and stores the visitor's choice.
-            </p>
-          </div>
-          <label className="relative inline-flex items-center cursor-pointer">
-            <input
-              type="checkbox"
-              checked={darkModeEnabled}
-              onChange={(e) => setDarkModeEnabled(e.target.checked)}
-              className="sr-only peer"
-            />
-            <div className="w-11 h-6 bg-neutral-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-neutral-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-neutral-900"></div>
-          </label>
-        </div>
+        <Switch
+          label="Public Dark Mode & Visitor Theme Switcher"
+          labelIcon={<Moon className="h-3.5 w-3.5 text-neutral-700" />}
+          description="Display a theme toggle button in the header of public blog pages. Automatically detects system preferences and stores the visitor's choice."
+          value={darkModeEnabled}
+          onChange={(checked) => setDarkModeEnabled(checked)}
+          labelSpacing="spread"
+          width="100%"
+          htmlName="darkModeEnabled"
+        />
       </div>
-    </div>
+    </Card>
   )
 }

@@ -1,6 +1,7 @@
 'use client'
 
 import React from 'react'
+import { Card } from '@astryxdesign/core/Card'
 
 interface CodeInjectionTabProps {
   codeHead: string
@@ -16,7 +17,7 @@ export default function CodeInjectionTab({
   setCodeFoot,
 }: CodeInjectionTabProps) {
   return (
-    <div className="space-y-6 rounded-container border border-neutral-200 bg-white p-6 shadow-astryx-low">
+    <Card padding={6} className="space-y-6">
       <div>
         <div className="flex items-center justify-between mb-1.5">
           <label className="block text-xs font-semibold uppercase text-neutral-800">
@@ -54,6 +55,6 @@ export default function CodeInjectionTab({
           Raw HTML / scripts injected right before the closing <code className="font-mono text-neutral-700">&lt;/body&gt;</code> tag.
         </p>
       </div>
-    </div>
+    </Card>
   )
 }

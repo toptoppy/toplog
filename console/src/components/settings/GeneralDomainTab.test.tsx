@@ -4,6 +4,20 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import GeneralDomainTab from './GeneralDomainTab'
 import { Blog } from '@/lib/types'
 
+/**
+ * Matches the shallowest element whose full textContent equals `text`
+ * (or matches, when `text` is a RegExp). Astryx Badge splits its label
+ * across nested spans, so plain getByText can miss it.
+ */
+function getByShallowText(text: string | RegExp) {
+  const matches = (t: string) =>
+    typeof text === 'string' ? t === text : text.test(t)
+  return screen.getByText((content, element) => {
+    if (!element || !matches(element.textContent ?? '')) return false
+    return !Array.from(element.children).some((child) => matches(child.textContent ?? ''))
+  })
+}
+
 describe('GeneralDomainTab', () => {
   const mockBlog: Blog = {
     id: 1,
@@ -53,7 +67,7 @@ describe('GeneralDomainTab', () => {
     expect(screen.getByText('blog')).toBeInTheDocument()
 
     // Status badge: Awaiting DNS
-    expect(screen.getByText('Awaiting DNS')).toBeInTheDocument()
+    expect(getByShallowText('Awaiting DNS')).toBeInTheDocument()
   })
 
   it('triggers handleVerifyDomain when Verify DNS Now is clicked', () => {
@@ -88,7 +102,7 @@ describe('GeneralDomainTab', () => {
     )
 
     // Verified badge
-    expect(screen.getByText(/Verified & Active/i)).toBeInTheDocument()
+    expect(getByShallowText(/Verified & Active/i)).toBeInTheDocument()
 
     // Auto-SSL Active indicator
     expect(screen.getByText(/Auto-SSL Certificate: Active & Encrypted/i)).toBeInTheDocument()

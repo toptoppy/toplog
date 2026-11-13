@@ -10,11 +10,15 @@ import {
   RefreshCw,
   Trash2,
   Save,
-  CheckCircle2,
-  AlertCircle,
   ExternalLink,
 } from 'lucide-react'
 import { Blog, AiStatus, AiTestResult } from '@/lib/types'
+import { Badge } from '@astryxdesign/core/Badge'
+import { Banner } from '@astryxdesign/core/Banner'
+import { Button } from '@astryxdesign/core/Button'
+import { Card } from '@astryxdesign/core/Card'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { TextInput } from '@astryxdesign/core/TextInput'
 
 export const PROVIDER_PRESETS = [
   {
@@ -125,7 +129,7 @@ export default function AiSettingsTab({
   return (
     <div className="space-y-6">
       {/* Top Overview & Status Card */}
-      <div className="rounded-container border border-neutral-200 bg-white p-6 shadow-astryx-low space-y-6">
+      <Card padding={6} className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-neutral-100">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-element bg-neutral-100 border border-neutral-200 text-neutral-900 shadow-astryx-low">
@@ -141,29 +145,24 @@ export default function AiSettingsTab({
 
           <div className="flex items-center gap-2">
             {blog?.hasCustomAiKey ? (
-              <span className="inline-flex items-center gap-1.5 rounded-element px-2.5 py-1 text-xs font-mono font-medium bg-neutral-100 text-neutral-800 border border-neutral-200">
-                <Key className="h-3 w-3" />
-                Blog-Specific Key
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 rounded-element px-2.5 py-1 text-xs font-mono font-medium bg-neutral-100 text-neutral-700 border border-neutral-200">
-                System Default (.env)
-              </span>
-            )}
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-element px-2.5 py-1 text-xs font-mono font-medium ${
-                aiStatus?.configured
-                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                  : 'bg-neutral-100 text-neutral-600 border border-neutral-200'
-              }`}
-            >
-              <span
-                className={`h-2 w-2 rounded-full ${
-                  aiStatus?.configured ? 'bg-emerald-500 animate-pulse' : 'bg-neutral-400'
-                }`}
+              <Badge
+                label="Blog-Specific Key"
+                icon={<Key className="h-3 w-3" />}
               />
-              {aiStatus?.configured ? 'Connected' : 'Not Configured'}
-            </span>
+            ) : (
+              <Badge label="System Default (.env)" />
+            )}
+            <Badge
+              label={aiStatus?.configured ? 'Connected' : 'Not Configured'}
+              variant={aiStatus?.configured ? 'success' : 'neutral'}
+              icon={
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    aiStatus?.configured ? 'bg-emerald-500 animate-pulse' : 'bg-neutral-400'
+                  }`}
+                />
+              }
+            />
           </div>
         </div>
 
@@ -194,10 +193,10 @@ export default function AiSettingsTab({
             </p>
           </div>
         </div>
-      </div>
+      </Card>
 
       {/* Interactive Configuration Card */}
-      <div className="rounded-container border border-neutral-200 bg-white p-6 shadow-astryx-low space-y-6">
+      <Card padding={6} className="space-y-6">
         <div>
           <h4 className="text-sm font-semibold text-neutral-900 tracking-tight">Blog AI Configuration</h4>
           <p className="text-xs text-neutral-500 mt-1">
@@ -249,44 +248,42 @@ export default function AiSettingsTab({
               </span>
             )}
           </div>
-          <div className="relative">
-            <input
-              type={showAiKey ? 'text' : 'password'}
-              value={aiApiKey}
-              onChange={(e) => setAiApiKey(e.target.value)}
-              placeholder={
-                blog?.hasCustomAiKey
-                  ? blog.aiApiKey || '••••••••••••••••'
-                  : 'sk-or-v1-xxxxxxxxxxxxxxxxxxxx'
-              }
-              className="w-full rounded-inner border border-neutral-200 py-2 pl-3 pr-20 text-xs font-mono text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900"
-            />
-            <div className="absolute right-2 top-2 flex items-center gap-1 text-neutral-400">
-              <button
-                type="button"
-                onClick={() => setShowAiKey(!showAiKey)}
-                className="p-1 hover:text-neutral-600 rounded-inner"
-                title={showAiKey ? 'Hide key' : 'Show key'}
-              >
-                {showAiKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
-              {aiApiKey && (
-                <button
-                  type="button"
-                  onClick={() => setAiApiKey('')}
-                  className="p-1 hover:text-red-600 rounded-inner text-xs font-sans font-medium"
-                  title="Clear input"
-                >
-                  Clear
-                </button>
-              )}
+          <div className="flex items-center gap-2">
+            <div className="flex-1">
+              <TextInput
+                type={showAiKey ? 'text' : 'password'}
+                isLabelHidden
+                label="API key value"
+                value={aiApiKey}
+                onChange={setAiApiKey}
+                placeholder={
+                  blog?.hasCustomAiKey
+                    ? blog.aiApiKey || '••••••••••••••••'
+                    : 'sk-or-v1-xxxxxxxxxxxxxxxxxxxx'
+                }
+                htmlName="aiApiKey"
+                description={
+                  blog?.hasCustomAiKey
+                    ? 'A custom key is saved. Leave blank or masked to keep it, or type a new key to update.'
+                    : 'No custom key set. The blog uses the system environment variable default unless overridden here.'
+                }
+              />
             </div>
+            <IconButton
+              label={showAiKey ? 'Hide key' : 'Show key'}
+              variant="ghost"
+              icon={showAiKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              onClick={() => setShowAiKey(!showAiKey)}
+            />
+            {aiApiKey && (
+              <Button
+                label="Clear"
+                variant="ghost"
+                size="sm"
+                onClick={() => setAiApiKey('')}
+              />
+            )}
           </div>
-          <p className="text-[11px] text-neutral-500">
-            {blog?.hasCustomAiKey
-              ? 'A custom key is saved. Leave blank or masked to keep it, or type a new key to update.'
-              : 'No custom key set. The blog uses the system environment variable default unless overridden here.'}
-          </p>
         </div>
 
         {/* Model Identifier & Suggestions */}
@@ -294,13 +291,17 @@ export default function AiSettingsTab({
           <label className="block text-xs font-semibold uppercase text-neutral-600 tracking-wider">
             Model Identifier
           </label>
-          <input
-            type="text"
-            value={aiModel}
-            onChange={(e) => setAiModel(e.target.value)}
-            placeholder="google/gemini-2.0-flash-001"
-            className="w-full rounded-inner border border-neutral-200 px-3 py-2 text-xs font-mono text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900"
-          />
+          <div className="max-w-xl">
+            <TextInput
+              type="text"
+              isLabelHidden
+              label="Model identifier"
+              value={aiModel}
+              onChange={setAiModel}
+              placeholder="google/gemini-2.0-flash-001"
+              htmlName="aiModel"
+            />
+          </div>
 
           <div className="pt-1">
             <span className="text-[11px] text-neutral-500 font-medium block mb-1.5">
@@ -331,102 +332,93 @@ export default function AiSettingsTab({
           <label className="block text-xs font-semibold uppercase text-neutral-600 tracking-wider">
             API Base URL (Optional)
           </label>
-          <input
-            type="text"
-            value={aiBaseUrl}
-            onChange={(e) => setAiBaseUrl(e.target.value)}
-            placeholder="https://openrouter.ai/api/v1"
-            className="w-full rounded-inner border border-neutral-200 px-3 py-2 text-xs font-mono text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900"
-          />
-          <p className="text-[11px] text-neutral-500">
-            Leave empty to default to OpenRouter gateway (<code className="font-mono text-neutral-700">https://openrouter.ai/api/v1</code>).
-          </p>
+          <div className="max-w-xl">
+            <TextInput
+              type="text"
+              isLabelHidden
+              label="API base URL"
+              value={aiBaseUrl}
+              onChange={setAiBaseUrl}
+              placeholder="https://openrouter.ai/api/v1"
+              htmlName="aiBaseUrl"
+              description="Leave empty to default to the OpenRouter gateway (https://openrouter.ai/api/v1)."
+            />
+          </div>
         </div>
 
         {/* Action Buttons */}
         <div className="pt-4 border-t border-neutral-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <button
-            type="button"
-            disabled={testingAi}
+          <Button
+            label={testingAi ? 'Testing Live Connection...' : 'Test Connection'}
+            variant="secondary"
+            isLoading={testingAi}
+            isDisabled={testingAi}
+            icon={
+              testingAi ? undefined : <RefreshCw className="h-3.5 w-3.5" />
+            }
             onClick={handleTestAiConnection}
-            className="inline-flex items-center justify-center gap-1.5 rounded-inner border border-neutral-200 bg-white px-4 py-2 text-xs font-semibold text-neutral-700 shadow-astryx-low hover:bg-neutral-50 disabled:opacity-50 transition"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${testingAi ? 'animate-spin' : ''}`} />
-            <span>{testingAi ? 'Testing Live Connection...' : 'Test Connection'}</span>
-          </button>
+          />
 
           <div className="flex items-center gap-2 self-end sm:self-auto">
             {blog?.hasCustomAiKey && (
-              <button
-                type="button"
-                disabled={savingAi}
+              <Button
+                label="Revert to Default"
+                variant="secondary"
+                isDisabled={savingAi}
+                icon={<Trash2 className="h-3.5 w-3.5 text-red-500" />}
                 onClick={handleClearCustomAiKey}
-                className="inline-flex items-center gap-1.5 rounded-inner border border-red-200 bg-red-50/50 px-3.5 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 hover:border-red-300 disabled:opacity-50 transition"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                <span>Revert to Default</span>
-              </button>
+              />
             )}
-            <button
-              type="button"
-              disabled={savingAi}
+            <Button
+              label={savingAi ? 'Saving...' : 'Save AI Settings'}
+              variant="primary"
+              isLoading={savingAi}
+              isDisabled={savingAi}
+              icon={savingAi ? undefined : <Save className="h-3.5 w-3.5" />}
               onClick={handleSaveAiSettings}
-              className="inline-flex items-center gap-1.5 rounded-inner bg-neutral-900 px-5 py-2 text-xs font-semibold text-white shadow-astryx-low hover:bg-neutral-800 disabled:opacity-50 transition"
-            >
-              <Save className="h-3.5 w-3.5" />
-              <span>{savingAi ? 'Saving...' : 'Save AI Settings'}</span>
-            </button>
+            />
           </div>
         </div>
 
         {/* Feedback Alerts */}
         {aiSaveMessage && (
-          <div className="rounded-element bg-emerald-50 p-3.5 text-xs text-emerald-800 border border-emerald-200 shadow-astryx-low flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-            <span>{aiSaveMessage}</span>
-          </div>
+          <Banner
+            status="success"
+            title={aiSaveMessage}
+            container="section"
+          />
         )}
         {aiSaveError && (
-          <div className="rounded-element bg-red-50 p-3.5 text-xs text-red-700 border border-red-200 shadow-astryx-low flex items-center gap-2">
-            <AlertCircle className="h-4 w-4 text-red-600 shrink-0" />
-            <span>{aiSaveError}</span>
-          </div>
+          <Banner
+            status="error"
+            title={aiSaveError}
+            container="section"
+          />
         )}
 
         {/* Live Test Results Alert */}
         {aiTestResult && (
-          <div
-            className={`rounded-element p-4 text-xs font-mono border shadow-astryx-low ${
-              aiTestResult.success
-                ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                : 'bg-red-50 text-red-700 border-red-200'
-            }`}
-          >
-            <div className="flex items-center gap-2 font-bold mb-1">
-              {aiTestResult.success ? (
-                <>
-                  <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-                  <span>Connection Verified Successfully</span>
-                </>
-              ) : (
-                <>
-                  <AlertCircle className="h-4 w-4 text-red-600 shrink-0" />
-                  <span>Connection Failed</span>
-                </>
-              )}
-            </div>
-            <p className="mt-1">{aiTestResult.message || aiTestResult.error}</p>
-            {aiTestResult.latencyMs && (
-              <span className="text-[11px] text-neutral-500 block mt-1.5 font-sans">
-                Roundtrip latency: <strong className="font-mono">{aiTestResult.latencyMs}ms</strong> &bull; Tested model: <code className="font-mono text-neutral-900">{aiTestResult.model}</code>
-              </span>
-            )}
-          </div>
+          <Banner
+            status={aiTestResult.success ? 'success' : 'error'}
+            title={aiTestResult.success ? 'Connection Verified Successfully' : 'Connection Failed'}
+            description={
+              <>
+                <p>{aiTestResult.message || aiTestResult.error}</p>
+                {aiTestResult.latencyMs && (
+                  <span className="text-[11px] block mt-1.5">
+                    Roundtrip latency: <strong className="font-mono">{aiTestResult.latencyMs}ms</strong> &bull; Tested model:{' '}
+                    <code className="font-mono">{aiTestResult.model}</code>
+                  </span>
+                )}
+              </>
+            }
+            container="section"
+          />
         )}
-      </div>
+      </Card>
 
       {/* OpenRouter Setup Guide Card */}
-      <div className="rounded-container border border-neutral-200 bg-white p-6 shadow-astryx-low space-y-4">
+      <Card padding={6} className="space-y-4">
         <div className="flex items-center justify-between">
           <h4 className="text-xs font-semibold uppercase tracking-wider text-neutral-700">
             About OpenRouter & LLM Integration
@@ -454,7 +446,7 @@ export default function AiSettingsTab({
             <li><strong>Automated SEO Optimization:</strong> Generate search-optimized meta titles, descriptions, and keywords directly inside the post editor.</li>
           </ul>
         </div>
-      </div>
+      </Card>
     </div>
   )
 }

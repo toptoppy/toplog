@@ -2,21 +2,25 @@
 
 import React, { useState } from 'react'
 import {
-  Globe,
   ShieldCheck,
   AlertCircle,
   Clock,
-  RefreshCw,
   Archive,
   Download,
   Copy,
   Check,
   ExternalLink,
   Lock,
-  ArrowRight,
+  RefreshCw,
 } from 'lucide-react'
 import { Blog, VerifyDomainResult } from '@/lib/types'
 import { SUPPORTED_LANGUAGES } from '@/lib/constants'
+import { Badge } from '@astryxdesign/core/Badge'
+import { Button } from '@astryxdesign/core/Button'
+import { Card } from '@astryxdesign/core/Card'
+import { Spinner } from '@astryxdesign/core/Spinner'
+import { TextArea } from '@astryxdesign/core/TextArea'
+import { TextInput } from '@astryxdesign/core/TextInput'
 
 interface GeneralDomainTabProps {
   blog: Blog
@@ -71,34 +75,25 @@ export default function GeneralDomainTab({
   const isMisconfigured = blog.domainDnsStatus === 'MISCONFIGURED' || (domainVerifyResult && !domainVerifyResult.verified)
 
   return (
-    <div className="space-y-6 rounded-container border border-neutral-200 bg-white p-6 shadow-astryx-low">
+    <Card padding={6} className="space-y-6">
       {/* Title */}
-      <div>
-        <label className="block text-xs font-semibold uppercase text-neutral-700 mb-1">
-          Blog Title
-        </label>
-        <input
-          type="text"
-          required
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          className="w-full rounded-inner border border-neutral-200 px-3 py-2 text-xs text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900"
-        />
-      </div>
+      <TextInput
+        type="text"
+        label="Blog Title"
+        isRequired
+        value={title}
+        onChange={setTitle}
+        htmlName="blogTitle"
+      />
 
       {/* Description */}
-      <div>
-        <label className="block text-xs font-semibold uppercase text-neutral-700 mb-1">
-          Tagline / Description
-        </label>
-        <textarea
-          rows={3}
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          placeholder="A high-performance engineering publication"
-          className="w-full rounded-inner border border-neutral-200 px-3 py-2 text-xs text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900"
-        />
-      </div>
+      <TextArea
+        label="Tagline / Description"
+        rows={3}
+        value={description}
+        onChange={setDescription}
+        placeholder="A high-performance engineering publication"
+      />
 
       {/* Default Assigned Subdomain */}
       <div>
@@ -126,46 +121,34 @@ export default function GeneralDomainTab({
           </div>
 
           {blog.customDomain && (
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-element px-2.5 py-1 text-xs font-semibold uppercase tracking-wider ${
-                isVerified
-                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                  : isMisconfigured
-                  ? 'bg-red-50 text-red-700 border border-red-200'
-                  : 'bg-amber-50 text-amber-700 border border-amber-200'
-              }`}
-            >
-              {isVerified ? (
-                <>
-                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-                  <span>Verified & Active</span>
-                </>
-              ) : isMisconfigured ? (
-                <>
-                  <AlertCircle className="h-3.5 w-3.5 text-red-600" />
-                  <span>Misconfigured</span>
-                </>
-              ) : (
-                <>
-                  <Clock className="h-3.5 w-3.5 text-amber-600" />
-                  <span>Awaiting DNS</span>
-                </>
-              )}
-            </span>
+            <Badge
+              label={
+                isVerified ? 'Verified & Active' : isMisconfigured ? 'Misconfigured' : 'Awaiting DNS'
+              }
+              variant={isVerified ? 'success' : isMisconfigured ? 'error' : 'warning'}
+              icon={
+                isVerified ? (
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                ) : isMisconfigured ? (
+                  <AlertCircle className="h-3.5 w-3.5" />
+                ) : (
+                  <Clock className="h-3.5 w-3.5" />
+                )
+              }
+            />
           )}
         </div>
 
         {/* Input Field */}
-        <div className="relative">
-          <Globe className="absolute left-3 top-2.5 h-4 w-4 text-neutral-400" />
-          <input
-            type="text"
-            value={customDomain}
-            onChange={(e) => setCustomDomain(e.target.value.toLowerCase())}
-            placeholder="blog.mycompany.com"
-            className="w-full rounded-inner border border-neutral-200 py-2 pl-9 pr-3 text-xs text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900 font-mono"
-          />
-        </div>
+        <TextInput
+          type="text"
+          label="Custom Domain"
+          value={customDomain}
+          onChange={(value) => setCustomDomain(value.toLowerCase())}
+          placeholder="blog.mycompany.com"
+          htmlName="customDomain"
+          description="Apex or subdomain, e.g. blog.mycompany.com"
+        />
 
         {/* Active Custom Domain Setup Panel */}
         {blog.customDomain && (
@@ -182,15 +165,13 @@ export default function GeneralDomainTab({
               </div>
 
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled={verifyingDomain}
+                <Button
+                  label={verifyingDomain ? 'Resolving DNS...' : 'Verify DNS Now'}
+                  variant="secondary"
+                  size="sm"
+                  isLoading={verifyingDomain}
                   onClick={handleVerifyDomain}
-                  className="inline-flex items-center gap-1.5 rounded-inner border border-neutral-200 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-700 shadow-astryx-low hover:bg-neutral-50 disabled:opacity-50 transition"
-                >
-                  <RefreshCw className={`h-3.5 w-3.5 ${verifyingDomain ? 'animate-spin text-neutral-900' : 'text-neutral-500'}`} />
-                  {verifyingDomain ? 'Resolving DNS...' : 'Verify DNS Now'}
-                </button>
+                />
 
                 {isVerified && (
                   <a
@@ -229,23 +210,19 @@ export default function GeneralDomainTab({
                     <td className="px-3.5 py-2.5 text-neutral-900 font-semibold">{expectedCnameTarget}</td>
                     <td className="px-3.5 py-2.5 text-neutral-500">Auto (300)</td>
                     <td className="px-3.5 py-2.5 text-right">
-                      <button
-                        type="button"
-                        onClick={() => copyToClipboard(expectedCnameTarget)}
-                        className="inline-flex items-center gap-1 rounded-inner px-2 py-0.5 text-[11px] font-sans font-medium text-neutral-600 hover:bg-neutral-100 border border-neutral-200 transition"
-                      >
-                        {copiedTarget ? (
-                          <>
+                      <Button
+                        label={copiedTarget ? 'Copied' : 'Copy'}
+                        variant="ghost"
+                        size="sm"
+                        icon={
+                          copiedTarget ? (
                             <Check className="h-3 w-3 text-emerald-600" />
-                            <span className="text-emerald-700">Copied</span>
-                          </>
-                        ) : (
-                          <>
+                          ) : (
                             <Copy className="h-3 w-3 text-neutral-400" />
-                            <span>Copy</span>
-                          </>
-                        )}
-                      </button>
+                          )
+                        }
+                        onClick={() => copyToClipboard(expectedCnameTarget)}
+                      />
                     </td>
                   </tr>
                 </tbody>
@@ -336,17 +313,22 @@ export default function GeneralDomainTab({
               Download an offline backup archive containing all posts as Markdown files with YAML frontmatter, tags metadata, reader comments, and email subscribers CSV.
             </p>
           </div>
-          <button
-            type="button"
-            disabled={exportingArchive}
+          <Button
+            label={exportingArchive ? 'Generating Archive...' : 'Download Full Archive (.zip)'}
+            variant="secondary"
+            icon={
+              exportingArchive ? (
+                <Spinner size="sm" aria-label="Generating archive" />
+              ) : (
+                <Download className="h-4 w-4 text-neutral-500" />
+              )
+            }
+            isDisabled={exportingArchive}
             onClick={handleExportArchive}
-            className="inline-flex items-center justify-center gap-2 rounded-inner border border-neutral-200 bg-white px-4 py-2 text-xs font-semibold text-neutral-700 shadow-astryx-low hover:bg-neutral-50 disabled:opacity-50 transition shrink-0"
-          >
-            <Download className={`h-4 w-4 ${exportingArchive ? 'animate-pulse text-neutral-900' : 'text-neutral-500'}`} />
-            {exportingArchive ? 'Generating Archive...' : 'Download Full Archive (.zip)'}
-          </button>
+            className="shrink-0"
+          />
         </div>
       </div>
-    </div>
+    </Card>
   )
 }
