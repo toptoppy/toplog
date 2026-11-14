@@ -3,6 +3,7 @@
 import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/lib/auth-context'
+import { Spinner } from '@astryxdesign/core/Spinner'
 
 export default function Home() {
   const { user, loading } = useAuth()
@@ -20,7 +21,7 @@ export default function Home() {
 
   return (
     <div className="flex h-screen items-center justify-center">
-      <div className="h-8 w-8 animate-spin rounded-full border-4 border-blue-600 border-t-transparent"></div>
+      <Spinner size="md" aria-label="Loading TopLog" />
     </div>
   )
 }

@@ -24,6 +24,7 @@ import {
 import { Badge } from '@astryxdesign/core/Badge'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
+import { Card } from '@astryxdesign/core/Card'
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
@@ -228,13 +229,14 @@ export default function UsersPage() {
       <header className="sticky top-0 z-30 border-b border-zinc-200/80 bg-white/80 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
           <div className="flex items-center gap-4">
-            <Link
+            <Button
+              label="Back to Publications"
               href="/blogs"
-              className="group inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-600 shadow-sm hover:border-zinc-300 hover:text-zinc-900 transition"
-            >
-              <ChevronLeft className="h-4 w-4 text-zinc-400 group-hover:text-zinc-900 transition" />
-              <span>Back to Publications</span>
-            </Link>
+              as={Link}
+              variant="secondary"
+              size="sm"
+              icon={<ChevronLeft className="h-4 w-4" />}
+            />
             <div className="h-4 w-[1px] bg-zinc-200"></div>
             <div className="flex items-center gap-2">
               <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-purple-50 text-purple-600 border border-purple-200">
@@ -288,37 +290,37 @@ export default function UsersPage() {
 
         {/* Metrics Row */}
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 mb-8">
-          <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+          <Card padding={5}>
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-zinc-500">Total Users</span>
               <Users className="h-4 w-4 text-zinc-400" />
             </div>
             <p className="mt-2 text-2xl font-bold tracking-tight text-zinc-900">{metrics.total}</p>
-          </div>
+          </Card>
 
-          <div className="rounded-xl border border-purple-200/70 bg-purple-50/30 p-5 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+          <Card padding={5}>
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-purple-700">Administrators</span>
               <Shield className="h-4 w-4 text-purple-600" />
             </div>
             <p className="mt-2 text-2xl font-bold tracking-tight text-purple-900">{metrics.admins}</p>
-          </div>
+          </Card>
 
-          <div className="rounded-xl border border-amber-200/70 bg-amber-50/30 p-5 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+          <Card padding={5}>
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-amber-700">Editors</span>
               <FileText className="h-4 w-4 text-amber-600" />
             </div>
             <p className="mt-2 text-2xl font-bold tracking-tight text-amber-900">{metrics.editors}</p>
-          </div>
+          </Card>
 
-          <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+          <Card padding={5}>
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-zinc-500">Authors</span>
               <UserIcon className="h-4 w-4 text-zinc-400" />
             </div>
             <p className="mt-2 text-2xl font-bold tracking-tight text-zinc-900">{metrics.authors}</p>
-          </div>
+          </Card>
         </div>
 
         {/* Search & Filter Toolbar */}
@@ -358,7 +360,7 @@ export default function UsersPage() {
         </div>
 
         {/* Users Table */}
-        <div className="rounded-2xl border border-zinc-200 bg-white shadow-sm overflow-hidden">
+        <Card padding={0} className="overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
@@ -498,7 +500,7 @@ export default function UsersPage() {
               </tbody>
             </table>
           </div>
-        </div>
+        </Card>
       </main>
 
       {/* CREATE USER MODAL */}
