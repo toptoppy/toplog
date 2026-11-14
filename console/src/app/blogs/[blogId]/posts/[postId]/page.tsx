@@ -41,6 +41,13 @@ import {
   Copy,
   Check,
 } from 'lucide-react'
+import { Badge } from '@astryxdesign/core/Badge'
+import { Banner } from '@astryxdesign/core/Banner'
+import { Button } from '@astryxdesign/core/Button'
+import { Card } from '@astryxdesign/core/Card'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
+import { Spinner } from '@astryxdesign/core/Spinner'
 
 export default function PostStudioPage() {
   const params = useParams()
@@ -544,10 +551,7 @@ export default function PostStudioPage() {
   if (loading || !post || !blog) {
     return (
       <div className="flex h-96 items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <div className="h-6 w-6 animate-spin rounded-full border-2 border-zinc-400 border-t-zinc-900"></div>
-          <span className="text-xs font-mono text-zinc-400">Loading editor studio...</span>
-        </div>
+        <Spinner size="md" aria-label="Loading editor studio" />
       </div>
     )
   }
@@ -558,68 +562,39 @@ export default function PostStudioPage() {
   return (
     <div className="w-full p-8 space-y-6 max-w-7xl mx-auto">
       {/* Top Header Bar - Astryx Action Toolbar */}
-      <div className="rounded-container border border-zinc-200/90 bg-white p-4 shadow-astryx-low flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <Card padding={4} className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
-          <Link
+          <IconButton
+            label="Back to Posts"
             href={`/blogs/${blogId}/posts`}
-            className="flex h-8 w-8 items-center justify-center rounded-inner border border-zinc-200 bg-white text-zinc-500 hover:text-zinc-900 hover:border-zinc-300 transition shrink-0 shadow-astryx-low"
-            title="Back to Posts"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </Link>
+            as={Link}
+            variant="secondary"
+            size="sm"
+            icon={<ChevronLeft className="h-4 w-4" />}
+          />
           <div className="flex items-center gap-2 flex-wrap">
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-mono font-medium ${
-                status === 'PUBLISHED'
-                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                  : status === 'SCHEDULED'
-                  ? 'bg-purple-50 text-purple-700 border border-purple-200'
-                  : 'bg-zinc-100 text-zinc-600 border border-zinc-200'
-              }`}
-            >
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  status === 'PUBLISHED'
-                    ? 'bg-emerald-500'
-                    : status === 'SCHEDULED'
-                    ? 'bg-purple-500'
-                    : 'bg-zinc-400'
-                }`}
-              />
-              {status}
-            </span>
+            <Badge
+              label={status}
+              variant={status === 'PUBLISHED' ? 'success' : status === 'SCHEDULED' ? 'info' : 'neutral'}
+            />
 
             {/* Live Auto-Save Status Pill */}
-            <div className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-mono border bg-zinc-50 border-zinc-200/90 shadow-astryx-low">
-              {autoSaveStatus === 'saving' ? (
-                <>
-                  <span className="h-1.5 w-1.5 rounded-full bg-blue-500 animate-pulse" />
-                  <span className="text-blue-600 font-medium">Auto-saving...</span>
-                </>
-              ) : autoSaveStatus === 'saved' ? (
-                <>
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                  <span className="text-zinc-600 font-medium" title={lastSavedAt ? `Saved at ${lastSavedAt.toLocaleTimeString()}` : 'Saved'}>
-                    Saved {savedTimeAgo || 'just now'}
-                  </span>
-                </>
-              ) : autoSaveStatus === 'unsaved' ? (
-                <>
-                  <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-                  <span className="text-amber-700">Unsaved changes</span>
-                </>
-              ) : autoSaveStatus === 'error' ? (
-                <>
-                  <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
-                  <span className="text-red-600">Auto-save error</span>
-                </>
-              ) : (
-                <>
-                  <span className="h-1.5 w-1.5 rounded-full bg-zinc-300" />
-                  <span className="text-zinc-500">Draft clean</span>
-                </>
-              )}
-            </div>
+            <span title={lastSavedAt ? `Saved at ${lastSavedAt.toLocaleTimeString()}` : 'Saved'}>
+              <Badge
+                label={
+                  autoSaveStatus === 'saving' ? 'Auto-saving...' :
+                  autoSaveStatus === 'saved' ? `Saved ${savedTimeAgo || 'just now'}` :
+                  autoSaveStatus === 'unsaved' ? 'Unsaved changes' :
+                  autoSaveStatus === 'error' ? 'Auto-save error' : 'Draft clean'
+                }
+                variant={
+                  autoSaveStatus === 'saved' ? 'success' :
+                  autoSaveStatus === 'unsaved' ? 'warning' :
+                  autoSaveStatus === 'error' ? 'error' :
+                  autoSaveStatus === 'saving' ? 'info' : 'neutral'
+                }
+              />
+            </span>
 
             {/* Metrics Telemetry */}
             <span className="hidden md:inline-flex items-center font-mono text-[11px] text-zinc-400">
@@ -642,110 +617,99 @@ export default function PostStudioPage() {
         {/* Action Controls - Right Aligned */}
         <div className="flex flex-wrap items-center gap-2">
           {status === 'PUBLISHED' && (
-            <a
+            <Button
+              label="Live Post"
               href={livePostUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-inner border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 shadow-astryx-low hover:bg-zinc-50 hover:text-zinc-900 transition"
-            >
-              <Globe className="h-3.5 w-3.5 text-zinc-400" />
-              <span>Live Post</span>
-              <ExternalLink className="h-3 w-3 text-zinc-400" />
-            </a>
+              variant="secondary"
+              size="sm"
+              icon={<Globe className="h-3.5 w-3.5" />}
+              endContent={<ExternalLink className="h-3 w-3" />}
+            />
           )}
 
-          <button
-            type="button"
+          <Button
+            label="AI Translate"
             onClick={() => setShowAiTranslateModal(true)}
-            className="inline-flex items-center gap-1.5 rounded-inner border border-purple-200 bg-purple-50 px-3 py-1.5 text-xs font-semibold text-purple-700 hover:bg-purple-100 transition shadow-astryx-low"
-            title="Auto-translate to another language with AI"
-          >
-            <Sparkles className="h-3.5 w-3.5 text-purple-600" />
-            <span>AI Translate</span>
-          </button>
+            variant="secondary"
+            size="sm"
+            icon={<Sparkles className="h-3.5 w-3.5" />}
+            tooltip="Auto-translate to another language with AI"
+          />
 
-          <button
-            type="button"
+          <Button
+            label="History"
             onClick={() => {
               setShowRevisionsModal(true)
               loadRevisions()
             }}
-            className="inline-flex items-center gap-1.5 rounded-inner border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 transition shadow-astryx-low"
-            title="Version history and snapshot rollbacks"
-          >
-            <History className="h-3.5 w-3.5 text-zinc-400" />
-            <span>History</span>
-          </button>
+            variant="secondary"
+            size="sm"
+            icon={<History className="h-3.5 w-3.5" />}
+            tooltip="Version history and snapshot rollbacks"
+          />
 
-          <button
-            type="button"
+          <Button
+            label="Export .md"
             onClick={handleExportMarkdown}
-            className="inline-flex items-center gap-1.5 rounded-inner border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 transition shadow-astryx-low"
-            title="Export this post as Markdown (.md) with YAML frontmatter"
-          >
-            <FileDown className="h-3.5 w-3.5 text-zinc-400" />
-            <span>Export .md</span>
-          </button>
+            variant="secondary"
+            size="sm"
+            icon={<FileDown className="h-3.5 w-3.5" />}
+            tooltip="Export this post as Markdown (.md) with YAML frontmatter"
+          />
 
-          <button
-            type="button"
+          <Button
+            label="SEO & Social"
             onClick={() => setShowSeoPreviewModal(true)}
-            className="inline-flex items-center gap-1.5 rounded-inner border border-purple-200 bg-purple-50 px-3 py-1.5 text-xs font-semibold text-purple-700 hover:bg-purple-100 transition shadow-astryx-low"
-            title="Preview Google search snippet and social share cards"
-          >
-            <Globe className="h-3.5 w-3.5 text-purple-600" />
-            <span>SEO & Social</span>
-          </button>
+            variant="secondary"
+            size="sm"
+            icon={<Globe className="h-3.5 w-3.5" />}
+            tooltip="Preview Google search snippet and social share cards"
+          />
 
-          <button
-            type="button"
+          <IconButton
+            label="Toggle Post Settings"
             onClick={() => setShowSettingsSidebar(!showSettingsSidebar)}
-            className={`flex h-8 w-8 items-center justify-center rounded-inner border transition shadow-astryx-low ${
-              showSettingsSidebar
-                ? 'bg-zinc-900 border-zinc-900 text-white'
-                : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50'
-            }`}
-            title="Toggle Post Settings"
-          >
-            <SettingsIcon className="h-3.5 w-3.5" />
-          </button>
+            variant={showSettingsSidebar ? 'primary' : 'secondary'}
+            size="sm"
+            icon={<SettingsIcon className="h-3.5 w-3.5" />}
+          />
 
           {/* Keyboard Shortcuts Button */}
-          <button
-            type="button"
+          <IconButton
+            label="Keyboard shortcuts (?)"
             onClick={() => setShowShortcutsModal(true)}
-            className="flex h-8 w-8 items-center justify-center rounded-inner border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900 transition shadow-astryx-low"
-            title="Keyboard shortcuts (?)"
-          >
-            <Command className="h-3.5 w-3.5" />
-          </button>
+            variant="secondary"
+            size="sm"
+            icon={<Command className="h-3.5 w-3.5" />}
+          />
 
-          <button
-            type="button"
-            disabled={saving}
+          <Button
+            label="Save Draft"
             onClick={() => handleSaveVariant('DRAFT')}
-            className="inline-flex items-center gap-1.5 rounded-inner border border-zinc-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-zinc-700 shadow-astryx-low hover:bg-zinc-50 disabled:opacity-50 transition"
-          >
-            <Save className="h-3.5 w-3.5 text-zinc-400" />
-            <span>Save Draft</span>
-          </button>
+            variant="secondary"
+            size="sm"
+            isLoading={saving}
+            isDisabled={saving}
+            icon={saving ? undefined : <Save className="h-3.5 w-3.5" />}
+          />
 
           {status === 'SCHEDULED' && (
-            <button
-              type="button"
-              disabled={saving}
+            <Button
+              label="Revert to Draft"
               onClick={() => handleSaveVariant('DRAFT')}
-              className="inline-flex items-center gap-1.5 rounded-inner border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-700 shadow-astryx-low hover:bg-amber-100 disabled:opacity-50 transition"
-              title="Cancel schedule and revert back to draft"
-            >
-              <RotateCcw className="h-3.5 w-3.5 text-amber-600" />
-              <span>Revert to Draft</span>
-            </button>
+              variant="secondary"
+              size="sm"
+              isLoading={saving}
+              isDisabled={saving}
+              icon={saving ? undefined : <RotateCcw className="h-3.5 w-3.5" />}
+              tooltip="Cancel schedule and revert back to draft"
+            />
           )}
 
-          <button
-            type="button"
-            disabled={saving}
+          <Button
+            label={status === 'SCHEDULED' ? 'Reschedule' : 'Schedule'}
             onClick={() => {
               const d = new Date()
               d.setHours(d.getHours() + 1)
@@ -754,23 +718,22 @@ export default function PostStudioPage() {
               setScheduleDateTime(isoLocal)
               setShowScheduleModal(true)
             }}
-            className="inline-flex items-center gap-1.5 rounded-inner border border-purple-200 bg-purple-50 px-3 py-1.5 text-xs font-semibold text-purple-700 shadow-astryx-low hover:bg-purple-100 disabled:opacity-50 transition"
-          >
-            <Clock className="h-3.5 w-3.5 text-purple-600" />
-            <span>{status === 'SCHEDULED' ? 'Reschedule' : 'Schedule'}</span>
-          </button>
+            variant="secondary"
+            size="sm"
+            isDisabled={saving}
+            icon={<Clock className="h-3.5 w-3.5" />}
+          />
 
           {/* Pre-flight Checklist Popover Trigger */}
           <div className="relative">
-            <button
-              type="button"
+            <Button
+              label="Pre-flight"
               onClick={() => setShowChecklistPopover(!showChecklistPopover)}
-              className="inline-flex items-center gap-1.5 rounded-inner border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 shadow-astryx-low hover:bg-zinc-50 transition"
-              title="Publishing pre-flight checklist"
-            >
-              <CheckSquare className="h-3.5 w-3.5 text-zinc-400" />
-              <span>Pre-flight</span>
-            </button>
+              variant="secondary"
+              size="sm"
+              icon={<CheckSquare className="h-3.5 w-3.5" />}
+              tooltip="Publishing pre-flight checklist"
+            />
 
             {showChecklistPopover && (
               <div className="absolute right-0 top-full mt-2 z-50">
@@ -794,118 +757,81 @@ export default function PostStudioPage() {
             )}
           </div>
 
-          <button
-            type="button"
-            disabled={saving}
+          <Button
+            label={status === 'PUBLISHED' ? 'Update Published' : 'Publish'}
             onClick={() => handleSaveVariant('PUBLISHED')}
-            className="inline-flex items-center gap-1.5 rounded-inner bg-zinc-900 px-4 py-1.5 text-xs font-semibold text-white shadow-astryx-low hover:bg-zinc-800 active:bg-black disabled:opacity-50 transition"
-          >
-            <Send className="h-3.5 w-3.5" />
-            <span>{status === 'PUBLISHED' ? 'Update Published' : 'Publish'}</span>
-          </button>
+            variant="primary"
+            size="sm"
+            isLoading={saving}
+            isDisabled={saving}
+            icon={saving ? undefined : <Send className="h-3.5 w-3.5" />}
+          />
 
           {status === 'PUBLISHED' && (
-            <button
-              type="button"
+            <Button
+              label="Newsletter"
               onClick={() => {
                 setNewsletterSubject(title)
                 setShowNewsletterModal(true)
               }}
-              className="inline-flex items-center gap-1.5 rounded-inner border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 shadow-astryx-low hover:bg-blue-100 transition"
-              title="Send newsletter campaign to subscribers"
-            >
-              <Mail className="h-3.5 w-3.5 text-blue-600" />
-              <span>Newsletter</span>
-            </button>
+              variant="secondary"
+              size="sm"
+              icon={<Mail className="h-3.5 w-3.5" />}
+              tooltip="Send newsletter campaign to subscribers"
+            />
           )}
         </div>
-      </div>
+      </Card>
 
       {/* Notifications */}
       {error && (
-        <div className="rounded-lg bg-red-50 p-3.5 text-xs font-mono text-red-600 border border-red-200">
-          {error}
-        </div>
+        <Banner status="error" title={error} container="section" />
       )}
       {message && (
-        <div className="rounded-lg bg-emerald-50 p-3.5 text-xs font-mono text-emerald-700 border border-emerald-200">
-          {message}
-        </div>
+        <Banner status="success" title={message} container="section" />
       )}
 
-      {/* Language / Variant Bar - Astryx Segmented Control */}
+      {/* Language / Variant Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex items-center p-1 rounded-element bg-zinc-100 border border-zinc-200/80 gap-1 overflow-x-auto shadow-astryx-low">
-          <span className="text-[10px] font-mono font-semibold uppercase tracking-wider text-zinc-400 px-2">
-            Language:
-          </span>
-          {SUPPORTED_LANGUAGES.map((lang) => {
-            const v = post.variants.find((item) => item.languageCode === lang.code)
-            const active = activeLang === lang.code
-
-            if (v) {
-              return (
-                <button
-                  key={lang.code}
-                  onClick={() => selectVariant(v)}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-inner text-xs font-semibold uppercase transition-all ${
-                    active
-                      ? 'bg-white text-zinc-900 shadow-astryx-low'
-                      : 'text-zinc-500 hover:text-zinc-900'
-                  }`}
-                  title={`${lang.nativeName} (${lang.label}) - ${v.status}`}
-                >
-                  <span className="text-base">{lang.flag}</span>
-                  <span>{lang.code}</span>
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full ${
-                      v.status === 'PUBLISHED' ? 'bg-emerald-500' : 'bg-amber-500'
-                    }`}
-                  />
-                </button>
-              )
-            }
-
-            // Not yet added: quick-add / prompt
+        <SegmentedControl
+          label="Post language"
+          value={activeLang}
+          onChange={(languageCode) => {
+            const variant = post.variants.find((item) => item.languageCode === languageCode)
+            if (variant) selectVariant(variant)
+          }}
+          size="sm"
+        >
+          {post.variants.map((variant) => {
+            const language = getLanguageOption(variant.languageCode)
             return (
-              <button
-                key={lang.code}
-                onClick={() => {
-                  setNewLangCode(lang.code)
-                  setShowAddLangModal(true)
-                }}
-                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-inner text-xs font-medium text-zinc-400 hover:text-zinc-700 hover:bg-zinc-200/60 transition-all border border-dashed border-zinc-300"
-                title={`Click to add ${lang.nativeName} (${lang.label}) variant`}
-              >
-                <span className="text-base opacity-60">{lang.flag}</span>
-                <span className="uppercase">{lang.code}</span>
-                <Plus className="h-3 w-3 text-zinc-400" />
-              </button>
+              <SegmentedControlItem
+                key={variant.languageCode}
+                value={variant.languageCode}
+                label={variant.languageCode.toUpperCase()}
+                icon={<span>{language.flag}</span>}
+              />
             )
           })}
-        </div>
+        </SegmentedControl>
 
         {/* Action buttons */}
         <div className="flex items-center gap-2">
           {post.variants.length > 1 && counterpartVariant && (
-            <button
-              type="button"
+            <Button
+              label={isSplitMode ? 'Exit Split View' : 'Split Translation View'}
               onClick={() => setIsSplitMode(!isSplitMode)}
-              className={`inline-flex items-center gap-1.5 rounded-inner px-3 py-1.5 text-xs font-semibold transition border shadow-astryx-low ${
-                isSplitMode
-                  ? 'bg-zinc-900 text-white border-zinc-900'
-                  : 'bg-white text-zinc-700 border-zinc-200 hover:border-zinc-300 hover:text-zinc-900'
-              }`}
-              title="Toggle Split-Screen Translation Workbench"
-            >
-              <Columns className="h-3.5 w-3.5" />
-              <span>{isSplitMode ? 'Exit Split View' : 'Split Translation View'}</span>
-            </button>
+              variant={isSplitMode ? 'primary' : 'secondary'}
+              size="sm"
+              icon={<Columns className="h-3.5 w-3.5" />}
+              tooltip="Toggle Split-Screen Translation Workbench"
+            />
           )}
 
           {/* Action button if any supported language is missing */}
           {SUPPORTED_LANGUAGES.some((l) => !post.variants.some((v) => v.languageCode === l.code)) && (
-            <button
+            <Button
+              label="Add Counterpart Draft"
               onClick={() => {
                 const missing = SUPPORTED_LANGUAGES.find((l) => !post.variants.some((v) => v.languageCode === l.code))
                 if (missing) {
@@ -914,11 +840,10 @@ export default function PostStudioPage() {
                 }
                 setShowAddLangModal(true)
               }}
-              className="inline-flex items-center gap-1 rounded-inner border border-dashed border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-600 hover:border-zinc-400 hover:text-zinc-900 shadow-astryx-low transition"
-            >
-              <Plus className="h-3 w-3" />
-              <span>Add Counterpart Draft</span>
-            </button>
+              variant="secondary"
+              size="sm"
+              icon={<Plus className="h-3 w-3" />}
+            />
           )}
         </div>
       </div>
@@ -927,19 +852,17 @@ export default function PostStudioPage() {
       <div className="flex flex-col lg:flex-row items-start gap-6 w-full">
         {/* Split Workbench: Read-Only Reference Panel on the Left */}
         {isSplitMode && counterpartVariant && (
-          <div className="flex-1 min-w-0 w-full rounded-container border border-zinc-200/90 bg-white shadow-astryx-low overflow-hidden">
+          <Card padding={0} className="flex-1 min-w-0 w-full overflow-hidden">
             <div className="px-5 py-3 bg-zinc-50 border-b border-zinc-200/80 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <span className="text-base">{getLanguageOption(counterpartVariant.languageCode).flag}</span>
                 <span className="text-xs font-bold text-zinc-900 uppercase tracking-tight">
                   {getLanguageOption(counterpartVariant.languageCode).label} ({counterpartVariant.languageCode.toUpperCase()}) Reference
                 </span>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-zinc-200/70 text-zinc-600 font-medium">
-                  {counterpartVariant.status}
-                </span>
+                <Badge label={counterpartVariant.status} variant={counterpartVariant.status === 'PUBLISHED' ? 'success' : 'neutral'} />
               </div>
-              <button
-                type="button"
+              <Button
+                label={copiedSource ? 'Copied' : 'Copy Text'}
                 onClick={() => {
                   navigator.clipboard.writeText(
                     `${counterpartVariant.title}\n\n${counterpartVariant.description || ''}\n\n${counterpartVariant.contentHtml.replace(/<[^>]*>/g, '')}`
@@ -947,12 +870,11 @@ export default function PostStudioPage() {
                   setCopiedSource(true)
                   setTimeout(() => setCopiedSource(false), 2000)
                 }}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-inner text-xs font-medium text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100 border border-zinc-200 transition shadow-astryx-low"
-                title="Copy reference text to clipboard"
-              >
-                {copiedSource ? <Check className="h-3 w-3 text-emerald-600" /> : <Copy className="h-3 w-3" />}
-                <span>{copiedSource ? 'Copied' : 'Copy Text'}</span>
-              </button>
+                variant="secondary"
+                size="sm"
+                icon={copiedSource ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                tooltip="Copy reference text to clipboard"
+              />
             </div>
 
             <div className="p-6 border-b border-zinc-100 bg-zinc-50/20">
@@ -980,11 +902,11 @@ export default function PostStudioPage() {
                 }}
               />
             </div>
-          </div>
+          </Card>
         )}
 
         {/* Unified Editor Card - Left/Right Side */}
-        <div className="flex-1 min-w-0 w-full rounded-container border border-zinc-200/90 bg-white shadow-astryx-low overflow-hidden">
+        <Card padding={0} className="flex-1 min-w-0 w-full overflow-hidden">
           {isSplitMode && (
             <div className="px-5 py-3 bg-zinc-900 text-white flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -992,9 +914,7 @@ export default function PostStudioPage() {
                 <span className="text-xs font-bold uppercase tracking-tight">
                   Editing: {getLanguageOption(activeLang).nativeName} ({activeLang.toUpperCase()})
                 </span>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 font-medium">
-                  {status}
-                </span>
+                <Badge label={status} variant={status === 'PUBLISHED' ? 'success' : status === 'SCHEDULED' ? 'info' : 'neutral'} />
               </div>
               <span className="text-[11px] font-mono text-zinc-400">
                 {autoSaveStatus === 'saved' ? 'Saved' : autoSaveStatus === 'saving' ? 'Saving...' : ''}
@@ -1038,7 +958,7 @@ export default function PostStudioPage() {
               setContentJson(json)
             }}
           />
-        </div>
+        </Card>
 
         {/* Post Settings Drawer - Right Side (Aligns Side-to-Side Flush) */}
         <PostSettingsDrawer
