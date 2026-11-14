@@ -8,6 +8,11 @@ import { Blog, PostStatus } from '@/lib/types'
 import { SUPPORTED_LANGUAGES } from '@/lib/constants'
 import TipTapEditor from '@/components/editor/TipTapEditor'
 import { ChevronLeft, Save, Send, Star } from 'lucide-react'
+import { Banner } from '@astryxdesign/core/Banner'
+import { Button } from '@astryxdesign/core/Button'
+import { Card } from '@astryxdesign/core/Card'
+import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 
 export default function NewPostPage() {
   const params = useParams()
@@ -146,14 +151,15 @@ export default function NewPostPage() {
   return (
     <div className="w-full p-8 space-y-6 max-w-7xl mx-auto">
       {/* Top Header Bar - Astryx Action Toolbar */}
-      <div className="rounded-container border border-zinc-200/90 bg-white p-4 shadow-astryx-low flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <Link
+      <Card padding={4} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <Button
+          label="Back to Posts"
           href={`/blogs/${blogId}/posts`}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-500 hover:text-zinc-900 transition"
-        >
-          <ChevronLeft className="h-4 w-4" />
-          <span>Back to Posts</span>
-        </Link>
+          as={Link}
+          variant="ghost"
+          size="sm"
+          icon={<ChevronLeft className="h-4 w-4" />}
+        />
 
         <div className="flex items-center gap-3">
           {wordCount > 0 && (
@@ -161,51 +167,49 @@ export default function NewPostPage() {
               {wordCount} words · {readingMinutes} min read
             </span>
           )}
-          <button
-            type="button"
-            disabled={saving}
+          <Button
+            label="Save Draft"
             onClick={() => handleSave('DRAFT')}
-            className="inline-flex items-center gap-1.5 rounded-inner border border-zinc-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-zinc-700 shadow-astryx-low hover:bg-zinc-50 disabled:opacity-50 transition"
-          >
-            <Save className="h-3.5 w-3.5 text-zinc-400" />
-            <span>Save Draft</span>
-          </button>
-          <button
-            type="button"
-            disabled={saving}
+            variant="secondary"
+            size="sm"
+            isLoading={saving}
+            isDisabled={saving}
+            icon={saving ? undefined : <Save className="h-3.5 w-3.5" />}
+          />
+          <Button
+            label="Publish Post"
             onClick={() => handleSave('PUBLISHED')}
-            className="inline-flex items-center gap-1.5 rounded-inner bg-zinc-900 px-4 py-1.5 text-xs font-semibold text-white shadow-astryx-low hover:bg-zinc-800 active:bg-black disabled:opacity-50 transition"
-          >
-            <Send className="h-3.5 w-3.5" />
-            <span>Publish Post</span>
-          </button>
+            variant="primary"
+            size="sm"
+            isLoading={saving}
+            isDisabled={saving}
+            icon={saving ? undefined : <Send className="h-3.5 w-3.5" />}
+          />
         </div>
-      </div>
+      </Card>
 
       {hasRestoredDraft && (
-        <div className="rounded-element bg-amber-50 border border-amber-200/80 p-3.5 flex items-center justify-between text-xs text-amber-800 shadow-astryx-low animate-in fade-in">
-          <div className="flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-amber-500" />
-            <span>Restored unsaved draft from local storage.</span>
-          </div>
-          <button
-            type="button"
-            onClick={discardRestoredDraft}
-            className="text-[11px] font-semibold text-amber-900 underline hover:text-amber-950"
-          >
-            Discard Draft
-          </button>
-        </div>
+        <Banner
+          status="warning"
+          title="Restored unsaved draft from local storage."
+          container="section"
+          endContent={(
+            <Button
+              label="Discard Draft"
+              onClick={discardRestoredDraft}
+              variant="ghost"
+              size="sm"
+            />
+          )}
+        />
       )}
 
       {error && (
-        <div className="rounded-element bg-red-50 p-3.5 text-xs font-mono text-red-600 border border-red-200 shadow-astryx-low">
-          {error}
-        </div>
+        <Banner status="error" title={error} container="section" />
       )}
 
       {/* Unified Editor Card - Aligned Side to Side */}
-      <div className="w-full rounded-container border border-zinc-200/90 bg-white shadow-astryx-low overflow-hidden">
+      <Card padding={0} className="w-full overflow-hidden">
         {/* Title Input */}
         <div className="p-6 border-b border-zinc-100">
           <input
@@ -231,46 +235,41 @@ export default function NewPostPage() {
 
             <div className="flex items-center gap-1.5 font-mono text-zinc-500">
               <span className="text-xs">Language:</span>
-              <div className="inline-flex items-center rounded-inner border border-zinc-200 p-0.5 bg-zinc-50 shadow-astryx-low">
+              <SegmentedControl
+                label="Post language"
+                value={languageCode}
+                onChange={setLanguageCode}
+                size="sm"
+              >
                 {SUPPORTED_LANGUAGES.map((lang) => (
-                  <button
+                  <SegmentedControlItem
                     key={lang.code}
-                    type="button"
-                    onClick={() => setLanguageCode(lang.code)}
-                    className={`flex items-center gap-1 px-2 py-0.5 rounded-inner text-xs font-semibold uppercase transition ${
-                      languageCode === lang.code
-                        ? 'bg-white text-zinc-900 shadow-astryx-low'
-                        : 'text-zinc-400 hover:text-zinc-700'
-                    }`}
-                  >
-                    <span>{lang.flag}</span>
-                    <span>{lang.code}</span>
-                  </button>
+                    value={lang.code}
+                    label={lang.code.toUpperCase()}
+                    icon={<span>{lang.flag}</span>}
+                  />
                 ))}
-              </div>
+              </SegmentedControl>
             </div>
 
-            <label className="flex items-center gap-1.5 cursor-pointer ml-auto select-none">
-              <input
-                type="checkbox"
-                checked={isFeatured}
-                onChange={(e) => setIsFeatured(e.target.checked)}
-                className="rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900"
+            <div className="ml-auto">
+              <CheckboxInput
+                label="Featured Post"
+                labelIcon={<Star className="h-3 w-3 text-amber-500" />}
+                value={isFeatured}
+                onChange={setIsFeatured}
+                size="sm"
+                htmlName="isFeatured"
               />
-              <span className="text-xs font-medium text-zinc-700 flex items-center gap-1">
-                <Star className="h-3 w-3 text-amber-500 fill-amber-500" /> Featured Post
-              </span>
-            </label>
+            </div>
 
-            <label className="flex items-center gap-1.5 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={isPage}
-                onChange={(e) => setIsPage(e.target.checked)}
-                className="rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900"
-              />
-              <span className="text-xs font-medium text-zinc-700">Static Page</span>
-            </label>
+            <CheckboxInput
+              label="Static Page"
+              value={isPage}
+              onChange={setIsPage}
+              size="sm"
+              htmlName="isPage"
+            />
           </div>
         </div>
 
@@ -288,7 +287,7 @@ export default function NewPostPage() {
             setContentJson(json)
           }}
         />
-      </div>
+      </Card>
     </div>
   )
 }
