@@ -123,31 +123,30 @@ export default function BlogsPage() {
             <div>
               <div className="flex items-center gap-2">
                 <span className="font-semibold text-zinc-900 text-sm tracking-tight">TopLog</span>
-                <span className="rounded-full bg-zinc-100 border border-zinc-200 px-2 py-0.5 text-[10px] font-mono font-medium text-zinc-600">
-                  Studio
-                </span>
+                <Badge label="Studio" variant="neutral" />
               </div>
             </div>
           </div>
 
           <div className="flex items-center gap-3">
             {user?.role === 'ADMIN' && (
-              <Link
+              <Button
+                label="Manage Users"
                 href="/users"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-purple-200 bg-purple-50/50 px-2.5 py-1.5 text-xs font-semibold text-purple-700 shadow-sm hover:bg-purple-100/60 transition"
-              >
-                <Shield className="h-3.5 w-3.5 text-purple-600" />
-                <span>Manage Users</span>
-              </Link>
+                as={Link}
+                variant="secondary"
+                size="sm"
+                icon={<Shield className="h-3.5 w-3.5" />}
+              />
             )}
 
-            <div className="hidden sm:flex items-center gap-2 pl-3 pr-2 py-1 rounded-full bg-zinc-100/80 border border-zinc-200 text-xs">
-              <span className="h-2 w-2 rounded-full bg-emerald-500"></span>
-              <span className="text-zinc-600 font-medium">{user?.name}</span>
-              <span className="text-[10px] font-mono text-zinc-400 uppercase tracking-wide">
-                ({user?.role || 'Admin'})
-              </span>
-            </div>
+            <span className="hidden sm:inline-flex">
+              <Badge
+                label={`${user?.name ?? ''} · ${user?.role || 'Admin'}`}
+                variant="neutral"
+                icon={<span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />}
+              />
+            </span>
             <Button
               label="Sign Out"
               variant="ghost"
@@ -203,7 +202,7 @@ export default function BlogsPage() {
                   <div>
                     <div className="flex items-center justify-between gap-2">
                       <Badge
-                        variant="gray"
+                        variant="neutral"
                         label={b.subdomain}
                         icon={<span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />}
                       />
