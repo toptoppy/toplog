@@ -41,7 +41,7 @@ class RevisionService {
             .limit(30)
             .map { row ->
                 val html = row[PostRevisions.contentHtml]
-                val wordCount = countWords(html)
+                val wordCount = PostContent.wordCount(html)
                 PostRevisionDto(
                     id = row[PostRevisions.id].value,
                     postVariantId = variantId,
@@ -77,14 +77,8 @@ class RevisionService {
                     createdByUserId = row[PostRevisions.createdByUserId]?.value,
                     createdByName = row.getOrNull(Users.name),
                     createdAt = row[PostRevisions.createdAt].toString(),
-                    wordCount = countWords(html)
+                    wordCount = PostContent.wordCount(html)
                 )
             }
-    }
-
-    private fun countWords(html: String): Int {
-        val text = html.replace(Regex("<[^>]*>"), " ").trim()
-        if (text.isBlank()) return 0
-        return text.split(Regex("\\s+")).size
     }
 }

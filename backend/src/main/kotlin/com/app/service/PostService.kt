@@ -20,6 +20,27 @@ class PostService(
     private val dateFormatter = DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.ENGLISH)
         .withZone(ZoneId.of("UTC"))
     private val isoFormatter = DateTimeFormatter.ISO_INSTANT
+    private val seriesSlugPattern = Regex("[a-z0-9]+(?:-[a-z0-9]+)*")
+
+    private fun normalizeSeries(slug: String?, title: String?, order: Int?): PostSeriesDto? {
+        if (slug.isNullOrBlank()) {
+            require(title.isNullOrBlank() && order == null) { "Set a series slug before adding a title or order" }
+            return null
+        }
+        val cleanSlug = slug.trim().lowercase()
+        require(cleanSlug.length <= 255 && seriesSlugPattern.matches(cleanSlug)) { "Series slug must use letters, digits and single hyphens" }
+        val cleanTitle = title?.trim().orEmpty()
+        require(cleanTitle.isNotEmpty() && cleanTitle.length <= 255) { "Series title must contain 1–255 characters" }
+        require(order == null || order > 0) { "Series order must be a positive integer" }
+        return PostSeriesDto(cleanSlug, cleanTitle, order)
+    }
+
+    private fun ResultRow.postSeries(): PostSeriesDto? {
+        if (this[Posts.isPage]) return null
+        val slug = this[Posts.seriesSlug] ?: return null
+        val title = this[Posts.seriesTitle] ?: return null
+        return PostSeriesDto(slug, title, this[Posts.seriesOrder])
+    }
 
     suspend fun listPosts(
         blogId: Long,
@@ -208,69 +229,70 @@ class PostService(
         limit: Int = 3,
         languageCode: String? = null
     ): List<PublicPostListItemDto> = dbQuery {
+        if (tagIds.isEmpty() || limit <= 0) return@dbQuery emptyList()
         val cleanLang = languageCode?.trim()?.lowercase()?.ifEmpty { null }
-        val results = mutableListOf<PublicPostListItemDto>()
-        val seenPostIds = mutableSetOf(currentPostId)
-
-        // 1. First attempt: match by shared tags
-        if (tagIds.isNotEmpty()) {
-            var query = (Posts innerJoin PostVariants innerJoin PostTags)
-                .selectAll()
-                .where {
-                    (Posts.blogId eq blogId) and
-                    (Posts.id neq currentPostId) and
-                    (Posts.isPage eq false) and
-                    (PostVariants.status eq PostStatus.PUBLISHED.name) and
-                    (PostTags.tagId inList tagIds)
-                }
-
-            if (cleanLang != null) {
-                query = query.andWhere { PostVariants.languageCode eq cleanLang }
+        val sharedTags = PostTags.tagId.countDistinct()
+        val lastPublished = PostVariants.publishedAt.max()
+        var candidates = (Posts innerJoin PostVariants innerJoin PostTags innerJoin Tags)
+            .select(Posts.id, sharedTags, lastPublished)
+            .where {
+                (Posts.blogId eq blogId) and (Tags.blogId eq blogId) and
+                    (Posts.id neq currentPostId) and (Posts.isPage eq false) and
+                    (PostVariants.status eq PostStatus.PUBLISHED.name) and (PostTags.tagId inList tagIds)
             }
+        if (cleanLang != null) candidates = candidates.andWhere { PostVariants.languageCode eq cleanLang }
 
-            query.orderBy(PostVariants.publishedAt to SortOrder.DESC)
-                .limit(limit * 3)
-                .forEach { row ->
-                    val pid = row[Posts.id].value
-                    if (pid !in seenPostIds && results.size < limit) {
-                        seenPostIds.add(pid)
-                        results.add(rowToPublicPostListItem(row, pid))
-                    }
-                }
+        val rankedIds = candidates.groupBy(Posts.id)
+            .orderBy(sharedTags to SortOrder.DESC, lastPublished to SortOrder.DESC_NULLS_LAST, Posts.id to SortOrder.ASC)
+            .limit(limit)
+            .map { it[Posts.id].value }
+        if (rankedIds.isEmpty()) return@dbQuery emptyList()
+
+        var variants = (Posts innerJoin PostVariants).selectAll().where {
+            (Posts.id inList rankedIds) and (Posts.blogId eq blogId) and (PostVariants.status eq PostStatus.PUBLISHED.name)
         }
+        if (cleanLang != null) variants = variants.andWhere { PostVariants.languageCode eq cleanLang }
+        val variantPerPost = variants
+            .orderBy(PostVariants.publishedAt to SortOrder.DESC_NULLS_LAST, PostVariants.languageCode to SortOrder.ASC)
+            .distinctBy { it[Posts.id].value }
+            .associateBy { it[Posts.id].value }
+        rankedIds.mapNotNull { postId -> variantPerPost[postId]?.let { rowToPublicPostListItem(it, postId) } }
+    }
 
-        // 2. Second attempt: backfill with latest published posts from the same blog if fewer than limit
-        if (results.size < limit) {
-            var backfillQuery = (Posts innerJoin PostVariants)
-                .selectAll()
-                .where {
-                    (Posts.blogId eq blogId) and
-                    (Posts.id notInList seenPostIds) and
-                    (Posts.isPage eq false) and
-                    (PostVariants.status eq PostStatus.PUBLISHED.name)
-                }
-
-            if (cleanLang != null) {
-                backfillQuery = backfillQuery.andWhere { PostVariants.languageCode eq cleanLang }
-            }
-
-            backfillQuery.orderBy(PostVariants.publishedAt to SortOrder.DESC)
-                .limit(limit - results.size)
-                .forEach { row ->
-                    val pid = row[Posts.id].value
-                    if (pid !in seenPostIds && results.size < limit) {
-                        seenPostIds.add(pid)
-                        results.add(rowToPublicPostListItem(row, pid))
-                    }
-                }
+    suspend fun getPublicSeries(blogId: Long, slug: String, languageCode: String?): PublicSeriesDto? = dbQuery {
+        val cleanSlug = slug.trim().lowercase()
+        if (!seriesSlugPattern.matches(cleanSlug) || cleanSlug.length > 255) return@dbQuery null
+        var query = (Posts innerJoin PostVariants).selectAll().where {
+            (Posts.blogId eq blogId) and (Posts.seriesSlug eq cleanSlug) and
+                (Posts.isPage eq false) and (PostVariants.status eq PostStatus.PUBLISHED.name)
         }
+        languageCode?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }?.let { lang ->
+            query = query.andWhere { PostVariants.languageCode eq lang }
+        }
+        val posts = query.orderBy(
+            Posts.seriesOrder to SortOrder.ASC_NULLS_LAST,
+            PostVariants.publishedAt to SortOrder.ASC_NULLS_LAST,
+            Posts.id to SortOrder.ASC,
+            PostVariants.languageCode to SortOrder.ASC
+        ).map { row -> rowToPublicPostListItem(row, row[Posts.id].value) }
+        val series = posts.firstOrNull()?.series ?: return@dbQuery null
+        PublicSeriesDto(series.slug, series.title, posts)
+    }
 
-        results
+    suspend fun hasSeriesOrderConflict(blogId: Long, postId: Long, slug: String, order: Int): Boolean = dbQuery {
+        require(seriesSlugPattern.matches(slug) && slug.length <= 255 && order > 0) { "Invalid series slug or order" }
+        if (!Posts.selectAll().where { (Posts.id eq postId) and (Posts.blogId eq blogId) }.any()) {
+            throw NoSuchElementException("Post not found")
+        }
+        Posts.selectAll().where {
+            (Posts.blogId eq blogId) and (Posts.id neq postId) and (Posts.isPage eq false) and
+                (Posts.seriesSlug eq slug) and (Posts.seriesOrder eq order)
+        }.limit(1).any()
     }
 
     private fun rowToPublicPostListItem(row: ResultRow, postId: Long): PublicPostListItemDto {
         val tags = (PostTags innerJoin Tags).selectAll()
-            .where { PostTags.postId eq postId }
+            .where { (PostTags.postId eq postId) and (Tags.blogId eq row[Posts.blogId].value) }
             .map { tagRow ->
                 TagDto(
                     id = tagRow[Tags.id].value,
@@ -283,22 +305,23 @@ class PostService(
 
         val publishedAt = row[PostVariants.publishedAt]
         val contentHtml = row[PostVariants.contentHtml]
-        val wordCount = contentHtml.replace(Regex("<[^>]*>"), " ").trim().split(Regex("\\s+")).filter { it.isNotBlank() }.size
-        val readingTime = Math.max(1, Math.ceil(wordCount / 200.0).toInt())
+        val title = row[PostVariants.title]
+        val languageCode = row[PostVariants.languageCode]
 
         return PublicPostListItemDto(
             id = postId,
             slug = row[PostVariants.slug],
-            title = row[PostVariants.title],
-            description = row[PostVariants.description],
+            title = title,
+            description = PostContent.effectiveExcerpt(title, row[PostVariants.description], contentHtml, languageCode),
             isFeatured = row[Posts.isFeatured],
             isPage = row[Posts.isPage],
             featuredImageUrl = row[Posts.featuredImageUrl],
             publishedAt = publishedAt?.let { isoFormatter.format(it) },
             publishedAtFormatted = publishedAt?.let { dateFormatter.format(it) },
-            readingTimeMinutes = readingTime,
+            readingTimeMinutes = PostContent.readingTimeMinutes(PostContent.wordCount(contentHtml)),
             tags = tags,
-            languageCode = row[PostVariants.languageCode]
+            languageCode = languageCode,
+            series = row.postSeries()
         )
     }
 
@@ -325,7 +348,7 @@ class PostService(
         val postId = row[Posts.id].value
 
         val tags = (PostTags innerJoin Tags).selectAll()
-            .where { PostTags.postId eq postId }
+            .where { (PostTags.postId eq postId) and (Tags.blogId eq blogId) }
             .map { tagRow ->
                 TagDto(
                     id = tagRow[Tags.id].value,
@@ -338,15 +361,16 @@ class PostService(
 
         val publishedAt = row[PostVariants.publishedAt]
         val contentHtml = row[PostVariants.contentHtml]
-        val wordCount = contentHtml.replace(Regex("<[^>]*>"), " ").trim().split(Regex("\\s+")).filter { it.isNotBlank() }.size
-        val readingTime = Math.max(1, Math.ceil(wordCount / 200.0).toInt())
+        val wordCount = PostContent.wordCount(contentHtml)
+        val title = row[PostVariants.title]
+        val languageCode = row[PostVariants.languageCode]
 
         val relatedPosts = getRelatedPosts(
             blogId = blogId,
             currentPostId = postId,
             tagIds = tags.map { it.id },
             limit = 3,
-            languageCode = row[PostVariants.languageCode]
+            languageCode = languageCode
         )
 
         val alternateLanguages = PostVariants.selectAll()
@@ -366,8 +390,8 @@ class PostService(
         PublicPostDetailDto(
             id = postId,
             slug = row[PostVariants.slug],
-            title = row[PostVariants.title],
-            description = row[PostVariants.description],
+            title = title,
+            description = PostContent.effectiveExcerpt(title, row[PostVariants.description], contentHtml, languageCode),
             contentHtml = contentHtml,
             contentJson = row[PostVariants.contentJson],
             isFeatured = row[Posts.isFeatured],
@@ -376,12 +400,14 @@ class PostService(
             canonicalUrl = row[Posts.canonicalUrl],
             publishedAt = publishedAt?.let { isoFormatter.format(it) },
             publishedAtFormatted = publishedAt?.let { dateFormatter.format(it) },
-            readingTimeMinutes = readingTime,
+            readingTimeMinutes = PostContent.readingTimeMinutes(wordCount),
             wordCount = wordCount,
             tags = tags,
-            languageCode = row[PostVariants.languageCode],
+            languageCode = languageCode,
             relatedPosts = relatedPosts,
-            alternateLanguages = alternateLanguages
+            alternateLanguages = alternateLanguages,
+            modifiedAt = isoFormatter.format(maxOf(row[Posts.updatedAt], row[PostVariants.updatedAt])),
+            series = row.postSeries()
         )
     }
 
@@ -416,12 +442,16 @@ class PostService(
             createdAt = postRow[Posts.createdAt].toString(),
             updatedAt = postRow[Posts.updatedAt].toString(),
             variants = variants,
-            tags = tags
+            tags = tags,
+            seriesSlug = postRow[Posts.seriesSlug],
+            seriesTitle = postRow[Posts.seriesTitle],
+            seriesOrder = postRow[Posts.seriesOrder]
         )
     }
 
     suspend fun createPost(blogId: Long, request: CreatePostRequest): PostDto {
         val now = Instant.now()
+        val series = normalizeSeries(request.seriesSlug, request.seriesTitle, request.seriesOrder)
         val lang = request.languageCode.trim().lowercase()
         require(supportedLanguages.contains(lang)) {
             "Language '$lang' is not supported. Supported languages: ${supportedLanguages.joinToString(", ")}"
@@ -438,6 +468,9 @@ class PostService(
                 it[Posts.isFeatured] = request.isFeatured
                 it[Posts.isPage] = request.isPage
                 it[Posts.featuredImageUrl] = request.featuredImageUrl
+                it[Posts.seriesSlug] = series?.slug
+                it[Posts.seriesTitle] = series?.title
+                it[Posts.seriesOrder] = series?.order
                 it[Posts.createdAt] = now
                 it[Posts.updatedAt] = now
             } get Posts.id
@@ -448,7 +481,7 @@ class PostService(
                 it[PostVariants.languageCode] = lang
                 it[PostVariants.slug] = slug
                 it[PostVariants.title] = request.title.trim()
-                it[PostVariants.description] = request.description?.trim()
+                it[PostVariants.description] = request.description
                 it[PostVariants.contentJson] = request.contentJson
                 it[PostVariants.contentHtml] = request.contentHtml
                 it[PostVariants.status] = request.status.name
@@ -480,12 +513,24 @@ class PostService(
 
     suspend fun updatePostBase(postId: Long, blogId: Long, request: UpdatePostRequest): PostDto {
         val now = Instant.now()
-        dbQuery {
-            Posts.update({ (Posts.id eq postId) and (Posts.blogId eq blogId) }) {
+        val series = normalizeSeries(request.seriesSlug, request.seriesTitle, request.seriesOrder)
+        val seriesChanged = dbQuery {
+            val target = (Posts.id eq postId) and (Posts.blogId eq blogId)
+            val current = Posts.selectAll().where { target }.firstOrNull() ?: throw NoSuchElementException("Post not found")
+            val changeSeries = request.seriesSlug != null &&
+                (current[Posts.seriesSlug] != series?.slug || current[Posts.seriesTitle] != series?.title ||
+                    current[Posts.seriesOrder] != series?.order)
+
+            Posts.update({ target }) {
                 request.isFeatured?.let { f -> it[Posts.isFeatured] = f }
                 request.isPage?.let { p -> it[Posts.isPage] = p }
                 request.featuredImageUrl?.let { img -> it[Posts.featuredImageUrl] = img }
                 request.canonicalUrl?.let { c -> it[Posts.canonicalUrl] = c }
+                if (changeSeries) {
+                    it[Posts.seriesSlug] = series?.slug
+                    it[Posts.seriesTitle] = series?.title
+                    it[Posts.seriesOrder] = series?.order
+                }
                 it[Posts.updatedAt] = now
             }
 
@@ -498,8 +543,15 @@ class PostService(
                     }
                 }
             }
+            changeSeries
         }
-        return getPostById(postId, blogId) ?: throw NoSuchElementException("Post not found")
+        val updated = getPostById(postId, blogId) ?: throw NoSuchElementException("Post not found")
+        if (seriesChanged) {
+            updated.variants.firstOrNull { it.status == PostStatus.PUBLISHED }?.let { variant ->
+                webhookService?.dispatch(blogId, "post.updated", buildPostVariantPayload("post.updated", blogId, postId, variant))
+            }
+        }
+        return updated
     }
 
     suspend fun saveVariant(
@@ -532,7 +584,7 @@ class PostService(
                     it[PostVariants.languageCode] = lang
                     it[PostVariants.slug] = slug
                     it[PostVariants.title] = request.title.trim()
-                    it[PostVariants.description] = request.description?.trim()
+                    it[PostVariants.description] = request.description
                     it[PostVariants.contentJson] = request.contentJson ?: "{}"
                     it[PostVariants.contentHtml] = request.contentHtml ?: ""
                     val st = request.status ?: PostStatus.DRAFT
@@ -545,7 +597,7 @@ class PostService(
                 PostVariants.update({ (PostVariants.postId eq postId) and (PostVariants.languageCode eq lang) }) {
                     it[PostVariants.slug] = slug
                     it[PostVariants.title] = request.title.trim()
-                    request.description?.let { d -> it[PostVariants.description] = d.trim() }
+                    request.description?.let { d -> it[PostVariants.description] = d }
                     request.contentJson?.let { j -> it[PostVariants.contentJson] = j }
                     request.contentHtml?.let { h -> it[PostVariants.contentHtml] = h }
                     request.status?.let { s ->
@@ -715,8 +767,7 @@ class PostService(
     )
 
     private fun PostVariant.toDto(): PostVariantDto {
-        val words = this.contentHtml.replace(Regex("<[^>]*>"), " ").trim().split(Regex("\\s+")).filter { it.isNotBlank() }.size
-        val readingTime = Math.max(1, Math.ceil(words / 200.0).toInt())
+        val words = PostContent.wordCount(contentHtml)
         return PostVariantDto(
             id = this.id,
             postId = this.postId,
@@ -730,13 +781,13 @@ class PostService(
             publishedAt = this.publishedAt?.toString(),
             scheduledAt = this.scheduledAt?.toString(),
             updatedAt = this.updatedAt.toString(),
-            readingTimeMinutes = readingTime,
+            readingTimeMinutes = PostContent.readingTimeMinutes(words),
             wordCount = words
         )
     }
 
     private fun PostVariant.toSummaryDto(): PostVariantSummaryDto {
-        val words = this.contentHtml.replace(Regex("<[^>]*>"), " ").trim().split(Regex("\\s+")).filter { it.isNotBlank() }.size
+        val words = PostContent.wordCount(contentHtml)
         return PostVariantSummaryDto(
             id = this.id,
             postId = this.postId,

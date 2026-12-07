@@ -10,12 +10,16 @@ describe('PostSettingsDrawer', () => {
     activeLang: 'en',
     featuredImageUrl: 'https://example.com/cover.png',
     setFeaturedImageUrl: vi.fn(),
+    fileInputRef: React.createRef<HTMLInputElement>(),
+    handleImageUpload: vi.fn(),
     description: 'This is a sample post description for testing',
+    excerptPreview: { status: 'ready' as const, data: { excerpt: 'Auto copy from the draft.', hasTitleHeading: false } },
     setDescription: vi.fn(),
     handleGenerateSeo: vi.fn(),
     generatingSeo: false,
     seoSuggestions: null,
-    applySeoSuggestion: vi.fn(),
+    onDismissSeoSuggestions: vi.fn(),
+    setTitle: vi.fn(),
     isFeatured: false,
     setIsFeatured: vi.fn(),
     isPage: false,
@@ -29,6 +33,23 @@ describe('PostSettingsDrawer', () => {
   it('does not render anything when isOpen is false', () => {
     const { container } = render(<PostSettingsDrawer {...defaultProps} isOpen={false} />)
     expect(container.firstChild).toBeNull()
+  })
+
+  it('previews manual or automatic excerpts without changing the stored description', () => {
+    const setDescription = vi.fn()
+    const { rerender } = render(<PostSettingsDrawer {...defaultProps} setDescription={setDescription} />)
+    expect(screen.getByText('Manual')).toBeInTheDocument()
+    expect(screen.getByText(defaultProps.description, { selector: 'p' })).toBeInTheDocument()
+
+    rerender(<PostSettingsDrawer {...defaultProps} description="  " setDescription={setDescription}
+      seoSuggestions={{ metaDescription: 'A suggested description.' }} />)
+    expect(screen.getByText('Auto')).toBeInTheDocument()
+    expect(screen.getByText('Auto copy from the draft.')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Meta Description (EN)' })).toHaveValue('  ')
+    expect(setDescription).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Use suggested excerpt' }))
+    expect(setDescription).toHaveBeenCalledExactlyOnceWith('A suggested description.')
   })
 
   it('renders correctly when open with SEO button, character counter, and canonical input', () => {

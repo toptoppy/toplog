@@ -17,7 +17,10 @@ data class CreatePostRequest(
     val tagIds: List<Long> = emptyList(),
     val status: PostStatus = PostStatus.DRAFT,
     val scheduledAt: String? = null,
-    val publishedAt: String? = null
+    val publishedAt: String? = null,
+    val seriesSlug: String? = null,
+    val seriesTitle: String? = null,
+    val seriesOrder: Int? = null
 )
 
 @Serializable
@@ -26,7 +29,10 @@ data class UpdatePostRequest(
     val isPage: Boolean? = null,
     val featuredImageUrl: String? = null,
     val canonicalUrl: String? = null,
-    val tagIds: List<Long>? = null
+    val tagIds: List<Long>? = null,
+    val seriesSlug: String? = null,
+    val seriesTitle: String? = null,
+    val seriesOrder: Int? = null
 )
 
 @Serializable
@@ -70,7 +76,10 @@ data class PostDto(
     val createdAt: String,
     val updatedAt: String,
     val variants: List<PostVariantDto> = emptyList(),
-    val tags: List<TagDto> = emptyList()
+    val tags: List<TagDto> = emptyList(),
+    val seriesSlug: String? = null,
+    val seriesTitle: String? = null,
+    val seriesOrder: Int? = null
 )
 
 @Serializable
@@ -118,8 +127,15 @@ data class PublicPostListItemDto(
     val publishedAtFormatted: String?,
     val readingTimeMinutes: Int,
     val tags: List<TagDto> = emptyList(),
-    val languageCode: String
+    val languageCode: String,
+    val series: PostSeriesDto? = null
 )
+
+@Serializable
+data class PostSeriesDto(val slug: String, val title: String, val order: Int?)
+
+@Serializable
+data class PublicSeriesDto(val slug: String, val title: String, val posts: List<PublicPostListItemDto>)
 
 @Serializable
 data class PostAlternateLanguageDto(
@@ -147,11 +163,27 @@ data class PublicPostDetailDto(
     val tags: List<TagDto> = emptyList(),
     val languageCode: String,
     val relatedPosts: List<PublicPostListItemDto> = emptyList(),
-    val alternateLanguages: List<PostAlternateLanguageDto> = emptyList()
+    val alternateLanguages: List<PostAlternateLanguageDto> = emptyList(),
+    val modifiedAt: String? = null,
+    val series: PostSeriesDto? = null
 )
 
 @Serializable
 data class PublicPostsResponseDto(
     val total: Int,
     val posts: List<PublicPostListItemDto>
+)
+
+@Serializable
+data class PostContentPreviewRequest(
+    val title: String,
+    val description: String? = null,
+    val contentHtml: String,
+    val languageCode: String
+)
+
+@Serializable
+data class PostContentPreviewDto(
+    val excerpt: String?,
+    val hasTitleHeading: Boolean
 )

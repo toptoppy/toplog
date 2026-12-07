@@ -17,6 +17,8 @@ import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { TextArea } from '@astryxdesign/core/TextArea'
 import { TextInput } from '@astryxdesign/core/TextInput'
+import type { PostContentPreviewState } from '@/lib/usePostContentPreview'
+import PostSeriesFields from './PostSeriesFields'
 
 interface PostSettingsDrawerProps {
   isOpen: boolean
@@ -27,6 +29,8 @@ interface PostSettingsDrawerProps {
   handleImageUpload: (e: React.ChangeEvent<HTMLInputElement>) => void
   activeLang: string
   description: string
+  excerptPreview: PostContentPreviewState
+  seriesFields?: React.ComponentProps<typeof PostSeriesFields>
   setDescription: (desc: string) => void
   handleGenerateSeo: () => void
   generatingSeo: boolean
@@ -35,7 +39,7 @@ interface PostSettingsDrawerProps {
     metaDescription?: string
     tags?: string[]
   } | null
-  setSeoSuggestions: (s: any) => void
+  onDismissSeoSuggestions: () => void
   setTitle: (title: string) => void
   isFeatured: boolean
   setIsFeatured: (feat: boolean) => void
@@ -60,11 +64,13 @@ export default function PostSettingsDrawer({
   handleImageUpload,
   activeLang,
   description,
+  excerptPreview,
+  seriesFields,
   setDescription,
   handleGenerateSeo,
   generatingSeo,
   seoSuggestions,
-  setSeoSuggestions,
+  onDismissSeoSuggestions,
   setTitle,
   isFeatured,
   setIsFeatured,
@@ -80,6 +86,10 @@ export default function PostSettingsDrawer({
   postStatus = 'DRAFT',
 }: PostSettingsDrawerProps) {
   if (!isOpen) return null
+  const manualExcerpt = description.trim() ? description : null
+  const previewText = manualExcerpt ?? (excerptPreview.status === 'ready'
+    ? excerptPreview.data.excerpt ?? 'Add an opening paragraph or enter a manual description.'
+    : excerptPreview.status === 'unavailable' ? 'Excerpt preview is unavailable.' : 'Checking the draft…')
 
   return (
     <aside className="w-full lg:w-80 xl:w-96 shrink-0 rounded-container border border-neutral-200/90 bg-white p-5 shadow-astryx-low space-y-5">
@@ -196,7 +206,16 @@ export default function PostSettingsDrawer({
           onChange={setDescription}
           placeholder="SEO summary and article excerpt..."
         />
+        <div className="mt-2 rounded-element border border-neutral-200 bg-neutral-50 p-3">
+          <div className="flex items-center gap-2 text-xs font-semibold text-neutral-800">
+            <span>Excerpt preview</span>
+            <Badge label={manualExcerpt ? 'Manual' : 'Auto'} variant="info" />
+          </div>
+          <p className="mt-2 whitespace-pre-wrap break-words text-xs text-neutral-700">{previewText}</p>
+        </div>
       </div>
+
+      {seriesFields && !isPage && <PostSeriesFields {...seriesFields} />}
 
       {/* Canonical URL Override */}
       {setCanonicalUrl && (
@@ -231,9 +250,16 @@ export default function PostSettingsDrawer({
               label="Dismiss"
               variant="ghost"
               size="sm"
-              onClick={() => setSeoSuggestions(null)}
+              onClick={onDismissSeoSuggestions}
             />
           </div>
+          {seoSuggestions.metaDescription && (
+            <div className="space-y-1.5">
+              <p className="break-words text-xs text-neutral-700">{seoSuggestions.metaDescription}</p>
+              <Button label="Use suggested excerpt" variant="secondary" size="sm"
+                onClick={() => setDescription(seoSuggestions.metaDescription ?? '')} />
+            </div>
+          )}
           {seoSuggestions.titles && seoSuggestions.titles.length > 0 && (
             <div>
               <span className="text-[10px] font-semibold uppercase tracking-wider text-neutral-600 block mb-1">

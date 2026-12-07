@@ -105,7 +105,13 @@ export interface PostVariant {
   wordCount?: number
 }
 
-export interface Post {
+export interface PostSeriesFields {
+  seriesSlug?: string | null
+  seriesTitle?: string | null
+  seriesOrder?: number | null
+}
+
+export interface Post extends PostSeriesFields {
   id: number
   blogId: number
   isFeatured: boolean
@@ -142,7 +148,7 @@ export interface PostListItem {
   tags: Tag[]
 }
 
-export interface CreatePostInput {
+export interface CreatePostInput extends PostSeriesFields {
   title: string
   slug: string
   languageCode?: string
@@ -158,7 +164,7 @@ export interface CreatePostInput {
   publishedAt?: string | null
 }
 
-export interface UpdatePostBaseInput {
+export interface UpdatePostBaseInput extends PostSeriesFields {
   isFeatured?: boolean
   isPage?: boolean
   featuredImageUrl?: string | null
@@ -190,6 +196,7 @@ export interface PublicPostListItem {
   readingTimeMinutes: number
   tags: Tag[]
   languageCode: string
+  series?: { slug: string; title: string; order: number | null } | null
 }
 
 export interface PublicPostDetail extends PublicPostListItem {

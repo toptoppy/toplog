@@ -22,8 +22,8 @@ describe('SeoPreviewModal', () => {
   const defaultProps = {
     isOpen: true,
     onClose: vi.fn(),
-    blogId: '1',
-    postId: '1',
+    blogId: 1,
+    postId: 1,
     blogTitle: 'Tech Insights',
     subdomain: 'tech-insights',
     customDomain: null,
@@ -87,6 +87,20 @@ describe('SeoPreviewModal', () => {
     const linkedinTab = screen.getByRole('radio', { name: /LinkedIn/i })
     fireEvent.click(linkedinTab)
     expect(screen.getByText('Engineering & Tech Publication')).toBeInTheDocument()
+  })
+
+  it('previews the automatic excerpt and only applies suggestions by request', () => {
+    const setDescription = vi.fn()
+    render(<SeoPreviewModal {...defaultProps} description="" setDescription={setDescription}
+      excerptPreview={{ status: 'ready', data: { excerpt: 'Automatic snippet.', hasTitleHeading: false } }}
+      suggestedDescription="Suggested snippet." />)
+    expect(screen.getByText('Automatic snippet.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: /Metadata & Canonical/i }))
+    expect(screen.getByText('Suggested snippet.')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Meta Description (EN)' })).toHaveValue('')
+    expect(setDescription).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Use suggested excerpt' }))
+    expect(setDescription).toHaveBeenCalledExactlyOnceWith('Suggested snippet.')
   })
 
   it('handles canonical URL and title input changes in Metadata tab', () => {

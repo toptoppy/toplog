@@ -33,13 +33,13 @@ fun Route.deliveryRoutes(
     ogImageService: OgImageService,
     config: AppConfig
 ) {
-    suspend fun resolveBlog(call: ApplicationCall): Blog? {
+    suspend fun resolveBlog(call: ApplicationCall, requireExplicitMatch: Boolean = false): Blog? {
         val paramBlog = call.request.queryParameters["blog"]
             ?: call.request.queryParameters["subdomain"]
             ?: call.request.headers["X-Blog-Subdomain"]
         if (!paramBlog.isNullOrBlank()) {
             val bySub = blogService.findBySubdomain(paramBlog)
-            if (bySub != null) return bySub
+            if (bySub != null || requireExplicitMatch) return bySub
         }
         return blogService.findByHost(call.request.host(), config.baseDomain)
     }
@@ -71,6 +71,16 @@ fun Route.deliveryRoutes(
                 posts = posts
             )
         )
+    }
+
+    get("/api/public/series/{slug}") {
+        val blog = resolveBlog(call, requireExplicitMatch = true)
+            ?: return@get call.respond(HttpStatusCode.NotFound, mapOf("error" to "Blog not found"))
+        val slug = call.parameters["slug"] ?: return@get call.respond(HttpStatusCode.BadRequest)
+        val lang = call.request.queryParameters["lang"]?.takeUnless { it.equals("all", ignoreCase = true) }
+        val series = postService.getPublicSeries(blog.id, slug, lang)
+            ?: return@get call.respond(HttpStatusCode.NotFound, mapOf("error" to "Published series not found"))
+        call.respond(series)
     }
 
     // Public Headless API: Single post detail by slug

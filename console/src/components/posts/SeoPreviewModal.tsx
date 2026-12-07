@@ -19,6 +19,7 @@ import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { TextArea } from '@astryxdesign/core/TextArea'
+import type { PostContentPreviewState } from '@/lib/usePostContentPreview'
 import { TextInput } from '@astryxdesign/core/TextInput'
 
 interface SeoPreviewModalProps {
@@ -35,6 +36,8 @@ interface SeoPreviewModalProps {
   slug: string
   setSlug: (s: string) => void
   description: string
+  excerptPreview?: PostContentPreviewState
+  suggestedDescription?: string
   setDescription: (d: string) => void
   featuredImageUrl: string
   setFeaturedImageUrl: (url: string) => void
@@ -58,6 +61,8 @@ export default function SeoPreviewModal({
   slug,
   setSlug,
   description,
+  excerptPreview,
+  suggestedDescription,
   setDescription,
   featuredImageUrl,
   setFeaturedImageUrl,
@@ -79,7 +84,9 @@ export default function SeoPreviewModal({
 
   // Character Metrics
   const titleLen = title.length
-  const descLen = description.length
+  const effectiveDescription = description.trim() ? description :
+    excerptPreview?.status === 'ready' ? excerptPreview.data.excerpt ?? '' : ''
+  const descLen = effectiveDescription.length
 
   const titleStatus =
     titleLen === 0
@@ -213,10 +220,8 @@ export default function SeoPreviewModal({
 
               {/* SERP Meta Description */}
               <p className="mt-1 text-sm text-[#4d5156] leading-normal line-clamp-3">
-                {description || (
-                  <span className="italic text-zinc-400">
-                    No meta description provided. Google will extract a snippet automatically from your post content.
-                  </span>
+                {effectiveDescription || (
+                  <span className="italic text-zinc-400">No excerpt to preview yet.</span>
                 )}
               </p>
             </div>
@@ -364,7 +369,7 @@ export default function SeoPreviewModal({
                     <div className="text-xs text-zinc-400 truncate">{domain}</div>
                     <div className="text-sm font-semibold text-white line-clamp-1">{title || 'Untitled Post'}</div>
                     <div className="text-xs text-zinc-400 line-clamp-2">
-                      {description || 'Read the full story on our publication.'}
+                      {effectiveDescription || 'Read the full story on our publication.'}
                     </div>
                   </div>
                 </div>
@@ -401,7 +406,7 @@ export default function SeoPreviewModal({
                       {title || 'Untitled Post'}
                     </div>
                     <div className="text-xs text-zinc-600 line-clamp-2">
-                      {description || 'Read the full story on our publication.'}
+                      {effectiveDescription || 'Read the full story on our publication.'}
                     </div>
                   </div>
                 </div>
@@ -503,8 +508,8 @@ export default function SeoPreviewModal({
                       onClick={handleGenerateSeo}
                     />
                   )}
-                  <span className={`text-[10px] font-mono ${descLen > 160 ? 'text-red-600 font-bold' : 'text-zinc-400'}`}>
-                    {descLen} / 160
+                  <span className={`text-[10px] font-mono ${description.length > 160 ? 'text-red-600 font-bold' : 'text-zinc-400'}`}>
+                    {description.length} / 160
                   </span>
                 </div>
               </div>
@@ -516,6 +521,13 @@ export default function SeoPreviewModal({
                 placeholder="Summarize the core premise of your article in 120-160 characters..."
                 rows={3}
               />
+              {suggestedDescription && (
+                <div className="mt-2 space-y-1.5">
+                  <p className="break-words text-xs text-zinc-700">{suggestedDescription}</p>
+                  <Button label="Use suggested excerpt" variant="secondary" size="sm"
+                    onClick={() => setDescription(suggestedDescription)} />
+                </div>
+              )}
             </div>
 
             {/* Canonical URL Input */}

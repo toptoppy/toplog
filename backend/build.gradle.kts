@@ -50,6 +50,7 @@ dependencies {
     implementation("org.commonmark:commonmark:0.24.0")
     implementation("org.commonmark:commonmark-ext-gfm-tables:0.24.0")
     implementation("org.commonmark:commonmark-ext-autolink:0.24.0")
+    implementation("org.jsoup:jsoup:1.21.1")
 
     // Security & Auth
     implementation("org.mindrot:jbcrypt:0.4")

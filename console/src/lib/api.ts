@@ -45,6 +45,18 @@ import {
 
 const TOKEN_KEY = 'blog_auth_token'
 
+export interface PostContentDraft {
+  title: string
+  description: string
+  contentHtml: string
+  languageCode: string
+}
+
+export interface PostContentPreview {
+  excerpt: string | null
+  hasTitleHeading: boolean
+}
+
 export function getToken(): string | null {
   if (typeof window === 'undefined') return null
   return localStorage.getItem(TOKEN_KEY)
@@ -143,6 +155,18 @@ export const api = {
   },
 
   posts: {
+    checkSeriesOrder: (blogId: number, postId: number, slug: string, order: number, signal: AbortSignal) => {
+      const query = new URLSearchParams({ slug, order: String(order) })
+      return request<{ duplicate: boolean }>(
+        `/api/console/blogs/${blogId}/posts/${postId}/series-order-conflict?${query}`, { signal },
+      )
+    },
+    previewContent: (blogId: number, draft: PostContentDraft, signal: AbortSignal) =>
+      request<PostContentPreview>(`/api/console/blogs/${blogId}/posts/content-preview`, {
+        method: 'POST',
+        body: JSON.stringify(draft),
+        signal,
+      }),
     list: (
       blogId: number,
       params?: { language?: string; status?: string; isPage?: boolean }

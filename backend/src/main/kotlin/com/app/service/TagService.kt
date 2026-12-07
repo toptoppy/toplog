@@ -31,6 +31,7 @@ class TagService {
                 .select(Posts.id)
                 .where {
                     (Posts.blogId eq blogId) and
+                    (Posts.isPage eq false) and
                     (PostTags.tagId eq tagId) and
                     (PostVariants.status eq PostStatus.PUBLISHED.name)
                 }

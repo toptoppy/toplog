@@ -4,6 +4,8 @@ import { useEffect, useState, useRef } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { api } from '@/lib/api'
+import { usePostContentPreview } from '@/lib/usePostContentPreview'
+import { changedSeriesFields, seriesFormFromPost } from '@/lib/post-series'
 import { Blog, Post, PostStatus, PostVariant, PostRevision, AiStatus } from '@/lib/types'
 import { SUPPORTED_LANGUAGES, isLanguageSupported, getLanguageOption } from '@/lib/constants'
 import TipTapEditor from '@/components/editor/TipTapEditor'
@@ -74,6 +76,7 @@ export default function PostStudioPage() {
   const [isPage, setIsPage] = useState(false)
   const [featuredImageUrl, setFeaturedImageUrl] = useState('')
   const [canonicalUrl, setCanonicalUrl] = useState('')
+  const [series, setSeries] = useState(() => seriesFormFromPost())
   const [showSettingsSidebar, setShowSettingsSidebar] = useState(false)
   const [showSeoPreviewModal, setShowSeoPreviewModal] = useState(false)
 
@@ -90,6 +93,7 @@ export default function PostStudioPage() {
   const [translating, setTranslating] = useState(false)
   const [generatingSeo, setGeneratingSeo] = useState(false)
   const [seoSuggestions, setSeoSuggestions] = useState<{
+    languageCode: string
     titles: string[]
     metaDescription: string
     tags: string[]
@@ -121,6 +125,12 @@ export default function PostStudioPage() {
   const [readingMinutes, setReadingMinutes] = useState(1)
   const [showShortcutsModal, setShowShortcutsModal] = useState(false)
   const [showChecklistPopover, setShowChecklistPopover] = useState(false)
+  const contentPreview = usePostContentPreview(
+    blogId,
+    showSettingsSidebar || showSeoPreviewModal || showChecklistPopover,
+    { title, description, contentHtml, languageCode: activeLang },
+  )
+  const activeSeoSuggestions = seoSuggestions?.languageCode === activeLang ? seoSuggestions : null
 
   // Live Relative Time Elapsed Ticker (every 5 seconds)
   useEffect(() => {
@@ -166,6 +176,7 @@ export default function PostStudioPage() {
       setIsPage(p.isPage)
       setFeaturedImageUrl(p.featuredImageUrl || '')
       setCanonicalUrl(p.canonicalUrl || '')
+      setSeries(seriesFormFromPost(p))
 
       // Check query params for active language or add language request
       const searchParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null
@@ -374,6 +385,7 @@ export default function PostStudioPage() {
         isPage,
         featuredImageUrl: featuredImageUrl || undefined,
         canonicalUrl: canonicalUrl ? canonicalUrl.trim() : null,
+        ...changedSeriesFields(series, post),
       })
 
       // 2. Upsert Variant
@@ -482,11 +494,8 @@ export default function PostStudioPage() {
         languageCode: activeLang,
       })
 
-      setSeoSuggestions(seo)
-      if (seo.metaDescription) {
-        setDescription(seo.metaDescription)
-        setMessage('AI generated meta description and title suggestions!')
-      }
+      setSeoSuggestions({ ...seo, languageCode: activeLang })
+      setMessage('AI generated suggestions. Choose which ones to apply.')
     } catch (err: any) {
       setError(err.message || 'AI SEO generation failed. Please verify AI_API_KEY.')
     } finally {
@@ -740,17 +749,13 @@ export default function PostStudioPage() {
                 <PublishChecklistPopover
                   title={title}
                   slug={slug}
-                  contentHtml={contentHtml}
                   wordCount={wordCount}
                   description={description}
+                  preview={contentPreview}
                   featuredImageUrl={featuredImageUrl}
                   onOpenSettings={() => {
                     setShowChecklistPopover(false)
                     setShowSettingsSidebar(true)
-                  }}
-                  onOpenSeo={() => {
-                    setShowChecklistPopover(false)
-                    setShowSeoPreviewModal(true)
                   }}
                 />
               </div>
@@ -970,11 +975,13 @@ export default function PostStudioPage() {
           handleImageUpload={handleImageUpload}
           activeLang={activeLang}
           description={description}
+          excerptPreview={contentPreview}
+          seriesFields={{ blogId, postId, value: series, onChange: setSeries }}
           setDescription={setDescription}
           handleGenerateSeo={handleGenerateSeo}
           generatingSeo={generatingSeo}
-          seoSuggestions={seoSuggestions}
-          setSeoSuggestions={setSeoSuggestions}
+          seoSuggestions={activeSeoSuggestions}
+          onDismissSeoSuggestions={() => setSeoSuggestions(null)}
           setTitle={setTitle}
           isFeatured={isFeatured}
           setIsFeatured={setIsFeatured}
@@ -1006,6 +1013,8 @@ export default function PostStudioPage() {
         slug={slug}
         setSlug={setSlug}
         description={description}
+        excerptPreview={contentPreview}
+        suggestedDescription={activeSeoSuggestions?.metaDescription}
         setDescription={setDescription}
         featuredImageUrl={featuredImageUrl}
         setFeaturedImageUrl={setFeaturedImageUrl}

@@ -5,28 +5,31 @@ import { CheckCircle2, AlertCircle, ArrowRight } from 'lucide-react'
 import { Badge } from '@astryxdesign/core/Badge'
 import { Button } from '@astryxdesign/core/Button'
 import { Card } from '@astryxdesign/core/Card'
+import type { PostContentPreviewState } from '@/lib/usePostContentPreview'
 
 interface PublishChecklistProps {
   title: string
   slug: string
-  contentHtml: string
   wordCount: number
   description?: string
+  preview: PostContentPreviewState
   featuredImageUrl?: string
   onOpenSettings: () => void
-  onOpenSeo: () => void
 }
 
 export default function PublishChecklistPopover({
   title,
   slug,
-  contentHtml,
   wordCount,
   description,
+  preview,
   featuredImageUrl,
   onOpenSettings,
-  onOpenSeo,
 }: PublishChecklistProps) {
+  const analysis = preview.status === 'ready' ? preview.data : null
+  const manual = Boolean(description?.trim())
+  const hasExcerpt = manual || Boolean(analysis?.excerpt)
+  const pendingLabel = preview.status === 'unavailable' ? 'Could not check this draft' : 'Checking the draft…'
   const checks = [
     {
       id: 'title',
@@ -52,10 +55,21 @@ export default function PublishChecklistPopover({
     {
       id: 'description',
       label: 'Meta description & excerpt',
-      desc: description && description.trim().length >= 20 ? 'Search snippet ready' : 'Add meta description for Google & social snippets',
-      passed: Boolean(description && description.trim().length >= 20),
-      action: onOpenSeo,
+      desc: manual ? 'Using your manual description' : hasExcerpt ? 'Using an excerpt from the article' :
+        analysis ? 'Add an opening paragraph or a manual excerpt' : pendingLabel,
+      passed: hasExcerpt,
+      warning: Boolean(analysis && !hasExcerpt),
+      action: analysis && !hasExcerpt ? onOpenSettings : undefined,
       actionLabel: 'Add excerpt',
+      required: false,
+    },
+    {
+      id: 'heading',
+      label: 'Article headings',
+      desc: analysis?.hasTitleHeading ? 'The body has an H1 or an opening heading that repeats the title.' :
+        analysis ? 'No repeat of the article title' : pendingLabel,
+      passed: analysis?.hasTitleHeading === false,
+      warning: analysis?.hasTitleHeading === true,
       required: false,
     },
     {
@@ -93,12 +107,13 @@ export default function PublishChecklistPopover({
           >
             <div className="flex items-start gap-2 min-w-0">
               {chk.passed ? (
-                <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
+                <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" aria-hidden="true" />
               ) : (
                 <AlertCircle
                   className={`h-4 w-4 shrink-0 mt-0.5 ${
-                    chk.required ? 'text-amber-500' : 'text-zinc-400'
+                    chk.required || chk.warning ? 'text-amber-500' : 'text-zinc-400'
                   }`}
+                  aria-hidden="true"
                 />
               )}
               <div className="min-w-0">
@@ -110,7 +125,7 @@ export default function PublishChecklistPopover({
                     <span className="text-[9px] text-zinc-400 uppercase font-mono">optional</span>
                   )}
                 </div>
-                <p className="text-[11px] text-zinc-500 leading-tight truncate">{chk.desc}</p>
+                <p className="text-[11px] text-zinc-500 leading-tight">{chk.desc}</p>
               </div>
             </div>
 

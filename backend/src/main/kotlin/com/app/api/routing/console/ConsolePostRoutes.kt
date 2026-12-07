@@ -8,6 +8,7 @@ import com.app.service.BlogService
 import com.app.service.NewsletterService
 import com.app.service.OgImageService
 import com.app.service.PostService
+import com.app.service.PostContent
 import com.app.service.RevisionService
 import com.app.service.SchedulerService
 import io.ktor.http.*
@@ -26,6 +27,12 @@ fun Route.consolePostRoutes(
     blogService: BlogService
 ) {
     route("/posts") {
+        post("/content-preview") {
+            val draft = call.receive<PostContentPreviewRequest>()
+            val preview = PostContent.preview(draft.title, draft.description, draft.contentHtml, draft.languageCode)
+            call.respond(PostContentPreviewDto(preview.excerpt, preview.hasTitleHeading))
+        }
+
         post("/scheduler/run") {
             val blogId = call.parameters["blogId"]!!.toLong()
             val count = schedulerService.publishDuePosts(blogId)
@@ -51,6 +58,16 @@ fun Route.consolePostRoutes(
         }
 
         route("/{postId}") {
+            get("/series-order-conflict") {
+                val blogId = call.parameters["blogId"]!!.toLong()
+                val postId = call.parameters["postId"]!!.toLong()
+                val slug = call.request.queryParameters["slug"]?.trim()?.lowercase()
+                    ?: return@get call.respond(HttpStatusCode.BadRequest)
+                val order = call.request.queryParameters["order"]?.toIntOrNull()
+                    ?: return@get call.respond(HttpStatusCode.BadRequest)
+                call.respond(mapOf("duplicate" to postService.hasSeriesOrderConflict(blogId, postId, slug, order)))
+            }
+
             get {
                 val blogId = call.parameters["blogId"]!!.toLong()
                 val postId = call.parameters["postId"]!!.toLong()

@@ -11,6 +11,8 @@ import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
 import io.ktor.server.testing.*
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import org.jetbrains.exposed.sql.Database
 import org.jetbrains.exposed.sql.SchemaUtils
 import org.jetbrains.exposed.sql.transactions.transaction
@@ -18,8 +20,10 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
+import java.time.Instant
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ApiIntegrationTest {
@@ -53,6 +57,281 @@ class ApiIntegrationTest {
                 )
             }
         }
+    }
+
+    @Test
+    fun relatedPostsRankSharedTagsBeforeRecencyWithoutUnrelatedBackfill(@TempDir tempDir: File) = testApplication {
+        application { configureApp(createTestConfig(tempDir), initDb = false, startScheduler = false) }
+        val client = createClient { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+        val token = client.post("/api/auth/register") {
+            contentType(ContentType.Application.Json)
+            setBody(RegisterRequest("related@test.example", "password123", "Related tester"))
+        }.body<AuthResponse>().token
+        suspend fun blog(subdomain: String) = client.post("/api/console/blogs") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(CreateBlogRequest(subdomain = subdomain, title = subdomain))
+        }.body<BlogDto>()
+
+        suspend fun tag(blogId: Long, slug: String) = client.post("/api/console/blogs/$blogId/tags") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(CreateTagRequest(name = slug, slug = slug))
+        }.body<TagDto>().id
+
+        suspend fun post(
+            blogId: Long, slug: String, day: Int, tags: List<Long>, status: PostStatus = PostStatus.PUBLISHED,
+            language: String = "en", isPage: Boolean = false,
+        ) = client.post("/api/console/blogs/$blogId/posts") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(CreatePostRequest(
+                title = slug, slug = slug, status = status, tagIds = tags, languageCode = language, isPage = isPage,
+                publishedAt = "2026-10-${day.toString().padStart(2, '0')}T12:00:00Z", contentHtml = "<p>Fixture.</p>"
+            ))
+        }.also { assertEquals(HttpStatusCode.Created, it.status) }.body<PostDto>()
+
+        val main = blog("related-fixture")
+        val other = blog("related-other")
+        val architecture = tag(main.id, "architecture")
+        val kotlin = tag(main.id, "kotlin")
+        val pages = tag(main.id, "pages-only")
+        val both = listOf(architecture, kotlin)
+        post(main.id, "source", 1, both)
+        post(main.id, "older-two", 2, both)
+        post(main.id, "newer-two", 3, both)
+        post(main.id, "latest-one", 8, listOf(kotlin))
+        post(main.id, "draft", 9, both, PostStatus.DRAFT)
+        post(main.id, "scheduled", 10, both, PostStatus.SCHEDULED)
+        post(main.id, "static-page", 11, both + pages, isPage = true)
+        post(main.id, "thai-only", 12, both, language = "th")
+        post(main.id, "unrelated", 13, emptyList())
+        post(other.id, "other-tenant", 14, listOf(tag(other.id, "architecture"), tag(other.id, "kotlin")))
+
+        val query = "?subdomain=${main.subdomain}"
+        suspend fun related(slug: String) = client.get("/api/public/posts/$slug$query")
+            .body<PublicPostDetailDto>().relatedPosts.map { it.slug }
+        assertEquals(listOf("newer-two", "older-two", "latest-one"), related("source"))
+        assertEquals(emptyList(), related("unrelated"))
+        assertEquals(listOf("newer-two", "older-two", "source"), related("latest-one"))
+
+        val onlyArchitecture = client.get("/api/public/posts$query&tag=architecture&lang=en")
+            .body<PublicPostsResponseDto>().posts.map { it.slug }
+        assertEquals(listOf("newer-two", "older-two", "source"), onlyArchitecture)
+        val publicTags = client.get("/api/tags$query").body<List<PublicTagDto>>()
+        assertEquals(setOf("architecture", "kotlin"), publicTags.map { it.slug }.toSet())
+
+        val sparse = blog("related-sparse")
+        val shared = tag(sparse.id, "sparse")
+        post(sparse.id, "sparse-source", 1, listOf(shared))
+        post(sparse.id, "only-related", 2, listOf(shared))
+        post(sparse.id, "not-related", 3, emptyList())
+        val sparseRelated = client.get("/api/public/posts/sparse-source?subdomain=${sparse.subdomain}")
+            .body<PublicPostDetailDto>().relatedPosts.map { it.slug }
+        assertEquals(listOf("only-related"), sparseRelated)
+    }
+
+    @Test
+    fun publishedSeriesAreOrderedAndTenantScoped(@TempDir tempDir: File) = testApplication {
+        application { configureApp(createTestConfig(tempDir), initDb = false, startScheduler = false) }
+        val client = createClient { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+        val token = client.post("/api/auth/register") {
+            contentType(ContentType.Application.Json)
+            setBody(RegisterRequest("series@test.example", "password123", "Series tester"))
+        }.body<AuthResponse>().token
+        suspend fun blog(subdomain: String): BlogDto = client.post("/api/console/blogs") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(CreateBlogRequest(subdomain = subdomain, title = subdomain))
+        }.body()
+
+        val main = blog("series-fixture")
+        val other = blog("different-series-tenant")
+        val slug = "beyond-the-code"
+        val title = "Beyond the Code"
+        val pub = "2026-11-12T18:00:00Z"
+        suspend fun create(
+            tenant: BlogDto,
+            postSlug: String,
+            order: Int?,
+            publishedAt: String = pub,
+            seriesSlug: String? = slug,
+            status: PostStatus = PostStatus.PUBLISHED,
+            isPage: Boolean = false
+        ): PostDto = client.post("/api/console/blogs/${tenant.id}/posts") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(CreatePostRequest(
+                slug = postSlug, title = postSlug, status = status, publishedAt = publishedAt, isPage = isPage,
+                contentHtml = if (postSlug == "part-04") "<p>Part 5 is planned.</p>" else "<p>Example article.</p>",
+                seriesSlug = seriesSlug, seriesTitle = title.takeIf { seriesSlug != null }, seriesOrder = order,
+                scheduledAt = "2099-01-01T00:00:00Z".takeIf { status == PostStatus.SCHEDULED }
+            ))
+        }.also { assertEquals(HttpStatusCode.Created, it.status) }.body()
+
+        val fourth = create(main, "part-04", 4)
+        val first = create(main, "part-01", 1, "2026-11-13T13:00:00Z")
+        val tie = create(main, "part-04-earlier", 4, "2026-11-12T14:00:00Z")
+        create(main, "appendix", null)
+        create(main, "part-05", 5, status = PostStatus.DRAFT)
+        create(main, "scheduled-part", 6, status = PostStatus.SCHEDULED)
+        create(main, "landing-page", 7, isPage = true)
+        create(main, "secret-series-part", 1, seriesSlug = "draft-only", status = PostStatus.DRAFT)
+        val ordinary = create(main, "ordinary", null, seriesSlug = null)
+        val otherPost = create(other, "other-tenant-part", 4)
+
+        fun seriesUrl(series: String = slug, tenant: BlogDto = main) =
+            "/api/public/series/$series?subdomain=${tenant.subdomain}"
+
+        val series = client.get(seriesUrl()).body<PublicSeriesDto>()
+        assertEquals(title, series.title)
+        assertEquals(listOf("part-01", "part-04-earlier", "part-04", "appendix"), series.posts.map { it.slug })
+        assertEquals(listOf(1, 4, 4, null), series.posts.map { it.series?.order })
+        assertEquals(listOf("other-tenant-part"), client.get(seriesUrl(tenant = other)).body<PublicSeriesDto>().posts.map { it.slug })
+        assertEquals(HttpStatusCode.NotFound, client.get(seriesUrl(series = "draft-only")).status)
+        assertEquals(HttpStatusCode.NotFound, client.get(seriesUrl(series = "empty")).status)
+        assertEquals(HttpStatusCode.NotFound, client.get("${seriesUrl()}&lang=th").status)
+
+        val detail = client.get("/api/public/posts/part-04?subdomain=${main.subdomain}").body<PublicPostDetailDto>()
+        assertEquals(PostSeriesDto(slug, title, 4), detail.series)
+        assertEquals("<p>Part 5 is planned.</p>", detail.contentHtml)
+        val list = client.get("/api/public/posts?subdomain=${main.subdomain}").body<PublicPostsResponseDto>()
+        assertEquals(detail.series, list.posts.first { it.id == fourth.id }.series)
+        assertNull(list.posts.first { it.id == ordinary.id }.series)
+
+        fun consolePost(id: Long, tenant: BlogDto = main) = "/api/console/blogs/${tenant.id}/posts/$id"
+        suspend fun conflict(postId: Long, order: Int, tenant: BlogDto = main) =
+            client.get("${consolePost(postId, tenant)}/series-order-conflict?slug=$slug&order=$order") { bearerAuth(token) }
+        assertEquals(mapOf("duplicate" to true), conflict(fourth.id, 4).body<Map<String, Boolean>>())
+        assertEquals(mapOf("duplicate" to false), conflict(first.id, 1).body<Map<String, Boolean>>())
+        assertEquals(mapOf("duplicate" to false), conflict(otherPost.id, 4, other).body<Map<String, Boolean>>())
+        assertEquals(HttpStatusCode.NotFound, conflict(otherPost.id, 4).status)
+
+        suspend fun update(id: Long, request: UpdatePostRequest): PostDto = client.put(consolePost(id)) {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }.also { assertEquals(HttpStatusCode.OK, it.status) }.body()
+
+        assertEquals(4, update(fourth.id, UpdatePostRequest(isFeatured = true)).seriesOrder)
+        val changed = update(tie.id, UpdatePostRequest(seriesSlug = slug, seriesTitle = title, seriesOrder = 2))
+        assertEquals(2, changed.seriesOrder)
+        val cleared = update(tie.id, UpdatePostRequest(seriesSlug = ""))
+        assertNull(cleared.seriesSlug)
+        assertNull(cleared.seriesTitle)
+        assertNull(cleared.seriesOrder)
+        assertEquals(listOf("part-01", "part-04", "appendix"), client.get(seriesUrl()).body<PublicSeriesDto>().posts.map { it.slug })
+    }
+
+    @Test
+    fun publicContentContract(@TempDir tempDir: File) = testApplication {
+        application { configureApp(createTestConfig(tempDir), initDb = false, startScheduler = false) }
+        val client = createClient {
+            install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+        }
+
+        val token = client.post("/api/auth/register") {
+            contentType(ContentType.Application.Json)
+            setBody(RegisterRequest("content@test.example", "password123", "Content tester"))
+        }.body<AuthResponse>().token
+
+        suspend fun createBlog(subdomain: String): BlogDto = client.post("/api/console/blogs") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(CreateBlogRequest(subdomain = subdomain, title = subdomain))
+        }.body()
+
+        val blog = createBlog("content-contract")
+        val otherBlog = createBlog("content-other")
+        val consolePosts = "/api/console/blogs/${blog.id}/posts"
+        val title = "Part 1: Topic — Subtitle"
+        val html = "<h1>Subtitle: Topic</h1><p>&nbsp;</p><pre><code>code only</code></pre>" +
+            "<p>Part 1 of the series Example</p><p><em>Reading Time: ~9 minutes | Focus: Examples</em></p>" +
+            "<div><p>Use <strong>plain text</strong> &amp; <code>inline code</code>.</p></div><p>Later paragraph.</p>"
+        val manual = "  Manual & unchanged.  "
+        val published = "2026-01-02T03:04:05Z"
+        val sharedTag = client.post("/api/console/blogs/${blog.id}/tags") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(CreateTagRequest(name = "Content fixture", slug = "content-fixture"))
+        }.body<TagDto>()
+        suspend fun publish(slug: String, description: String?, content: String): PostDto = client.post(consolePosts) {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(CreatePostRequest(
+                title = title, slug = slug, description = description, contentHtml = content,
+                status = PostStatus.PUBLISHED, publishedAt = published,
+                tagIds = if (slug == "code-only") emptyList() else listOf(sharedTag.id)
+            ))
+        }.also { assertEquals(HttpStatusCode.Created, it.status) }.body()
+
+        publish("manual", manual, html)
+        val auto = publish("auto", "  ", html)
+        val noProse = publish("code-only", null, "<pre><code>only code</code></pre>")
+        val prose = "Use plain text & inline code."
+        val publicList = "/api/public/posts?subdomain=${blog.subdomain}"
+        val publicDetail = "/api/public/posts/auto?subdomain=${blog.subdomain}"
+        val listResponse = client.get(publicList)
+        assertEquals(HttpStatusCode.OK, listResponse.status)
+        val list = listResponse.body<PublicPostsResponseDto>()
+        val entries = list.posts.associateBy { it.slug }
+        assertEquals(mapOf("manual" to manual, "auto" to prose, "code-only" to null), entries.mapValues { it.value.description })
+        val listJson = Json.parseToJsonElement(listResponse.bodyAsText()).jsonObject
+        assertEquals(setOf("total", "posts"), listJson.keys)
+        assertEquals(
+            setOf("id", "slug", "title", "description", "isFeatured", "isPage", "featuredImageUrl",
+                "publishedAt", "publishedAtFormatted", "readingTimeMinutes", "tags", "languageCode", "series"),
+            listJson.getValue("posts").jsonArray.first().jsonObject.keys
+        )
+
+        val response = client.get(publicDetail)
+        val detail = response.body<PublicPostDetailDto>()
+        assertEquals(prose, detail.description)
+        assertEquals(manual, client.get("/api/public/posts/manual?subdomain=${blog.subdomain}").body<PublicPostDetailDto>().description)
+        assertNull(client.get("/api/public/posts/code-only?subdomain=${blog.subdomain}").body<PublicPostDetailDto>().description)
+        assertEquals(html, detail.contentHtml)
+        assertEquals(published, detail.publishedAt)
+        assertEquals(entries.getValue("auto").readingTimeMinutes, detail.readingTimeMinutes)
+        assertEquals(manual, detail.relatedPosts.first { it.slug == "manual" }.description)
+        assertEquals(
+            setOf("id", "slug", "title", "description", "contentHtml", "contentJson", "isFeatured", "isPage",
+                "featuredImageUrl", "canonicalUrl", "publishedAt", "publishedAtFormatted", "readingTimeMinutes",
+                "wordCount", "tags", "languageCode", "relatedPosts", "alternateLanguages", "modifiedAt", "series"),
+            Json.parseToJsonElement(response.bodyAsText()).jsonObject.keys
+        )
+        assertTrue(Instant.parse(detail.modifiedAt) > Instant.parse(published))
+
+        val base = client.put("$consolePosts/${auto.id}") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(UpdatePostRequest(isFeatured = true))
+        }.body<PostDto>()
+        val baseDetail = client.get(publicDetail).body<PublicPostDetailDto>()
+        assertEquals(base.updatedAt, baseDetail.modifiedAt)
+
+        val variant = client.put("$consolePosts/${auto.id}/variants/en") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(UpdateVariantRequest(title = title, slug = "auto", description = manual))
+        }.body<PostVariantDto>()
+        val variantDetail = client.get(publicDetail).body<PublicPostDetailDto>()
+        assertEquals(variant.updatedAt, variantDetail.modifiedAt)
+        assertEquals(manual, variantDetail.description)
+        assertEquals(published, variantDetail.publishedAt)
+        assertNull(client.get("/api/public/posts?subdomain=${otherBlog.subdomain}").body<PublicPostsResponseDto>().posts.firstOrNull())
+        assertEquals(HttpStatusCode.NotFound, client.get("/api/public/posts/auto?subdomain=${otherBlog.subdomain}").status)
+
+        val previewPath = "$consolePosts/content-preview"
+        val draft = PostContentPreviewRequest(title, " ", html, "en")
+        assertEquals(HttpStatusCode.Unauthorized, client.post(previewPath).status)
+        val preview = client.post(previewPath) {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(draft)
+        }.body<PostContentPreviewDto>()
+        assertEquals(PostContentPreviewDto(prose, true), preview)
+        assertNull(client.get("$consolePosts/${noProse.id}") { bearerAuth(token) }.body<PostDto>().variants.single().description)
+        assertEquals(manual, client.get(publicDetail).body<PublicPostDetailDto>().description)
     }
 
     private fun createTestConfig(tempDir: File): AppConfig {
@@ -322,10 +601,9 @@ class ApiIntegrationTest {
         assertTrue(post2.variants.first().wordCount > 0)
         assertTrue(post2.variants.first().readingTimeMinutes >= 1)
 
-        // Verify postDetail now returns post2 in relatedPosts
+        // Without shared tags there should be no recency backfill.
         val postDetailWithRelated = client.get("/api/public/posts/integration-test-post?subdomain=author-blog").body<PublicPostDetailDto>()
-        assertEquals(1, postDetailWithRelated.relatedPosts.size)
-        assertEquals("related-architecture-post", postDetailWithRelated.relatedPosts[0].slug)
+        assertTrue(postDetailWithRelated.relatedPosts.isEmpty())
 
         // 16. Test Tag Creation with Color and Update
         val createTagRes = client.post("/api/console/blogs/$blogId/tags") {

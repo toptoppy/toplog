@@ -51,8 +51,8 @@ class DeliveryService(
                 .map { row ->
                     val publishedAt = row[PostVariants.publishedAt]
                     val contentHtml = row[PostVariants.contentHtml]
-                    val wordCount = contentHtml.replace(Regex("<[^>]*>"), " ").trim().split(Regex("\\s+")).filter { it.isNotBlank() }.size
-                    val readingTime = Math.max(1, Math.ceil(wordCount / 200.0).toInt())
+                    val wordCount = PostContent.wordCount(contentHtml)
+                    val readingTime = PostContent.readingTimeMinutes(wordCount)
                     mapOf(
                         "id" to row[Posts.id].value,
                         "title" to row[PostVariants.title],
@@ -129,8 +129,8 @@ class DeliveryService(
         val comments = commentService?.listApprovedCommentsForPost(blog.id, postId) ?: emptyList()
 
         val content = postData.first["contentHtml"] as? String ?: ""
-        val wordCount = content.replace(Regex("<[^>]*>"), " ").trim().split(Regex("\\s+")).filter { it.isNotBlank() }.size
-        val readingTime = Math.max(1, Math.ceil(wordCount / 200.0).toInt())
+        val wordCount = PostContent.wordCount(content)
+        val readingTime = PostContent.readingTimeMinutes(wordCount)
 
         val tagIds = dbQuery {
             PostTags.selectAll()
@@ -213,8 +213,8 @@ class DeliveryService(
                 .map { row ->
                     val publishedAt = row[PostVariants.publishedAt]
                     val contentHtml = row[PostVariants.contentHtml]
-                    val wordCount = contentHtml.replace(Regex("<[^>]*>"), " ").trim().split(Regex("\\s+")).filter { it.isNotBlank() }.size
-                    val readingTime = Math.max(1, Math.ceil(wordCount / 200.0).toInt())
+                    val wordCount = PostContent.wordCount(contentHtml)
+                    val readingTime = PostContent.readingTimeMinutes(wordCount)
                     mapOf(
                         "id" to row[Posts.id].value,
                         "title" to row[PostVariants.title],

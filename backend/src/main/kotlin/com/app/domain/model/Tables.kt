@@ -41,6 +41,9 @@ object Posts : LongIdTable("posts") {
     val isPage = bool("is_page").default(false)
     val featuredImageUrl = text("featured_image_url").nullable()
     val canonicalUrl = text("canonical_url").nullable()
+    val seriesSlug = varchar("series_slug", 255).nullable()
+    val seriesTitle = varchar("series_title", 255).nullable()
+    val seriesOrder = integer("series_order").nullable()
     val createdAt = timestamp("created_at").default(Instant.now())
     val updatedAt = timestamp("updated_at").default(Instant.now())
 }

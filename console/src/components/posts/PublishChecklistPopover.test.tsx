@@ -19,47 +19,58 @@ describe('PublishChecklistPopover', () => {
   const defaultProps = {
     title: 'My Complete Article Title',
     slug: 'my-complete-article',
-    contentHtml: '<p>Some content with more than thirty words</p>',
     wordCount: 120,
     description: 'This is a long enough meta description for search snippets.',
+    preview: { status: 'ready' as const, data: { excerpt: 'A preview', hasTitleHeading: false } },
     featuredImageUrl: 'https://cdn.example.com/cover.png',
     onOpenSettings: vi.fn(),
-    onOpenSeo: vi.fn(),
   }
 
   it('renders all checks passed when all criteria are met', () => {
     render(<PublishChecklistPopover {...defaultProps} />)
 
     expect(screen.getByText('Pre-Flight Checklist')).toBeInTheDocument()
-    expect(getByShallowText('5/5 passed')).toBeInTheDocument()
+    expect(getByShallowText('6/6 passed')).toBeInTheDocument()
     expect(screen.getByText('Ready to publish')).toBeInTheDocument()
   })
 
-  it('highlights missing optional fields and calls action triggers', () => {
+  it('warns about empty excerpts and duplicate headings without blocking publishing', () => {
     const onOpenSettings = vi.fn()
-    const onOpenSeo = vi.fn()
 
     render(
       <PublishChecklistPopover
         {...defaultProps}
         description=""
         featuredImageUrl=""
+        preview={{ status: 'ready', data: { excerpt: null, hasTitleHeading: true } }}
         onOpenSettings={onOpenSettings}
-        onOpenSeo={onOpenSeo}
       />
     )
 
-    expect(getByShallowText('3/5 passed')).toBeInTheDocument()
+    expect(getByShallowText('3/6 passed')).toBeInTheDocument()
+    expect(screen.getByText('Add an opening paragraph or a manual excerpt')).toBeInTheDocument()
+    expect(screen.getByText(/opening heading that repeats the title/)).toBeInTheDocument()
+    expect(screen.getByText('Ready to publish')).toBeInTheDocument()
 
     const addExcerptBtn = screen.getByRole('button', { name: 'Add excerpt' })
     expect(addExcerptBtn).toBeInTheDocument()
     fireEvent.click(addExcerptBtn)
-    expect(onOpenSeo).toHaveBeenCalledTimes(1)
+    expect(onOpenSettings).toHaveBeenCalledTimes(1)
 
     const uploadCoverBtn = screen.getByRole('button', { name: 'Upload cover' })
     expect(uploadCoverBtn).toBeInTheDocument()
     fireEvent.click(uploadCoverBtn)
-    expect(onOpenSettings).toHaveBeenCalledTimes(1)
+    expect(onOpenSettings).toHaveBeenCalledTimes(2)
+  })
+
+  it('accepts the automatic excerpt and distinguishes a preview error from missing content', () => {
+    const { rerender } = render(<PublishChecklistPopover {...defaultProps} description=" " />)
+    expect(screen.getByText('Using an excerpt from the article')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add excerpt' })).not.toBeInTheDocument()
+
+    rerender(<PublishChecklistPopover {...defaultProps} description="" preview={{ status: 'unavailable' }} />)
+    expect(screen.getAllByText('Could not check this draft')).toHaveLength(2)
+    expect(screen.queryByText('Add an opening paragraph or a manual excerpt')).not.toBeInTheDocument()
   })
 
   it('marks required fields missing when title or slug is missing', () => {
