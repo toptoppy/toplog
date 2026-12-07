@@ -39,3 +39,6 @@ data.ms/
 # Agent & Impeccable Tools
 .agent/
 .impeccable/
+
+# TypeScript incremental build cache
+console/tsconfig.tsbuildinfo
