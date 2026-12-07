@@ -5,7 +5,8 @@ import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { api } from '@/lib/api'
 import { usePostContentPreview } from '@/lib/usePostContentPreview'
-import { changedSeriesFields, seriesFormFromPost } from '@/lib/post-series'
+import { changedSeriesFields, parseSeriesOrder, seriesFormFromPost } from '@/lib/post-series'
+import { isThaiLanguage, thaiBodyCharacterCount, writingMetricsLabel } from '@/lib/thai-publishing'
 import { Blog, Post, PostStatus, PostVariant, PostRevision, AiStatus } from '@/lib/types'
 import { SUPPORTED_LANGUAGES, isLanguageSupported, getLanguageOption } from '@/lib/constants'
 import TipTapEditor from '@/components/editor/TipTapEditor'
@@ -607,7 +608,11 @@ export default function PostStudioPage() {
 
             {/* Metrics Telemetry */}
             <span className="hidden md:inline-flex items-center font-mono text-[11px] text-zinc-400">
-              {wordCount} words · {readingMinutes} min read
+              {writingMetricsLabel(activeLang, {
+                words: wordCount,
+                minutes: readingMinutes,
+                characters: thaiBodyCharacterCount(contentHtml),
+              })}
             </span>
 
             {status === 'SCHEDULED' && scheduledAt && (
@@ -753,6 +758,11 @@ export default function PostStudioPage() {
                   description={description}
                   preview={contentPreview}
                   featuredImageUrl={featuredImageUrl}
+                  languageCode={activeLang}
+                  counterpartTitle={counterpartVariant?.title}
+                  counterpartLanguageCode={counterpartVariant?.languageCode}
+                  bodyHtml={contentHtml}
+                  seriesOrder={parseSeriesOrder(series.order)}
                   onOpenSettings={() => {
                     setShowChecklistPopover(false)
                     setShowSettingsSidebar(true)
@@ -889,7 +899,11 @@ export default function PostStudioPage() {
               <div className="flex items-center gap-2 mt-3 pt-3 border-t border-zinc-200/60 text-xs font-mono text-zinc-400">
                 <span>/{counterpartVariant.slug}</span>
                 <span>&bull;</span>
-                <span>{counterpartVariant.wordCount} words</span>
+                <span>
+                  {isThaiLanguage(counterpartVariant.languageCode)
+                    ? `${thaiBodyCharacterCount(counterpartVariant.contentHtml)} characters · reading time n/a`
+                    : `${counterpartVariant.wordCount} words`}
+                </span>
               </div>
               {counterpartVariant.description && (
                 <p className="mt-3 text-xs text-zinc-600 bg-zinc-50 p-3 rounded-element border border-zinc-200/70 leading-relaxed">
@@ -954,6 +968,7 @@ export default function PostStudioPage() {
             content={contentHtml}
             embedded={true}
             blogId={blogId}
+            languageCode={activeLang}
             onWordCountChange={(words, minutes) => {
               setWordCount(words)
               setReadingMinutes(minutes)
@@ -974,6 +989,12 @@ export default function PostStudioPage() {
           fileInputRef={fileInputRef}
           handleImageUpload={handleImageUpload}
           activeLang={activeLang}
+          title={title}
+          slug={slug}
+          bodyHtml={contentHtml}
+          tagCount={post.tags.length}
+          seriesOrder={parseSeriesOrder(series.order)}
+          counterpartTitle={counterpartVariant?.title}
           description={description}
           excerptPreview={contentPreview}
           seriesFields={{ blogId, postId, value: series, onChange: setSeries }}

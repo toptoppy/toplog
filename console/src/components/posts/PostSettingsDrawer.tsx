@@ -18,7 +18,9 @@ import { IconButton } from '@astryxdesign/core/IconButton'
 import { TextArea } from '@astryxdesign/core/TextArea'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import type { PostContentPreviewState } from '@/lib/usePostContentPreview'
+import { isThaiLanguage } from '@/lib/thai-publishing'
 import PostSeriesFields from './PostSeriesFields'
+import ThaiTranslationChecklist from './ThaiTranslationChecklist'
 
 interface PostSettingsDrawerProps {
   isOpen: boolean
@@ -28,6 +30,12 @@ interface PostSettingsDrawerProps {
   fileInputRef: React.RefObject<HTMLInputElement | null>
   handleImageUpload: (e: React.ChangeEvent<HTMLInputElement>) => void
   activeLang: string
+  title?: string
+  slug?: string
+  bodyHtml?: string
+  tagCount?: number
+  seriesOrder?: number | null
+  counterpartTitle?: string | null
   description: string
   excerptPreview: PostContentPreviewState
   seriesFields?: React.ComponentProps<typeof PostSeriesFields>
@@ -63,6 +71,12 @@ export default function PostSettingsDrawer({
   fileInputRef,
   handleImageUpload,
   activeLang,
+  title = '',
+  slug = '',
+  bodyHtml = '',
+  tagCount = 0,
+  seriesOrder,
+  counterpartTitle,
   description,
   excerptPreview,
   seriesFields,
@@ -105,6 +119,19 @@ export default function PostSettingsDrawer({
           onClick={onClose}
         />
       </div>
+
+      {isThaiLanguage(activeLang) && (
+        <ThaiTranslationChecklist
+          languageCode={activeLang}
+          title={title}
+          slug={slug}
+          description={description}
+          bodyHtml={bodyHtml}
+          tagCount={tagCount}
+          seriesOrder={seriesOrder}
+          counterpartTitle={counterpartTitle}
+        />
+      )}
 
       {/* SEO & Social Card Preview Trigger */}
       {onOpenSeoPreview && (

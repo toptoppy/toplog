@@ -8,6 +8,7 @@ import { Button } from '@astryxdesign/core/Button'
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { Spinner } from '@astryxdesign/core/Spinner'
+import { isThaiLanguage, thaiBodyCharacterCount } from '@/lib/thai-publishing'
 
 interface PostRevisionsModalProps {
   isOpen: boolean
@@ -33,6 +34,11 @@ export default function PostRevisionsModal({
   onRestore,
 }: PostRevisionsModalProps) {
   const [previewTab, setPreviewTab] = useState<'preview' | 'code'>('preview')
+  const thai = isThaiLanguage(activeLang)
+  const revisionLengthLabel = (revision: PostRevision) =>
+    thai
+      ? `${thaiBodyCharacterCount(revision.contentHtml).toLocaleString()} characters`
+      : `${revision.wordCount.toLocaleString()} words`
 
   if (!isOpen) return null
 
@@ -102,7 +108,7 @@ export default function PostRevisionsModal({
 
                     <div className="flex items-center gap-2 mt-2 pt-2 border-t border-neutral-100 text-[10px]">
                       <span className="font-mono text-neutral-500">
-                        {rev.wordCount.toLocaleString()} words
+                        {revisionLengthLabel(rev)}
                       </span>
                       <span className="text-neutral-300">·</span>
                       <span className={`font-mono uppercase font-semibold ${
@@ -191,7 +197,7 @@ export default function PostRevisionsModal({
         <span className="text-xs font-mono text-neutral-500">
           {selectedRevision ? (
             <>
-              Selected <span className="font-semibold text-neutral-800">Snapshot #{selectedRevision.id}</span> ({selectedRevision.wordCount.toLocaleString()} words)
+              Selected <span className="font-semibold text-neutral-800">Snapshot #{selectedRevision.id}</span> ({revisionLengthLabel(selectedRevision)})
             </>
           ) : (
             'Select a snapshot to restore'

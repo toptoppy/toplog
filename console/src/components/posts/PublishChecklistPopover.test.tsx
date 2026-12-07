@@ -85,4 +85,55 @@ describe('PublishChecklistPopover', () => {
 
     expect(screen.getByText('Required fields missing')).toBeInTheDocument()
   })
+
+  it('keeps the English body minimum required', () => {
+    render(<PublishChecklistPopover {...defaultProps} wordCount={5} />)
+
+    expect(screen.getByText('Required fields missing')).toBeInTheDocument()
+    expect(screen.getByText('Recommended minimum 30 words for quality reading')).toBeInTheDocument()
+  })
+
+  it('uses Thai character counts and keeps the translation review advisory', () => {
+    render(
+      <PublishChecklistPopover
+        {...defaultProps}
+        languageCode="th"
+        counterpartLanguageCode="en"
+        counterpartTitle={defaultProps.title}
+        title={defaultProps.title}
+        description=""
+        bodyHtml="<p>สวัสดีชาวโลก</p>"
+        wordCount={1}
+        seriesOrder={4}
+        preview={{ status: 'ready', data: { excerpt: null, hasTitleHeading: false } }}
+      />
+    )
+
+    expect(screen.getByText('Thai translation review')).toBeInTheDocument()
+    expect(getByShallowText('3 advisory')).toBeInTheDocument()
+    expect(screen.getByText(/characters written \(Thai; word count is not estimated\)/)).toBeInTheDocument()
+    expect(screen.getByText('Series order 4 is shared by every language variant.')).toBeInTheDocument()
+    // The content row is advisory for Thai, so required fields still pass.
+    expect(screen.getByText('Ready to publish')).toBeInTheDocument()
+  })
+
+  it('reports a clear Thai review when the translation is complete', () => {
+    render(
+      <PublishChecklistPopover
+        {...defaultProps}
+        languageCode="th-TH"
+        counterpartLanguageCode="en"
+        counterpartTitle="Hello world"
+        title="สวัสดีชาวโลก"
+        description="คำอธิบายภาษาไทย"
+        bodyHtml={`<p>${'ภาษาไทย'.repeat(100)}</p>`}
+        wordCount={1}
+        preview={{ status: 'ready', data: { excerpt: 'ข้อความเปิดบทความ', hasTitleHeading: false } }}
+      />
+    )
+
+    expect(getByShallowText('Clear')).toBeInTheDocument()
+    expect(getByShallowText('6/6 passed')).toBeInTheDocument()
+    expect(screen.queryByText('Thai title differs from English')).not.toBeInTheDocument()
+  })
 })

@@ -99,4 +99,37 @@ describe('PostSettingsDrawer', () => {
     // Astryx TextInput calls onChange(value, event) — assert the value arg.
     expect(setPublishedAt.mock.calls[0][0]).toBe(new Date('2023-01-01T09:00').toISOString())
   })
+
+  it('shows the Thai translation checklist only for Thai variants', () => {
+    const { rerender } = render(
+      <PostSettingsDrawer
+        {...defaultProps}
+        activeLang="en"
+        title="Hello world"
+        slug="hello-world"
+        bodyHtml="<p>Hello world</p>"
+        tagCount={2}
+        seriesOrder={4}
+      />
+    )
+
+    expect(screen.queryByText('Thai translation checklist')).not.toBeInTheDocument()
+
+    rerender(
+      <PostSettingsDrawer
+        {...defaultProps}
+        activeLang="th"
+        title="สวัสดีชาวโลก"
+        slug="sawasdee"
+        bodyHtml="<p>สั้น</p>"
+        tagCount={2}
+        seriesOrder={4}
+        counterpartTitle="Hello world"
+      />
+    )
+
+    expect(screen.getByText('Thai translation checklist')).toBeInTheDocument()
+    expect(screen.getByText('Series order 4 is shared by every language variant.')).toBeInTheDocument()
+    expect(screen.getByText(/2 shared tags/)).toBeInTheDocument()
+  })
 })

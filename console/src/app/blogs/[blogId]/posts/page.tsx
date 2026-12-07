@@ -6,6 +6,7 @@ import { useParams } from 'next/navigation'
 import { api } from '@/lib/api'
 import { Blog, PostListItem } from '@/lib/types'
 import { getLanguageOption, SUPPORTED_LANGUAGES } from '@/lib/constants'
+import { isThaiLanguage, thaiBodyCharacterCount } from '@/lib/thai-publishing'
 import BulkActionsBar from '@/components/posts/BulkActionsBar'
 import {
   Plus,
@@ -609,7 +610,9 @@ export default function PostsListPage() {
                               <span className="text-[11px] font-mono text-zinc-400">/{slug}</span>
                               <span className="text-zinc-300">&bull;</span>
                               <span className="text-[10px] font-mono text-zinc-500">
-                                {p.variant?.readingTimeMinutes || 1} min read ({p.variant?.wordCount || 0} words)
+                                {p.variant && isThaiLanguage(p.variant.languageCode)
+                                  ? `${thaiBodyCharacterCount(p.variant.contentHtml).toLocaleString()} characters · reading time n/a`
+                                  : `${p.variant?.readingTimeMinutes || 1} min read (${p.variant?.wordCount || 0} words)`}
                               </span>
                             </div>
                             {p.tags && p.tags.length > 0 && (

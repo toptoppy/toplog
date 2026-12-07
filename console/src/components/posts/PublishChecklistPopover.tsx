@@ -6,6 +6,13 @@ import { Badge } from '@astryxdesign/core/Badge'
 import { Button } from '@astryxdesign/core/Button'
 import { Card } from '@astryxdesign/core/Card'
 import type { PostContentPreviewState } from '@/lib/usePostContentPreview'
+import {
+  THAI_MIN_BODY_CHARACTERS,
+  isThaiLanguage,
+  seriesOrderNote,
+  thaiBodyCharacterCount,
+  thaiTranslationWarnings,
+} from '@/lib/thai-publishing'
 
 interface PublishChecklistProps {
   title: string
@@ -15,6 +22,11 @@ interface PublishChecklistProps {
   preview: PostContentPreviewState
   featuredImageUrl?: string
   onOpenSettings: () => void
+  languageCode?: string
+  counterpartTitle?: string | null
+  counterpartLanguageCode?: string | null
+  bodyHtml?: string
+  seriesOrder?: number | null
 }
 
 export default function PublishChecklistPopover({
@@ -25,11 +37,30 @@ export default function PublishChecklistPopover({
   preview,
   featuredImageUrl,
   onOpenSettings,
+  languageCode = 'en',
+  counterpartTitle,
+  counterpartLanguageCode,
+  bodyHtml = '',
+  seriesOrder,
 }: PublishChecklistProps) {
   const analysis = preview.status === 'ready' ? preview.data : null
   const manual = Boolean(description?.trim())
   const hasExcerpt = manual || Boolean(analysis?.excerpt)
   const pendingLabel = preview.status === 'unavailable' ? 'Could not check this draft' : 'Checking the draft…'
+  const thai = isThaiLanguage(languageCode)
+  const thaiCharacters = thaiBodyCharacterCount(bodyHtml)
+  const contentPassed = thai ? thaiCharacters >= THAI_MIN_BODY_CHARACTERS : wordCount >= 30
+  const thaiWarnings = thai && counterpartLanguageCode
+    ? thaiTranslationWarnings({
+        title,
+        description: description ?? '',
+        bodyHtml,
+        excerpt: analysis?.excerpt,
+        excerptPending: preview.status === 'checking',
+        counterpartTitle,
+      })
+    : []
+  const counterpartIsThai = !thai && isThaiLanguage(counterpartLanguageCode)
   const checks = [
     {
       id: 'title',
@@ -48,9 +79,13 @@ export default function PublishChecklistPopover({
     {
       id: 'content',
       label: 'Article body copy',
-      desc: wordCount >= 30 ? `${wordCount} words written` : 'Recommended minimum 30 words for quality reading',
-      passed: wordCount >= 30,
-      required: true,
+      desc: thai
+        ? `${thaiCharacters} characters written (Thai; word count is not estimated)`
+        : wordCount >= 30
+          ? `${wordCount} words written`
+          : 'Recommended minimum 30 words for quality reading',
+      passed: contentPassed,
+      required: !thai,
     },
     {
       id: 'description',
@@ -141,6 +176,45 @@ export default function PublishChecklistPopover({
           </div>
         ))}
       </div>
+
+      {thai && counterpartLanguageCode && (
+        <div className="mt-3 border-t border-zinc-100 pt-3">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-600">
+              Thai translation review
+            </span>
+            <Badge
+              label={thaiWarnings.length ? `${thaiWarnings.length} advisory` : 'Clear'}
+              variant={thaiWarnings.length ? 'warning' : 'success'}
+            />
+          </div>
+          <p className="mt-1 text-[10px] leading-snug text-zinc-400">
+            Advisory only; publishing is not blocked.
+          </p>
+          {thaiWarnings.length > 0 && (
+            <ul className="mt-2 space-y-1.5">
+              {thaiWarnings.map((warning) => (
+                <li key={warning.id} className="flex items-start gap-2">
+                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500" aria-hidden="true" />
+                  <div className="min-w-0">
+                    <span className="text-[11px] font-medium text-zinc-800">{warning.label}</span>
+                    <p className="text-[10px] leading-tight text-zinc-500">{warning.desc}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-2 text-[10px] leading-snug text-zinc-400">
+            {seriesOrderNote(seriesOrder)}
+          </p>
+        </div>
+      )}
+
+      {counterpartIsThai && (
+        <p className="mt-3 border-t border-zinc-100 pt-3 text-[10px] leading-snug text-zinc-500">
+          A Thai variant exists. Switch the editor to TH to run its translation review.
+        </p>
+      )}
 
       <div className="mt-3 pt-3 border-t border-zinc-100 flex items-center justify-between text-[11px] text-zinc-400 font-mono">
         <span>{allRequiredPassed ? 'Ready to publish' : 'Required fields missing'}</span>

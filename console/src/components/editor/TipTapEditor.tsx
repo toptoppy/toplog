@@ -44,6 +44,8 @@ import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/Segme
 import { Spinner } from '@astryxdesign/core/Spinner'
 import { ToggleButton } from '@astryxdesign/core/ToggleButton'
 
+import { countCharacters, isThaiLanguage, writingMetricsLabel } from '@/lib/thai-publishing'
+
 interface TipTapEditorProps {
   content: string
   onChange: (html: string, json: string) => void
@@ -51,6 +53,7 @@ interface TipTapEditorProps {
   onImageUpload?: () => void
   embedded?: boolean
   blogId?: number
+  languageCode?: string
   onWordCountChange?: (words: number, minutes: number) => void
 }
 
@@ -61,6 +64,7 @@ export default function TipTapEditor({
   onImageUpload,
   embedded = false,
   blogId,
+  languageCode = 'en',
   onWordCountChange,
 }: TipTapEditorProps) {
   const [uploadingImage, setUploadingImage] = useState(false)
@@ -69,6 +73,13 @@ export default function TipTapEditor({
   const [activeTab, setActiveTab] = useState<'edit' | 'preview'>('edit')
   const [wordCount, setWordCount] = useState(0)
   const [readingMinutes, setReadingMinutes] = useState(1)
+  const [characterCount, setCharacterCount] = useState(0)
+  const thai = isThaiLanguage(languageCode)
+  const metricsLabel = writingMetricsLabel(
+    languageCode,
+    { words: wordCount, minutes: readingMinutes, characters: characterCount },
+    true,
+  )
 
   // Word Count Goal State
   const [wordGoal, setWordGoal] = useState<number>(0)
@@ -234,6 +245,7 @@ export default function TipTapEditor({
       const minutes = Math.max(1, Math.ceil(words / 200))
       setWordCount(words)
       setReadingMinutes(minutes)
+      setCharacterCount(countCharacters(text))
       onWordCountChange?.(words, minutes)
     },
   })
@@ -246,6 +258,7 @@ export default function TipTapEditor({
       const minutes = Math.max(1, Math.ceil(words / 200))
       setWordCount(words)
       setReadingMinutes(minutes)
+      setCharacterCount(countCharacters(text))
       onWordCountChange?.(words, minutes)
     }
   }, [editor, onWordCountChange])
@@ -702,6 +715,13 @@ export default function TipTapEditor({
 
       {/* Right Toolbar Controls: Word count, Goal tracker, Preview toggle, Zen mode */}
       <div className="flex items-center gap-2">
+        {thai && (
+          <span className="hidden sm:inline-flex items-center font-mono text-[11px] text-zinc-400 px-2 py-1">
+            {metricsLabel}
+          </span>
+        )}
+
+        {!thai && (
         <div className="relative" ref={goalMenuRef}>
           <button
             type="button"
@@ -815,6 +835,7 @@ export default function TipTapEditor({
             </div>
           )}
         </div>
+        )}
 
         {/* Document Outline / Table of Contents Menu */}
         <div className="relative" ref={outlineMenuRef}>
@@ -967,7 +988,9 @@ export default function TipTapEditor({
               </span>
             ) : (
               <span className="font-mono text-xs text-zinc-400">
-                {wordCount} words · {readingMinutes} min read
+                {thai
+                  ? metricsLabel
+                  : `${wordCount} words · ${readingMinutes} min read`}
               </span>
             )}
           </div>
