@@ -26,6 +26,7 @@ describe('AiTranslateModal', () => {
     aiStatus: {
       configured: true,
       provider: 'OpenAI',
+      baseUrl: 'https://api.openai.com/v1',
       model: 'gpt-4o-mini',
     },
     targetAiLang: 'th',

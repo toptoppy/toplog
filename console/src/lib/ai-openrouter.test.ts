@@ -3,7 +3,7 @@ import { readFileSync, existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 /**
- * AI integration tests for TopLog's OpenRouter integration.
+ * AI integration tests for TopLog's chat-completion provider.
  *
  * Mirrors the contract of `backend/src/main/kotlin/com/app/service/AiService.kt`:
  *  - `callChatCompletion`: POST {baseUrl}/chat/completions with Bearer auth,
@@ -11,10 +11,17 @@ import { resolve } from 'node:path'
  *  - `testConnection`: system prompt asks for a "CONNECTED" reply.
  *  - `translate`: system prompt forces a JSON-only output which must parse.
  *
- * Credentials come from the environment (OPENROUTER_API_KEY / AI_MODEL), the
- * gitignored `.env.ai.local` file, or the repository's `.env.app` file, exactly
- * like the dockerised backend reads them.
- * Tests are skipped when no key is configured.
+ * The backend accepts any OpenAI-compatible gateway (OpenRouter, OpenAI, Groq,
+ * DeepSeek, OmniRoute, ...), so these tests must not assume the OpenRouter URL
+ * shape or an `sk-or-v1-` key.
+ *
+ * Configuration comes from the environment (AI_API_KEY / AI_BASE_URL / AI_MODEL,
+ * with OPENROUTER_API_KEY / OPENROUTER_BASE_URL as fallbacks), the gitignored
+ * `.env.ai.local` file, or the repository's `.env.app` file, exactly like the
+ * dockerised backend reads them.
+ *
+ * The network round-trips are opt-in (`AI_LIVE_TESTS=1`) so the default suite is
+ * deterministic and offline-safe; the config-shape test always runs.
  */
 
 interface EnvConfig {
@@ -45,23 +52,31 @@ function readFromEnvFiles(varName: string): string | null {
   return null
 }
 
-function loadEnvConfig(): EnvConfig {
-  const apiKey =
-    process.env.OPENROUTER_API_KEY || readFromEnvFiles('OPENROUTER_API_KEY')
+function firstValue(...names: string[]): string | null {
+  for (const name of names) {
+    const fromEnv = process.env[name]
+    if (fromEnv && fromEnv.trim()) return fromEnv.trim()
+    const fromFile = readFromEnvFiles(name)
+    if (fromFile) return fromFile
+  }
+  return null
+}
 
-  const model = process.env.AI_MODEL || readFromEnvFiles('AI_MODEL')
+function loadEnvConfig(): EnvConfig {
+  const apiKey = firstValue('AI_API_KEY', 'OPENROUTER_API_KEY')
 
   return {
     apiKey,
-    // Must match AppConfig.resolveAiSettings defaults:
-    // OpenRouter key present -> OpenRouter gateway + default model unless overridden.
-    model: model || 'google/gemini-2.0-flash-001',
-    baseUrl: 'https://openrouter.ai/api/v1',
+    // Must match AppConfig.resolveAiSettings defaults: an OpenRouter key with no
+    // explicit gateway falls back to OpenRouter.
+    model: firstValue('AI_MODEL') || 'google/gemini-2.0-flash-001',
+    baseUrl: firstValue('AI_BASE_URL', 'OPENROUTER_BASE_URL') || 'https://openrouter.ai/api/v1',
   }
 }
 
 const env = loadEnvConfig()
 const hasKey = Boolean(env.apiKey)
+const liveTests = process.env.AI_LIVE_TESTS === '1' && hasKey
 
 // Mirrors AiService.callChatCompletion
 async function callChatCompletion(
@@ -69,7 +84,7 @@ async function callChatCompletion(
   userPrompt: string,
   options: { model?: string; key?: string } = {}
 ): Promise<{ status: number; content: string | null; raw: string }> {
-  const response = await fetch(`${env.baseUrl.trimEnd('/')}/chat/completions`, {
+  const response = await fetch(`${env.baseUrl.replace(/\/+$/, '')}/chat/completions`, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${options.key ?? env.apiKey}`,
@@ -84,6 +99,10 @@ async function callChatCompletion(
         { role: 'user', content: userPrompt },
       ],
       temperature: 0.3,
+      // Reasoning-capable models spend budget before emitting content; a tiny
+      // cap yields `content: null`, so keep the same explicit ceiling the
+      // backend uses.
+      max_tokens: 4096,
     }),
   })
   const raw = await response.text()
@@ -114,24 +133,28 @@ function extractJson(rawText: string): string {
   return trimmed
 }
 
-describe.skipIf(!hasKey)('TopLog AI integration (OpenRouter, free model)', () => {
+describe('TopLog AI provider config', () => {
+  it('resolves an OpenAI-compatible base URL and model without assuming a vendor', () => {
+    // Works for OpenRouter, OpenAI, Groq, DeepSeek and self-hosted gateways.
+    expect(env.baseUrl).toMatch(/^https?:\/\//)
+    expect(env.baseUrl).not.toMatch(/\/$/)
+    expect(env.model.trim().length).toBeGreaterThan(0)
+    // A missing key is a valid local state; the backend reports "not configured".
+    if (env.apiKey) expect(env.apiKey.length).toBeGreaterThan(10)
+  })
+})
+
+describe.skipIf(!liveTests)('TopLog AI integration (live network)', () => {
   beforeAll(() => {
-    if (!env.apiKey) return
+    if (!liveTests) return
     // eslint-disable-next-line no-console
     console.log(
-      `AI integration: provider=OpenRouter model=${env.model} baseUrl=${env.baseUrl} key=${env.apiKey.slice(0, 12)}...`
+      `AI integration: model=${env.model} baseUrl=${env.baseUrl} key=${env.apiKey!.slice(0, 8)}...`
     )
-  })
-
-  it('resolves the OpenRouter gateway config like the backend does', () => {
-    expect(env.apiKey).toMatch(/^sk-or-v1-/)
-    expect(env.baseUrl).toBe('https://openrouter.ai/api/v1')
-    expect(env.model).toMatch(/:free$/)
   })
 
   it(
     'passes the backend testConnection handshake (reply CONNECTED)',
-    { timeout: 120_000 },
     async () => {
       let res = await callChatCompletion(
         "You are an AI assistant. Reply with only 'CONNECTED'.",
@@ -149,12 +172,11 @@ describe.skipIf(!hasKey)('TopLog AI integration (OpenRouter, free model)', () =>
       expect(res.content).not.toBeNull()
       expect(res.content!.toUpperCase()).toContain('CONNECTED')
     },
-    { timeout: 120_000 }
+    120_000
   )
 
   it(
     'translates a small post and returns the AiTranslationResult JSON schema',
-    { timeout: 180_000 },
     async () => {
       const systemPrompt = [
         'You are a professional blog translator and localization expert.',
@@ -189,13 +211,13 @@ describe.skipIf(!hasKey)('TopLog AI integration (OpenRouter, free model)', () =>
 
       const json = JSON.parse(extractJson(res.content!))
       expect(json.title).toBeTruthy()
-      // Slug must be URL-friendly; free models occasionally transliterate
-      // imperfectly, so only assert the shape essentials.
+      // Slug must be URL-friendly; some models transliterate imperfectly, so only
+      // assert the shape essentials.
       expect(typeof json.slug).toBe('string')
       expect(json.slug.length).toBeGreaterThan(0)
       expect(json.slug).not.toMatch(/\s/)
       expect(json.contentHtml).toContain('<')
     },
-    { timeout: 180_000 }
+    180_000
   )
 })

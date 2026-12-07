@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import UsersPage from './page'
 import { api } from '@/lib/api'
+import type { UserRole } from '@/lib/types'
 
 // Mock next/navigation
 const mockPush = vi.fn()
@@ -17,11 +18,11 @@ vi.mock('next/navigation', () => ({
 }))
 
 // Mock useAuth
-let mockUser = {
+let mockUser: { id: number; name: string; email: string; role: UserRole } = {
   id: 1,
   name: 'Platform Admin',
   email: 'admin@example.com',
-  role: 'ADMIN' as const,
+  role: 'ADMIN',
 }
 
 vi.mock('@/lib/auth-context', () => ({
