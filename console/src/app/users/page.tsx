@@ -217,14 +217,14 @@ export default function UsersPage() {
 
   if (authLoading || (loading && users.length === 0)) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#fcfcfd]">
+      <div className="flex min-h-screen items-center justify-center bg-console-paper">
         <Spinner size="lg" label="Loading platform directory..." />
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-[#fcfcfd] text-zinc-900">
+    <div className="min-h-screen bg-console-paper text-console-ink">
       {/* Top Navigation */}
       <header className="sticky top-0 z-30 border-b border-zinc-200/80 bg-white/80 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">

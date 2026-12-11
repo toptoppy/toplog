@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useRef } from 'react'
 import Link from 'next/link'
-import { useParams, useRouter } from 'next/navigation'
+import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { api } from '@/lib/api'
 import { usePostContentPreview } from '@/lib/usePostContentPreview'
 import { changedSeriesFields, parseSeriesOrder, seriesFormFromPost } from '@/lib/post-series'
@@ -180,10 +180,6 @@ export default function PostStudioPage() {
       setSeries(seriesFormFromPost(p))
 
       // Check query params for active language or add language request
-      const searchParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null
-      const requestedLang = searchParams?.get('lang')
-      const addLang = searchParams?.get('addLang')
-
       // Select requested, default, or first variant
       const targetVariant =
         (requestedLang ? p.variants.find((v) => v.languageCode === requestedLang) : null) ||
@@ -210,9 +206,13 @@ export default function PostStudioPage() {
     }
   }
 
+  const searchParams = useSearchParams()
+  const requestedLang = searchParams.get('lang')
+  const addLang = searchParams.get('addLang')
+
   useEffect(() => {
     loadPostData()
-  }, [blogId, postId])
+  }, [blogId, postId, requestedLang, addLang])
 
   const selectVariant = (variant: PostVariant) => {
     isInitialMountRef.current = true
@@ -570,7 +570,7 @@ export default function PostStudioPage() {
   const counterpartVariant = post.variants.find((v) => v.languageCode !== activeLang)
 
   return (
-    <div className="w-full p-8 space-y-6 max-w-7xl mx-auto">
+    <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-8">
       {/* Top Header Bar - Astryx Action Toolbar */}
       <Card padding={4} className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
@@ -584,18 +584,18 @@ export default function PostStudioPage() {
           />
           <div className="flex items-center gap-2 flex-wrap">
             <Badge
-              label={status}
+              label={`${activeLang.toUpperCase()} · ${status[0]}${status.slice(1).toLowerCase()}`}
               variant={status === 'PUBLISHED' ? 'success' : status === 'SCHEDULED' ? 'info' : 'neutral'}
             />
 
             {/* Live Auto-Save Status Pill */}
-            <span title={lastSavedAt ? `Saved at ${lastSavedAt.toLocaleTimeString()}` : 'Saved'}>
+            <span role="status" title={lastSavedAt ? `Saved at ${lastSavedAt.toLocaleTimeString()}` : undefined}>
               <Badge
                 label={
-                  autoSaveStatus === 'saving' ? 'Auto-saving...' :
+                  autoSaveStatus === 'saving' ? 'Saving…' :
                   autoSaveStatus === 'saved' ? `Saved ${savedTimeAgo || 'just now'}` :
                   autoSaveStatus === 'unsaved' ? 'Unsaved changes' :
-                  autoSaveStatus === 'error' ? 'Auto-save error' : 'Draft clean'
+                  autoSaveStatus === 'error' ? 'Couldn’t save' : 'No unsaved changes'
                 }
                 variant={
                   autoSaveStatus === 'saved' ? 'success' :
@@ -607,7 +607,7 @@ export default function PostStudioPage() {
             </span>
 
             {/* Metrics Telemetry */}
-            <span className="hidden md:inline-flex items-center font-mono text-[11px] text-zinc-400">
+            <span className="hidden items-center text-sm tabular-nums text-console-muted md:inline-flex">
               {writingMetricsLabel(activeLang, {
                 words: wordCount,
                 minutes: readingMinutes,
@@ -616,7 +616,7 @@ export default function PostStudioPage() {
             </span>
 
             {status === 'SCHEDULED' && scheduledAt && (
-              <span className="text-[11px] text-purple-600 font-mono">
+              <span className="text-sm tabular-nums text-console-muted">
                 Due: {new Date(scheduledAt).toLocaleString([], {
                   month: 'short',
                   day: 'numeric',
@@ -738,39 +738,15 @@ export default function PostStudioPage() {
             icon={<Clock className="h-3.5 w-3.5" />}
           />
 
-          {/* Pre-flight Checklist Popover Trigger */}
-          <div className="relative">
-            <Button
-              label="Pre-flight"
-              onClick={() => setShowChecklistPopover(!showChecklistPopover)}
-              variant="secondary"
-              size="sm"
-              icon={<CheckSquare className="h-3.5 w-3.5" />}
-              tooltip="Publishing pre-flight checklist"
-            />
-
-            {showChecklistPopover && (
-              <div className="absolute right-0 top-full mt-2 z-50">
-                <PublishChecklistPopover
-                  title={title}
-                  slug={slug}
-                  wordCount={wordCount}
-                  description={description}
-                  preview={contentPreview}
-                  featuredImageUrl={featuredImageUrl}
-                  languageCode={activeLang}
-                  counterpartTitle={counterpartVariant?.title}
-                  counterpartLanguageCode={counterpartVariant?.languageCode}
-                  bodyHtml={contentHtml}
-                  seriesOrder={parseSeriesOrder(series.order)}
-                  onOpenSettings={() => {
-                    setShowChecklistPopover(false)
-                    setShowSettingsSidebar(true)
-                  }}
-                />
-              </div>
-            )}
-          </div>
+          <Button
+            label="Publish checklist"
+            onClick={() => setShowChecklistPopover(!showChecklistPopover)}
+            variant="secondary"
+            size="sm"
+            icon={<CheckSquare className="size-4" strokeWidth={1.5} />}
+            aria-expanded={showChecklistPopover}
+            aria-controls="publish-checklist"
+          />
 
           <Button
             label={status === 'PUBLISHED' ? 'Update Published' : 'Publish'}
@@ -798,6 +774,28 @@ export default function PostStudioPage() {
         </div>
       </Card>
 
+      <section id="publish-checklist" hidden={!showChecklistPopover} aria-labelledby={showChecklistPopover ? 'publish-checklist-title' : undefined}>
+        {showChecklistPopover && (
+          <PublishChecklistPopover
+            title={title}
+            slug={slug}
+            wordCount={wordCount}
+            description={description}
+            preview={contentPreview}
+            featuredImageUrl={featuredImageUrl}
+            languageCode={activeLang}
+            counterpartTitle={counterpartVariant?.title}
+            counterpartLanguageCode={counterpartVariant?.languageCode}
+            bodyHtml={contentHtml}
+            seriesOrder={parseSeriesOrder(series.order)}
+            onOpenSettings={() => {
+              setShowChecklistPopover(false)
+              setShowSettingsSidebar(true)
+            }}
+          />
+        )}
+      </section>
+
       {/* Notifications */}
       {error && (
         <Banner status="error" title={error} container="section" />
@@ -817,21 +815,17 @@ export default function PostStudioPage() {
           }}
           size="sm"
         >
-          {post.variants.map((variant) => {
-            const language = getLanguageOption(variant.languageCode)
-            return (
+          {post.variants.map((variant) => (
               <SegmentedControlItem
                 key={variant.languageCode}
                 value={variant.languageCode}
-                label={variant.languageCode.toUpperCase()}
-                icon={<span>{language.flag}</span>}
+                label={getLanguageOption(variant.languageCode).label}
               />
-            )
-          })}
+          ))}
         </SegmentedControl>
 
         {/* Action buttons */}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {post.variants.length > 1 && counterpartVariant && (
             <Button
               label={isSplitMode ? 'Exit Split View' : 'Split Translation View'}
@@ -868,11 +862,10 @@ export default function PostStudioPage() {
         {/* Split Workbench: Read-Only Reference Panel on the Left */}
         {isSplitMode && counterpartVariant && (
           <Card padding={0} className="flex-1 min-w-0 w-full overflow-hidden">
-            <div className="px-5 py-3 bg-zinc-50 border-b border-zinc-200/80 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="text-base">{getLanguageOption(counterpartVariant.languageCode).flag}</span>
-                <span className="text-xs font-bold text-zinc-900 uppercase tracking-tight">
-                  {getLanguageOption(counterpartVariant.languageCode).label} ({counterpartVariant.languageCode.toUpperCase()}) Reference
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-console-line bg-console-paper px-4 py-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-semibold text-console-ink">
+                  {getLanguageOption(counterpartVariant.languageCode).label} reference
                 </span>
                 <Badge label={counterpartVariant.status} variant={counterpartVariant.status === 'PUBLISHED' ? 'success' : 'neutral'} />
               </div>
@@ -893,10 +886,10 @@ export default function PostStudioPage() {
             </div>
 
             <div className="p-6 border-b border-zinc-100 bg-zinc-50/20">
-              <h2 className="text-xl lg:text-2xl font-bold tracking-tight text-zinc-900 leading-snug">
+              <h2 lang={counterpartVariant.languageCode} className="text-xl font-semibold leading-snug text-console-ink lg:text-2xl">
                 {counterpartVariant.title}
               </h2>
-              <div className="flex items-center gap-2 mt-3 pt-3 border-t border-zinc-200/60 text-xs font-mono text-zinc-400">
+              <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-console-line pt-3 text-sm text-console-muted">
                 <span>/{counterpartVariant.slug}</span>
                 <span>&bull;</span>
                 <span>
@@ -913,7 +906,7 @@ export default function PostStudioPage() {
             </div>
 
             <div className="p-6 max-h-[calc(100vh-280px)] overflow-y-auto prose prose-zinc prose-sm bg-white">
-              <div
+              <div lang={counterpartVariant.languageCode}
                 dangerouslySetInnerHTML={{
                   __html:
                     counterpartVariant.contentHtml ||

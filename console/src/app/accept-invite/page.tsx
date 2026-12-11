@@ -54,7 +54,7 @@ function AcceptInviteContent() {
 
   if (!user) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#fcfcfd] p-6">
+      <div className="flex min-h-screen items-center justify-center bg-console-paper p-6">
         <Card padding={8} className="w-full max-w-md text-center">
           <ShieldCheck className="h-12 w-12 text-blue-600 mx-auto mb-4" />
           <h1 className="text-xl font-bold text-slate-900 mb-2">Team Invitation</h1>
@@ -83,7 +83,7 @@ function AcceptInviteContent() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#fcfcfd] p-6">
+    <div className="flex min-h-screen items-center justify-center bg-console-paper p-6">
       <Card padding={8} className="w-full max-w-md text-center">
         <div className="h-14 w-14 rounded-2xl bg-blue-50 text-blue-600 mx-auto flex items-center justify-center mb-4">
           <ShieldCheck className="h-8 w-8" />

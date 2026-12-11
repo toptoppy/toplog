@@ -18,6 +18,11 @@ import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { Card } from '@astryxdesign/core/Card'
 
+const formats = [
+  { id: 'wordpress', label: 'WordPress', description: 'Import posts, pages, and tags from a WordPress .xml export.', icon: FileCode },
+  { id: 'markdown', label: 'Markdown', description: 'Import a .md file or a .zip of Markdown files with optional frontmatter.', icon: FileArchive },
+] as const
+
 export default function ImportPage() {
   const params = useParams()
   const router = useRouter()
@@ -93,14 +98,11 @@ export default function ImportPage() {
   }
 
   return (
-    <div className="max-w-4xl space-y-6">
+    <div className="w-full max-w-5xl space-y-6 px-4 py-6 sm:px-8">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 flex items-center gap-2">
-          <FileUp className="h-6 w-6 text-blue-600" />
-          Content Importer
-        </h1>
-        <p className="text-sm text-slate-500 mt-1">
-          Migrate your existing articles, static pages, and tags from WordPress or Markdown files into your blog.
+        <h1 className="text-2xl font-semibold text-console-ink">Import content</h1>
+        <p className="mt-1 text-sm text-console-muted">
+          Bring content into this blog from WordPress or Markdown.
         </p>
       </div>
 
@@ -108,61 +110,30 @@ export default function ImportPage() {
         <Banner status="error" title={error} container="section" />
       )}
 
-      {/* Format Selector Tabs */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        {/* WordPress Card */}
-        <button
-          type="button"
-          onClick={() => resetSelection('wordpress')}
-          className={`flex items-start gap-4 p-5 rounded-2xl border text-left transition ${
-            activeType === 'wordpress'
-              ? 'border-blue-600 bg-blue-50/40 ring-2 ring-blue-600/20 shadow-sm'
-              : 'border-slate-200 bg-white hover:border-slate-300'
-          }`}
-        >
-          <div
-            className={`p-3 rounded-xl ${
-              activeType === 'wordpress'
-                ? 'bg-blue-600 text-white'
-                : 'bg-slate-100 text-slate-600'
-            }`}
-          >
-            <FileCode className="h-6 w-6" />
-          </div>
-          <div>
-            <h3 className="font-bold text-slate-900 text-base">WordPress XML (.xml)</h3>
-            <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-              Import from a WordPress WXR export file including posts, pages, categories, tags, and formatting.
-            </p>
-          </div>
-        </button>
-
-        {/* Markdown Card */}
-        <button
-          type="button"
-          onClick={() => resetSelection('markdown')}
-          className={`flex items-start gap-4 p-5 rounded-2xl border text-left transition ${
-            activeType === 'markdown'
-              ? 'border-blue-600 bg-blue-50/40 ring-2 ring-blue-600/20 shadow-sm'
-              : 'border-slate-200 bg-white hover:border-slate-300'
-          }`}
-        >
-          <div
-            className={`p-3 rounded-xl ${
-              activeType === 'markdown'
-                ? 'bg-blue-600 text-white'
-                : 'bg-slate-100 text-slate-600'
-            }`}
-          >
-            <FileArchive className="h-6 w-6" />
-          </div>
-          <div>
-            <h3 className="font-bold text-slate-900 text-base">Markdown Bundle (.zip or .md)</h3>
-            <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-              Upload a single Markdown file or a ZIP of markdown files. YAML frontmatter is automatically parsed.
-            </p>
-          </div>
-        </button>
+      <div role="group" aria-label="Import format" className="grid gap-4 sm:grid-cols-2">
+        {formats.map(({ id, label, description, icon: Icon }) => {
+          const selected = activeType === id
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={selected}
+              disabled={importing}
+              onClick={() => { if (!selected) resetSelection(id) }}
+              className={`flex items-start gap-3 rounded-container border p-4 text-left transition-colors disabled:opacity-60 ${
+                selected
+                  ? 'border-console-accent bg-console-selection'
+                  : 'border-console-line bg-console-panel hover:bg-console-selection'
+              }`}
+            >
+              <Icon className={`mt-1 size-4 shrink-0 ${selected ? 'text-console-accent' : 'text-console-muted'}`} strokeWidth={1.5} aria-hidden="true" />
+              <span>
+                <span className="block font-semibold text-console-ink">{label}</span>
+                <span className="mt-1 block text-sm leading-relaxed text-console-muted">{description}</span>
+              </span>
+            </button>
+          )
+        })}
       </div>
 
       {/* Upload Box */}
@@ -171,63 +142,54 @@ export default function ImportPage() {
           status="info"
           title={
             activeType === 'wordpress'
-              ? 'How to export from WordPress:'
-              : 'Supported Markdown format:'
+              ? 'Export from WordPress'
+              : 'Markdown frontmatter'
           }
           description={
             activeType === 'wordpress' ? (
               <p>
-                In your WordPress Dashboard, go to <strong>Tools &gt; Export</strong>, select <strong>Posts</strong> or <strong>All Content</strong>, and click <strong>Download Export File</strong>. Upload that <code className="text-blue-700 bg-blue-50 px-1 py-0.5 rounded">.xml</code> file below.
+                In WordPress, go to <strong>Tools → Export</strong>, choose <strong>Posts</strong> or <strong>All content</strong>, and download the export file.
               </p>
             ) : (
               <p>
-                Standard Markdown with optional YAML frontmatter (<code className="text-blue-700 bg-blue-50 px-1 py-0.5 rounded">title:</code>, <code className="text-blue-700 bg-blue-50 px-1 py-0.5 rounded">slug:</code>, <code className="text-blue-700 bg-blue-50 px-1 py-0.5 rounded">tags: [...]</code>, <code className="text-blue-700 bg-blue-50 px-1 py-0.5 rounded">status: draft|published</code>).
+                You can include <code>title</code>, <code>slug</code>, <code>tags</code>, and <code>status</code> (<code>draft</code> or <code>published</code>) in optional YAML frontmatter.
               </p>
             )
           }
           container="card"
         />
 
-        {/* Drag / File Selector */}
-        <div
+        <input
+          type="file"
+          ref={fileInputRef}
+          hidden
+          accept={activeType === 'wordpress' ? '.xml' : '.zip,.md,.markdown'}
+          onChange={handleFileChange}
+        />
+        <button
+          type="button"
+          disabled={importing}
           onClick={() => fileInputRef.current?.click()}
-          className={`border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition ${
+          className={`w-full rounded-container border border-dashed px-4 py-6 text-center transition-colors disabled:opacity-60 ${
             selectedFile
-              ? 'border-blue-500 bg-blue-50/20'
-              : 'border-slate-300 hover:border-blue-400 bg-slate-50/50'
+              ? 'border-console-accent bg-console-selection'
+              : 'border-[color:var(--console-control-border)] bg-console-paper hover:bg-console-selection'
           }`}
         >
-          <input
-            type="file"
-            ref={fileInputRef}
-            className="hidden"
-            accept={activeType === 'wordpress' ? '.xml' : '.zip,.md,.markdown'}
-            onChange={handleFileChange}
-          />
-
-          <UploadCloud className="mx-auto h-10 w-10 text-slate-400 mb-2" />
-          {selectedFile ? (
-            <div>
-              <p className="text-sm font-semibold text-slate-800">{selectedFile.name}</p>
-              <p className="text-xs text-slate-400 mt-0.5">
-                {(selectedFile.size / 1024).toFixed(1)} KB • Click to change file
-              </p>
-            </div>
-          ) : (
-            <div>
-              <p className="text-sm font-semibold text-slate-700">
-                Click to browse or drop your {activeType === 'wordpress' ? 'WordPress .xml' : 'Markdown .zip / .md'} file here
-              </p>
-              <p className="text-xs text-slate-400 mt-1">
-                {activeType === 'wordpress' ? 'Supports WordPress WXR format' : 'Supports .zip archives or individual .md files'}
-              </p>
-            </div>
-          )}
-        </div>
+          <UploadCloud className="mx-auto mb-2 size-6 text-console-muted" strokeWidth={1.5} aria-hidden="true" />
+          <span className="block break-all text-sm font-semibold text-console-ink">
+            {selectedFile ? selectedFile.name : 'Choose a file'}
+          </span>
+          <span className="mt-1 block text-sm text-console-muted">
+            {selectedFile
+              ? `${(selectedFile.size / 1024).toFixed(1)} KB · Choose a different file`
+              : activeType === 'wordpress' ? 'WordPress export (.xml)' : 'Markdown file or archive (.md, .markdown, .zip)'}
+          </span>
+        </button>
 
         <div className="flex items-center justify-end gap-3 pt-2">
           <Button
-            label={importing ? 'Importing Content...' : 'Start Import'}
+            label={importing ? 'Importing…' : 'Start import'}
             variant="primary"
             isLoading={importing}
             isDisabled={!selectedFile || importing}
@@ -245,15 +207,15 @@ export default function ImportPage() {
               <FileDown className="h-5 w-5" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-slate-900">Export Blog Archive</h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Download a complete .zip archive containing all your posts (as Markdown with YAML frontmatter), tags, comments, and subscribers.
+              <h2 className="font-semibold text-console-ink">Export blog archive</h2>
+              <p className="mt-1 text-sm text-console-muted">
+                Download posts as Markdown, along with tags, comments, and subscribers.
               </p>
             </div>
           </div>
           <Button
-            label={exporting ? 'Exporting...' : 'Download Archive (.zip)'}
-            variant="primary"
+            label={exporting ? 'Exporting…' : 'Download archive (.zip)'}
+            variant="secondary"
             isLoading={exporting}
             isDisabled={exporting}
             icon={exporting ? undefined : <FileDown className="h-4 w-4" />}

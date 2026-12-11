@@ -13,7 +13,8 @@ module.exports = {
     extend: {
       fontFamily: {
         sans: [
-          'Figtree',
+          'var(--console-sans)',
+          '"Noto Sans Thai"',
           '-apple-system',
           'BlinkMacSystemFont',
           '"Segoe UI"',
@@ -23,6 +24,7 @@ module.exports = {
           'sans-serif',
         ],
         mono: [
+          'var(--console-mono)',
           'ui-monospace',
           '"SF Mono"',
           'Monaco',
@@ -44,6 +46,15 @@ module.exports = {
         'astryx-high': '0 12px 32px rgba(0, 0, 0, 0.12), 0 4px 12px rgba(0, 0, 0, 0.06)',
       },
       colors: {
+        console: {
+          paper: 'var(--console-paper)',
+          panel: 'var(--console-panel)',
+          ink: 'var(--console-ink)',
+          muted: 'var(--console-muted)',
+          line: 'var(--console-line)',
+          accent: 'var(--console-accent)',
+          selection: 'var(--console-selection)',
+        },
         brand: {
           50: "#eff6ff",
           100: "#dbeafe",

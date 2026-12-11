@@ -29,7 +29,7 @@ describe('PublishChecklistPopover', () => {
   it('renders all checks passed when all criteria are met', () => {
     render(<PublishChecklistPopover {...defaultProps} />)
 
-    expect(screen.getByText('Pre-Flight Checklist')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Publish checklist' })).toBeInTheDocument()
     expect(getByShallowText('6/6 passed')).toBeInTheDocument()
     expect(screen.getByText('Ready to publish')).toBeInTheDocument()
   })
@@ -90,7 +90,7 @@ describe('PublishChecklistPopover', () => {
     render(<PublishChecklistPopover {...defaultProps} wordCount={5} />)
 
     expect(screen.getByText('Required fields missing')).toBeInTheDocument()
-    expect(screen.getByText('Recommended minimum 30 words for quality reading')).toBeInTheDocument()
+    expect(screen.getByText('Write at least 30 words')).toBeInTheDocument()
   })
 
   it('uses Thai character counts and keeps the translation review advisory', () => {

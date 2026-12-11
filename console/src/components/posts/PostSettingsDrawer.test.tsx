@@ -56,7 +56,8 @@ describe('PostSettingsDrawer', () => {
     render(<PostSettingsDrawer {...defaultProps} />)
 
     // Heading
-    expect(screen.getByText('Post Settings')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Post settings' })).toBeInTheDocument()
+    expect(screen.getByText('Featured cover image', { exact: true })).toBeInTheDocument()
 
     // SEO Preview Button Trigger
     expect(screen.getByText('SEO & Social Preview')).toBeInTheDocument()

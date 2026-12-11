@@ -64,26 +64,26 @@ export default function PublishChecklistPopover({
   const checks = [
     {
       id: 'title',
-      label: 'Compelling title',
-      desc: title.trim().length >= 5 ? 'Title is set and descriptive' : 'Add a title at least 5 characters long',
+      label: 'Post title',
+      desc: title.trim().length >= 5 ? 'At least 5 characters' : 'Add a title at least 5 characters long',
       passed: title.trim().length >= 5,
       required: true,
     },
     {
       id: 'slug',
-      label: 'Clean URL slug',
+      label: 'URL slug',
       desc: slug.trim().length > 0 ? `slug: /${slug}` : 'Provide a URL slug for web access',
       passed: slug.trim().length > 0,
       required: true,
     },
     {
       id: 'content',
-      label: 'Article body copy',
+      label: 'Post body',
       desc: thai
         ? `${thaiCharacters} characters written (Thai; word count is not estimated)`
         : wordCount >= 30
           ? `${wordCount} words written`
-          : 'Recommended minimum 30 words for quality reading',
+          : 'Write at least 30 words',
       passed: contentPassed,
       required: !thai,
     },
@@ -128,39 +128,35 @@ export default function PublishChecklistPopover({
     : 'warning'
 
   return (
-    <Card padding={4} className="w-80">
-      <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
-        <span className="text-xs font-semibold text-zinc-900">Pre-Flight Checklist</span>
+    <Card padding={4} className="w-full max-w-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-console-line pb-3">
+        <h2 id="publish-checklist-title" className="text-sm font-semibold text-console-ink">Publish checklist</h2>
         <Badge label={`${passedCount}/${totalCount} passed`} variant={summaryVariant} />
       </div>
 
-      <div className="mt-3 space-y-2.5">
+      <div className="mt-3 space-y-2">
         {checks.map((chk) => (
           <div
             key={chk.id}
-            className="flex items-start justify-between gap-2.5 rounded-lg p-1.5 hover:bg-zinc-50 transition"
+            className="flex flex-wrap items-start justify-between gap-2 rounded-inner p-2"
           >
-            <div className="flex items-start gap-2 min-w-0">
+            <div className="flex min-w-0 flex-1 basis-40 items-start gap-2">
               {chk.passed ? (
                 <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" aria-hidden="true" />
               ) : (
                 <AlertCircle
                   className={`h-4 w-4 shrink-0 mt-0.5 ${
-                    chk.required || chk.warning ? 'text-amber-500' : 'text-zinc-400'
+                    chk.required || chk.warning ? 'text-amber-500' : 'text-console-muted'
                   }`}
                   aria-hidden="true"
                 />
               )}
               <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-xs font-medium text-zinc-800">{chk.label}</span>
-                  {chk.required ? (
-                    <span className="text-[10px] text-red-500 font-mono">*</span>
-                  ) : (
-                    <span className="text-[9px] text-zinc-400 uppercase font-mono">optional</span>
-                  )}
+                <div className="flex flex-wrap items-baseline gap-x-2">
+                  <span className="text-sm font-medium text-console-ink">{chk.label}</span>
+                  <span className="text-xs text-console-muted">{chk.required ? 'Required' : 'Optional'}</span>
                 </div>
-                <p className="text-[11px] text-zinc-500 leading-tight">{chk.desc}</p>
+                <p className="text-sm leading-snug text-console-muted">{chk.desc}</p>
               </div>
             </div>
 

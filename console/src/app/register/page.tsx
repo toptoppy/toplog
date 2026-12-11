@@ -45,7 +45,7 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#fcfcfd] p-4">
+    <div className="flex min-h-screen items-center justify-center bg-console-paper p-4">
       <Card padding={8} className="w-full max-w-sm">
         <div className="flex flex-col items-center text-center mb-8">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-zinc-900 text-white shadow-sm ring-1 ring-zinc-700/60 mb-4">

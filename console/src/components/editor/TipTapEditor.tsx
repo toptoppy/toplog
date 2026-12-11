@@ -931,10 +931,10 @@ export default function TipTapEditor({
   )
 
   const contentRenderer = activeTab === 'preview' ? (
-    <div className="prose max-w-none text-zinc-900 leading-relaxed font-serif text-lg py-4">
+    <div className="editor-preview prose py-4 text-console-ink">
       <div
         dangerouslySetInnerHTML={{
-          __html: editor.getHTML() || '<p class="text-zinc-400 italic">No content to preview.</p>',
+          __html: editor.getHTML() || '<p class="text-console-muted">No content to preview.</p>',
         }}
       />
     </div>

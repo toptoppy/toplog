@@ -3,6 +3,7 @@ package com.app
 import com.app.api.dto.*
 import com.app.config.AppConfig
 import com.app.domain.model.*
+import com.sun.net.httpserver.HttpServer
 import io.ktor.client.call.*
 import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.client.request.*
@@ -20,6 +21,7 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
+import java.net.InetSocketAddress
 import java.time.Instant
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -56,6 +58,67 @@ class ApiIntegrationTest {
                     PostRevisions
                 )
             }
+        }
+    }
+
+    @Test
+    fun aiProviderUsesSavedOverrideAndRequiresANewKeyForADifferentEndpoint(@TempDir tempDir: File) = testApplication {
+        application { configureApp(createTestConfig(tempDir), initDb = false, startScheduler = false) }
+        val client = createClient { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+        val token = client.post("/api/auth/register") {
+            contentType(ContentType.Application.Json)
+            setBody(RegisterRequest("ai-settings@test.example", "password123", "AI settings tester"))
+        }.body<AuthResponse>().token
+        val blog = client.post("/api/console/blogs") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(CreateBlogRequest(subdomain = "ai-settings", title = "AI settings"))
+        }.body<BlogDto>()
+        val path = "/api/console/blogs/${blog.id}"
+        suspend fun update(settings: UpdateBlogRequest) = client.put(path) {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(settings)
+        }
+        suspend fun status() = client.get("$path/ai/status") { bearerAuth(token) }.body<AiStatusDto>()
+        suspend fun testConnection(settings: TestAiRequest) = client.post("$path/ai/test") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(settings)
+        }.body<AiTestResponseDto>()
+
+        val provider = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        provider.createContext("/openai/v1/chat/completions") { call ->
+            val request = Json.parseToJsonElement(call.requestBody.bufferedReader().use { it.readText() }).jsonObject
+            val expected = call.requestMethod == "POST" &&
+                call.requestHeaders.getFirst("Authorization") == "Bearer fixture-key" &&
+                request["model"].toString() == "\"publisher/model\"" &&
+                request["messages"]?.jsonArray?.size == 2
+            val response = if (expected) """{"choices":[{"message":{"content":"CONNECTED"}}]}""" else "{}"
+            val bytes = response.toByteArray()
+            call.sendResponseHeaders(if (expected) 200 else 422, bytes.size.toLong())
+            call.responseBody.use { it.write(bytes) }
+        }
+        provider.start()
+        try {
+            val baseUrl = "http://127.0.0.1:${provider.address.port}/openai/v1"
+            val model = "publisher/model"
+            val override = TestAiRequest(apiKey = "fixture-key", baseUrl = baseUrl, model = model)
+            assertTrue(testConnection(override).success)
+            assertEquals(HttpStatusCode.OK, update(UpdateBlogRequest(aiApiKey = "fixture-key", aiBaseUrl = baseUrl, aiModel = model)).status)
+            assertTrue(testConnection(TestAiRequest()).success)
+            assertEquals(baseUrl, status().baseUrl)
+
+            val otherUrl = "$baseUrl/other"
+            assertEquals("Enter an API key for this endpoint", testConnection(TestAiRequest(baseUrl = otherUrl)).error)
+            assertEquals(HttpStatusCode.BadRequest, update(UpdateBlogRequest(aiBaseUrl = otherUrl)).status)
+            assertEquals(baseUrl, status().baseUrl)
+            assertEquals(HttpStatusCode.OK, update(UpdateBlogRequest(aiBaseUrl = "$baseUrl/", aiModel = model)).status)
+            assertTrue(testConnection(TestAiRequest()).success)
+            assertEquals(HttpStatusCode.OK, update(UpdateBlogRequest(aiApiKey = "", aiBaseUrl = "", aiModel = "")).status)
+            assertTrue(!status().isCustom)
+        } finally {
+            provider.stop(0)
         }
     }
 

@@ -351,19 +351,19 @@ export default function PostsListPage() {
       : 100
 
   return (
-    <div className="w-full p-8 space-y-6">
+    <div className="w-full space-y-6 px-4 py-6 sm:px-8">
       {/* Top Header Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b border-zinc-200/80">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <h1 className="text-2xl font-bold tracking-tight text-zinc-900">Posts</h1>
+            <h1 className="text-2xl font-semibold text-console-ink">Posts</h1>
             <Badge label={String(posts.length)} variant="neutral" />
           </div>
-          <p className="text-sm text-zinc-500">
+          <p className="text-sm text-console-muted">
             Write, localize, schedule, and publish articles across your publication.
           </p>
         </div>
-        <div className="flex items-center gap-2.5 self-start sm:self-auto">
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
           {counts.SCHEDULED > 0 && (
             <Button
               label={runningScheduler ? 'Checking...' : 'Check Due Posts'}
@@ -411,31 +411,32 @@ export default function PostsListPage() {
       )}
 
       {/* Bilingual Translation Progress Widget */}
-      <Card padding={4} className="flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
+      <Card padding={4} className="flex flex-col justify-between gap-4 text-sm xl:flex-row xl:items-center">
         <div className="flex items-center gap-3.5">
           <div className="flex h-10 w-10 items-center justify-center rounded-element bg-zinc-100 text-zinc-800 border border-zinc-200/80 shrink-0 shadow-astryx-low">
             <Languages className="h-5 w-5" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <span className="font-semibold text-zinc-900 text-sm">Bilingual Translation Health</span>
+              <span className="font-semibold text-console-ink">English and Thai versions</span>
               <Badge label={`${coveragePercent}% Translated`} variant="info" />
             </div>
-            <p className="text-[11px] text-zinc-500 mt-0.5">
-              {translationStats.fullyTranslated} of {translationStats.total} articles have both English 🇬🇧 and Thai 🇹🇭 versions.
+            <p className="mt-1 text-sm text-console-muted">
+              {translationStats.fullyTranslated} of {translationStats.total} posts have both versions
             </p>
           </div>
         </div>
 
         {/* Translation Filter Pills */}
-        <div className="flex items-center gap-1.5 flex-wrap self-start md:self-auto">
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter posts by translation">
           <button
             type="button"
             onClick={() => setTranslationFilter('ALL')}
-            className={`px-3 py-1.5 rounded-inner text-xs font-medium transition ${
+            aria-pressed={translationFilter === 'ALL'}
+            className={`min-h-9 rounded-inner border border-console-line px-3 py-2 text-sm font-medium transition-colors ${
               translationFilter === 'ALL'
-                ? 'bg-zinc-900 text-white shadow-astryx-low font-semibold'
-                : 'bg-zinc-50 border border-zinc-200 text-zinc-600 hover:text-zinc-900 hover:border-zinc-300'
+                ? 'bg-console-selection text-console-accent'
+                : 'text-console-muted hover:bg-console-paper hover:text-console-ink'
             }`}
           >
             All ({translationStats.total})
@@ -443,10 +444,11 @@ export default function PostsListPage() {
           <button
             type="button"
             onClick={() => setTranslationFilter('COMPLETE')}
-            className={`px-3 py-1.5 rounded-inner text-xs font-medium transition flex items-center gap-1.5 ${
+            aria-pressed={translationFilter === 'COMPLETE'}
+            className={`flex min-h-9 items-center gap-2 rounded-inner border border-console-line px-3 py-2 text-sm font-medium transition-colors ${
               translationFilter === 'COMPLETE'
-                ? 'bg-emerald-600 text-white shadow-astryx-low font-semibold'
-                : 'bg-zinc-50 border border-zinc-200 text-emerald-700 hover:border-emerald-300'
+                ? 'bg-console-selection text-console-accent'
+                : 'text-console-muted hover:bg-console-paper hover:text-console-ink'
             }`}
           >
             <CheckCircle2 className="h-3.5 w-3.5" />
@@ -456,26 +458,28 @@ export default function PostsListPage() {
             <button
               type="button"
               onClick={() => setTranslationFilter('MISSING_TH')}
-              className={`px-3 py-1.5 rounded-inner text-xs font-medium transition flex items-center gap-1.5 ${
+              aria-pressed={translationFilter === 'MISSING_TH'}
+              className={`min-h-9 rounded-inner border border-console-line px-3 py-2 text-sm font-medium transition-colors ${
                 translationFilter === 'MISSING_TH'
-                  ? 'bg-amber-600 text-white shadow-astryx-low font-semibold'
-                  : 'bg-zinc-50 border border-zinc-200 text-amber-700 hover:border-amber-300'
+                  ? 'bg-console-selection text-console-accent'
+                  : 'text-console-muted hover:bg-console-paper hover:text-console-ink'
               }`}
             >
-              <span>🇹🇭 Needs Thai ({translationStats.missingTh})</span>
+              <span>Needs Thai ({translationStats.missingTh})</span>
             </button>
           )}
           {translationStats.missingEn > 0 && (
             <button
               type="button"
               onClick={() => setTranslationFilter('MISSING_EN')}
-              className={`px-3 py-1.5 rounded-inner text-xs font-medium transition flex items-center gap-1.5 ${
+              aria-pressed={translationFilter === 'MISSING_EN'}
+              className={`min-h-9 rounded-inner border border-console-line px-3 py-2 text-sm font-medium transition-colors ${
                 translationFilter === 'MISSING_EN'
-                  ? 'bg-amber-600 text-white shadow-astryx-low font-semibold'
-                  : 'bg-zinc-50 border border-zinc-200 text-amber-700 hover:border-amber-300'
+                  ? 'bg-console-selection text-console-accent'
+                  : 'text-console-muted hover:bg-console-paper hover:text-console-ink'
               }`}
             >
-              <span>🇬🇧 Needs English ({translationStats.missingEn})</span>
+              <span>Needs English ({translationStats.missingEn})</span>
             </button>
           )}
         </div>
@@ -498,7 +502,7 @@ export default function PostsListPage() {
         </div>
 
         {/* Status Filter */}
-        <div className="self-start sm:self-auto">
+        <div className="max-w-full overflow-x-auto p-1">
           <SegmentedControl
             label="Filter posts by status"
             size="sm"
@@ -506,7 +510,11 @@ export default function PostsListPage() {
             onChange={(v) => setStatusFilter(v)}
           >
             {(['ALL', 'PUBLISHED', 'SCHEDULED', 'DRAFT'] as const).map((s) => (
-              <SegmentedControlItem key={s} value={s} label={`${s} (${counts[s]})`} />
+              <SegmentedControlItem
+                key={s}
+                value={s}
+                label={`${s === 'ALL' ? 'All statuses' : s[0] + s.slice(1).toLowerCase()} (${counts[s]})`}
+              />
             ))}
           </SegmentedControl>
         </div>
@@ -518,14 +526,14 @@ export default function PostsListPage() {
           <div className="p-12">
             <EmptyState
               icon={<FileText className="h-6 w-6 text-zinc-400" />}
-              title="No posts found"
+              title={search || statusFilter !== 'ALL' || translationFilter !== 'ALL' ? 'No matching posts' : 'No posts yet'}
               description={
-                search || statusFilter !== 'ALL'
-                  ? 'Try adjusting your filters or search keywords.'
-                  : 'Get started by composing your first article.'
+                search || statusFilter !== 'ALL' || translationFilter !== 'ALL'
+                  ? 'Try a different search or change your filters.'
+                  : 'Write your first post when you’re ready.'
               }
               actions={
-                !search && statusFilter === 'ALL' ? (
+                !search && statusFilter === 'ALL' && translationFilter === 'ALL' ? (
                   <Button
                     label="Write Post"
                     variant="primary"
@@ -540,8 +548,8 @@ export default function PostsListPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-zinc-600">
-              <thead className="bg-zinc-50/75 border-b border-zinc-100 text-[11px] font-mono font-medium uppercase tracking-wider text-zinc-500">
+            <table className="w-full text-left text-sm text-console-muted">
+              <thead className="border-b border-console-line bg-console-paper text-sm font-medium text-console-ink">
                 <tr>
                   <th className="w-10 px-4 py-3 text-center">
                     <input

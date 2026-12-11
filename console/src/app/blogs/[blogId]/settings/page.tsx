@@ -9,7 +9,7 @@ import {
   Palette,
   Code2,
   Settings as SettingsIcon,
-  Sparkles,
+  Plug,
 } from 'lucide-react'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
@@ -20,6 +20,15 @@ import BrandingTab from '@/components/settings/BrandingTab'
 import CodeInjectionTab from '@/components/settings/CodeInjectionTab'
 import AiSettingsTab, { PROVIDER_PRESETS } from '@/components/settings/AiSettingsTab'
 
+const settingsSections = [
+  { value: 'general', label: 'General', Icon: SettingsIcon },
+  { value: 'branding', label: 'Appearance', Icon: Palette },
+  { value: 'code', label: 'Code', Icon: Code2 },
+  { value: 'ai', label: 'AI provider', Icon: Plug },
+] as const
+
+type SettingsSection = typeof settingsSections[number]['value']
+
 export default function BlogSettingsPage() {
   const params = useParams()
   const blogId = Number(params.blogId)
@@ -27,16 +36,16 @@ export default function BlogSettingsPage() {
   const faviconInputRef = useRef<HTMLInputElement>(null)
 
   const [blog, setBlog] = useState<Blog | null>(null)
-  const [activeTab, setActiveTab] = useState<'general' | 'branding' | 'code' | 'ai'>('general')
+  const [activeTab, setActiveTab] = useState<SettingsSection>('general')
 
   // AI Connection State
   const [aiStatus, setAiStatus] = useState<AiStatus | null>(null)
+  const [aiStatusError, setAiStatusError] = useState(false)
   const [testingAi, setTestingAi] = useState(false)
   const [aiTestResult, setAiTestResult] = useState<AiTestResult | null>(null)
   const [aiApiKey, setAiApiKey] = useState('')
-  const [aiBaseUrl, setAiBaseUrl] = useState('')
-  const [aiModel, setAiModel] = useState('')
-  const [showAiKey, setShowAiKey] = useState(false)
+  const [draftBaseUrl, setAiBaseUrl] = useState<string | null>(null)
+  const [draftModel, setAiModel] = useState<string | null>(null)
   const [savingAi, setSavingAi] = useState(false)
   const [aiSaveMessage, setAiSaveMessage] = useState('')
   const [aiSaveError, setAiSaveError] = useState('')
@@ -84,36 +93,74 @@ export default function BlogSettingsPage() {
         setCodeHead(b.codeHead || '')
         setCodeFoot(b.codeFoot || '')
         setDarkModeEnabled(b.darkModeEnabled ?? true)
-        setAiApiKey(b.aiApiKey || '')
-        setAiBaseUrl(b.aiBaseUrl || '')
-        setAiModel(b.aiModel || '')
+        setAiApiKey('')
+        setAiBaseUrl(null)
+        setAiModel(null)
       })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false))
 
-    api.ai.status(blogId).then(setAiStatus).catch(console.error)
+    void refreshAiStatus()
   }, [blogId])
+
+  async function refreshAiStatus() {
+    setAiStatusError(false)
+    try {
+      setAiStatus(await api.ai.status(blogId))
+    } catch {
+      setAiStatus(null)
+      setAiStatusError(true)
+    }
+  }
+
+  const effectiveBlogUrl = blog?.hasCustomAiKey ? blog.aiBaseUrl || aiStatus?.baseUrl || '' : ''
+  const effectiveBlogModel = blog?.hasCustomAiKey ? blog.aiModel || aiStatus?.model || '' : ''
+  const aiBaseUrl = draftBaseUrl ?? effectiveBlogUrl
+  const aiModel = draftModel ?? effectiveBlogModel
+
+  const editAiField = (setter: (value: string) => void) => (value: string) => {
+    setter(value)
+    setAiTestResult(null)
+    setAiSaveMessage('')
+    setAiSaveError('')
+  }
+
+  const getAiOverride = () => {
+    const apiKey = aiApiKey.trim()
+    const baseUrl = aiBaseUrl.trim().replace(/\/+$/, '')
+    const model = aiModel.trim()
+    if (!baseUrl || !model) throw new Error('Enter the API base URL and model ID')
+    let url: URL
+    try {
+      url = new URL(baseUrl)
+    } catch {
+      throw new Error('Enter a valid API base URL, such as https://api.example.com/v1')
+    }
+    if (url.protocol !== 'https:' || url.username || url.password ||
+        url.search || url.hash || /\/chat\/completions$/i.test(url.pathname)) {
+      throw new Error('Enter an HTTPS API root without credentials, query parameters, or /chat/completions')
+    }
+    if (!apiKey && (!blog?.hasCustomAiKey || effectiveBlogUrl.replace(/\/+$/, '') !== baseUrl)) {
+      throw new Error('Enter an API key for this endpoint')
+    }
+    if (apiKey.includes('••••')) throw new Error('Enter the API key from your provider')
+    return { baseUrl, model, ...(apiKey ? { apiKey } : {}) }
+  }
 
   const handleTestAiConnection = async () => {
     setTestingAi(true)
     setAiTestResult(null)
+    setAiSaveError('')
+    setAiSaveMessage('')
     try {
-      const payload: { apiKey?: string; baseUrl?: string; model?: string } = {}
-      if (aiApiKey && !aiApiKey.includes('••••')) {
-        payload.apiKey = aiApiKey.trim()
-      }
-      if (aiBaseUrl.trim()) {
-        payload.baseUrl = aiBaseUrl.trim()
-      }
-      if (aiModel.trim()) {
-        payload.model = aiModel.trim()
-      }
+      const usesSystem = !blog?.hasCustomAiKey && !aiApiKey.trim() && !aiBaseUrl.trim() && !aiModel.trim()
+      const payload = usesSystem ? {} : getAiOverride()
       const res = await api.ai.test(blogId, payload)
       setAiTestResult(res)
     } catch (err: any) {
       setAiTestResult({
         success: false,
-        provider: aiStatus?.provider || 'OpenRouter',
+        provider: aiStatus?.provider || 'Custom provider',
         model: aiModel.trim() || aiStatus?.model || '',
         error: err.message || 'Connection test failed',
       })
@@ -127,18 +174,18 @@ export default function BlogSettingsPage() {
     setAiSaveError('')
     setAiSaveMessage('')
     try {
+      const override = getAiOverride()
       const updated = await api.blogs.update(blogId, {
-        aiApiKey: aiApiKey.trim(),
-        aiBaseUrl: aiBaseUrl.trim(),
-        aiModel: aiModel.trim(),
+        aiApiKey: override.apiKey,
+        aiBaseUrl: override.baseUrl,
+        aiModel: override.model,
       })
       setBlog(updated)
-      setAiApiKey(updated.aiApiKey || '')
+      setAiApiKey('')
       setAiBaseUrl(updated.aiBaseUrl || '')
       setAiModel(updated.aiModel || '')
-      setAiSaveMessage('AI configuration saved successfully!')
-      const newStatus = await api.ai.status(blogId)
-      setAiStatus(newStatus)
+      setAiSaveMessage('AI settings saved')
+      await refreshAiStatus()
     } catch (err: any) {
       setAiSaveError(err.message || 'Failed to save AI configuration')
     } finally {
@@ -153,6 +200,7 @@ export default function BlogSettingsPage() {
     setSavingAi(true)
     setAiSaveError('')
     setAiSaveMessage('')
+    setAiTestResult(null)
     try {
       const updated = await api.blogs.update(blogId, {
         aiApiKey: '',
@@ -163,9 +211,8 @@ export default function BlogSettingsPage() {
       setAiApiKey('')
       setAiBaseUrl('')
       setAiModel('')
-      setAiSaveMessage('Custom AI key removed. Reverted to system default settings.')
-      const newStatus = await api.ai.status(blogId)
-      setAiStatus(newStatus)
+      setAiSaveMessage('System default restored')
+      await refreshAiStatus()
     } catch (err: any) {
       setAiSaveError(err.message || 'Failed to reset AI settings')
     } finally {
@@ -173,11 +220,10 @@ export default function BlogSettingsPage() {
     }
   }
 
-  const handleSelectProviderPreset = (preset: typeof PROVIDER_PRESETS[number]) => {
-    setAiBaseUrl(preset.baseUrl)
-    if (!aiModel || PROVIDER_PRESETS.some((p) => p.defaultModel === aiModel)) {
-      setAiModel(preset.defaultModel)
-    }
+  const handleSelectProvider = (baseUrl: string) => {
+    editAiField(setAiBaseUrl)(baseUrl)
+    setAiModel(PROVIDER_PRESETS.find((preset) => preset.baseUrl === baseUrl)?.defaultModel || '')
+    setAiApiKey('')
   }
 
   const handleFileUpload = async (
@@ -272,11 +318,11 @@ export default function BlogSettingsPage() {
   }
 
   return (
-    <div className="w-full max-w-5xl mx-auto p-8 space-y-6">
+    <div className="mx-auto w-full max-w-5xl space-y-6 px-4 py-6 sm:px-8">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-neutral-900">Blog Settings</h1>
-        <p className="text-xs text-neutral-500 mt-1">
-          Customize your domain, theme branding, typography, and inject tracking codes.
+        <h1 className="text-2xl font-semibold text-console-ink">Blog settings</h1>
+        <p className="mt-1 text-sm text-console-muted">
+          Manage your blog’s domain, appearance, code, and AI provider.
         </p>
       </div>
 
@@ -287,20 +333,33 @@ export default function BlogSettingsPage() {
         <Banner status="success" title={message} container="section" />
       )}
 
-      {/* Astryx Segmented Tabs */}
-      <SegmentedControl
-        label="Settings sections"
-        value={activeTab}
-        onChange={(v) => setActiveTab(v as 'general' | 'branding' | 'code' | 'ai')}
-        size="sm"
-      >
-        <SegmentedControlItem value="general" label="General & Domain" icon={<SettingsIcon className="h-3.5 w-3.5" />} />
-        <SegmentedControlItem value="branding" label="Branding & Appearance" icon={<Palette className="h-3.5 w-3.5" />} />
-        <SegmentedControlItem value="code" label="Code Injection" icon={<Code2 className="h-3.5 w-3.5" />} />
-        <SegmentedControlItem value="ai" label="AI & OpenRouter" icon={<Sparkles className="h-3.5 w-3.5 text-blue-600" />} />
-      </SegmentedControl>
+      <div className="space-y-2 sm:hidden">
+        <label htmlFor="settings-section" className="block text-sm font-medium text-console-ink">Settings section</label>
+        <select
+          id="settings-section"
+          value={activeTab}
+          onChange={(event) => setActiveTab(event.target.value as SettingsSection)}
+          className="min-h-10 w-full rounded-element border border-stone-500 bg-console-panel px-3 text-sm text-console-ink"
+        >
+          {settingsSections.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+        </select>
+      </div>
+      <div className="hidden sm:block">
+        <SegmentedControl
+          label="Settings sections"
+          value={activeTab}
+          onChange={(value) => setActiveTab(value as SettingsSection)}
+        >
+          {settingsSections.map(({ value, label, Icon }) => (
+            <SegmentedControlItem key={value} value={value} label={label} icon={<Icon className="h-4 w-4" />} />
+          ))}
+        </SegmentedControl>
+      </div>
 
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form onSubmit={activeTab === 'ai' ? (event) => {
+        event.preventDefault()
+        if (!testingAi && !savingAi) void handleSaveAiSettings()
+      } : handleSubmit} className="space-y-6">
         {/* TAB 1: General & Domain */}
         {activeTab === 'general' && (
           <GeneralDomainTab
@@ -355,22 +414,21 @@ export default function BlogSettingsPage() {
         {/* TAB 4: AI & OpenRouter Connection */}
         {activeTab === 'ai' && (
           <AiSettingsTab
-            blog={blog}
+            hasCustomKey={Boolean(blog.hasCustomAiKey)}
             aiStatus={aiStatus}
+            statusError={aiStatusError}
             aiApiKey={aiApiKey}
-            setAiApiKey={setAiApiKey}
-            showAiKey={showAiKey}
-            setShowAiKey={setShowAiKey}
+            setAiApiKey={editAiField(setAiApiKey)}
             aiModel={aiModel}
-            setAiModel={setAiModel}
+            setAiModel={editAiField(setAiModel)}
             aiBaseUrl={aiBaseUrl}
-            setAiBaseUrl={setAiBaseUrl}
+            setAiBaseUrl={editAiField(setAiBaseUrl)}
             testingAi={testingAi}
             handleTestAiConnection={handleTestAiConnection}
             savingAi={savingAi}
             handleSaveAiSettings={handleSaveAiSettings}
             handleClearCustomAiKey={handleClearCustomAiKey}
-            handleSelectProviderPreset={handleSelectProviderPreset}
+            handleSelectProvider={handleSelectProvider}
             aiSaveMessage={aiSaveMessage}
             aiSaveError={aiSaveError}
             aiTestResult={aiTestResult}

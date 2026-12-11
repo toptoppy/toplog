@@ -167,7 +167,7 @@ export default function SeoPreviewModal({
       </div>
 
       {/* Modal Body */}
-      <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-[#f4f4f6]">
+      <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-console-paper">
         {/* TAB 1: GOOGLE SERP PREVIEW */}
         {activeTab === 'google' && (
           <div className="space-y-4">
@@ -390,7 +390,7 @@ export default function SeoPreviewModal({
                 </div>
 
                 {/* Facebook Link Card */}
-                <div className="rounded-lg overflow-hidden border border-zinc-200 bg-[#f0f2f5]">
+                <div className="rounded-lg overflow-hidden border border-zinc-200 bg-console-selection">
                   <div className="aspect-[1.91/1] bg-zinc-100 overflow-hidden">
                     {featuredImageUrl ? (
                       <img src={featuredImageUrl} alt={title} className="w-full h-full object-cover" />

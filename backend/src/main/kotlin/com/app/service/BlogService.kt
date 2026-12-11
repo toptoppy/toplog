@@ -140,6 +140,17 @@ class BlogService(
         }
 
         dbQuery {
+            if (request.aiBaseUrl != null &&
+                (request.aiApiKey == null || request.aiApiKey.contains("••••"))
+            ) {
+                val current = Blogs.selectAll().where { Blogs.id eq blogId }.forUpdate().firstOrNull()
+                    ?: throw NoSuchElementException("Blog not found")
+                val savedUrl = current[Blogs.aiBaseUrl] ?: LEGACY_BLOG_AI_BASE_URL
+                val nextUrl = request.aiBaseUrl.trim().ifBlank { LEGACY_BLOG_AI_BASE_URL }
+                require(current[Blogs.aiApiKey].isNullOrBlank() || savedUrl.trimEnd('/') == nextUrl.trimEnd('/')) {
+                    "Enter an API key for this endpoint"
+                }
+            }
             Blogs.update({ Blogs.id eq blogId }) {
                 request.title?.let { t -> it[Blogs.title] = t.trim() }
                 request.description?.let { d -> it[Blogs.description] = d.trim() }

@@ -108,8 +108,8 @@ export default function PostSettingsDrawer({
   return (
     <aside className="w-full lg:w-80 xl:w-96 shrink-0 rounded-container border border-neutral-200/90 bg-white p-5 shadow-astryx-low space-y-5">
       <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-700">
-          Post Settings
+        <h3 className="text-sm font-semibold text-console-ink">
+          Post settings
         </h3>
         <IconButton
           label="Close post settings"
@@ -157,8 +157,8 @@ export default function PostSettingsDrawer({
 
       {/* Featured Image */}
       <div>
-        <label className="block text-[11px] font-mono font-medium uppercase tracking-wider text-neutral-500 mb-1.5">
-          Featured Cover Image
+        <label className="mb-2 block text-sm font-medium text-console-ink">
+          Featured cover image
         </label>
         {featuredImageUrl ? (
           <div className="relative group mb-2 rounded-element overflow-hidden border border-neutral-200">

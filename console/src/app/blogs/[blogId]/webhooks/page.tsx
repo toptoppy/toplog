@@ -195,24 +195,21 @@ export default function WebhooksPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="w-full max-w-5xl space-y-6 px-4 py-6 sm:px-8">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-col items-start gap-4 sm:flex-row sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
-            <WebhookIcon className="h-6 w-6 text-blue-600" />
-            Outgoing Webhooks
-          </h1>
-          <p className="text-sm text-slate-500 mt-0.5">
-            Send real-time HTTP payloads to external endpoints (Zapier, n8n, Slack, Discord, or your API) with HMAC-SHA256 signatures.
+          <h1 className="text-2xl font-semibold text-console-ink">Webhooks</h1>
+          <p className="mt-1 text-sm text-console-muted">
+            Send signed notifications to another service when posts change.
           </p>
         </div>
-        <Button
-          label="Add Webhook"
+        {webhooks.length > 0 && <Button
+          label="Add webhook"
           variant="primary"
           icon={<Plus className="h-4 w-4" />}
           onClick={openCreateModal}
-        />
+        />}
       </div>
 
       {error && (
@@ -233,14 +230,15 @@ export default function WebhooksPage() {
 
       {/* Webhooks List */}
       {webhooks.length === 0 ? (
-        <Card padding={0} className="rounded-2xl border-dashed p-12">
+        <Card padding={4}>
           <EmptyState
-            title="No Webhooks Configured"
-            description="Connect your blog to external automation tools to receive instant notifications when posts are published or updated."
-            icon={<WebhookIcon className="h-12 w-12 text-slate-300" />}
+            isCompact
+            title="No webhooks yet"
+            description="Add an endpoint and choose which post events it receives."
+            icon={<WebhookIcon className="size-6 text-console-muted" />}
             actions={
               <Button
-                label="Create Your First Webhook"
+                label="Add webhook"
                 variant="primary"
                 size="sm"
                 icon={<Plus className="h-4 w-4" />}
@@ -254,7 +252,7 @@ export default function WebhooksPage() {
           {webhooks.map((wh) => (
             <Card key={wh.id} padding={5} className="space-y-4">
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-                <div className="space-y-1">
+                <div className="min-w-0 space-y-1">
                   <div className="flex items-center gap-2">
                     <Badge
                       label={wh.isActive ? 'Active' : 'Disabled'}
@@ -270,7 +268,7 @@ export default function WebhooksPage() {
                     {wh.events.map((ev) => (
                       <span
                         key={ev}
-                        className="rounded bg-blue-50 text-blue-700 border border-blue-100 px-2 py-0.5 text-xs font-mono font-medium"
+                        className="rounded-inner border border-console-line bg-console-selection px-2 py-1 font-mono text-xs text-console-ink"
                       >
                         {ev}
                       </span>
@@ -279,7 +277,7 @@ export default function WebhooksPage() {
                 </div>
 
                 {/* Actions */}
-                <div className="flex items-center gap-2 self-end lg:self-center">
+                <div className="flex flex-wrap items-center gap-2 lg:self-center">
                   <Button
                     label={testingId === wh.id ? 'Sending...' : 'Test Ping'}
                     variant="secondary"
@@ -321,10 +319,10 @@ export default function WebhooksPage() {
 
               {/* Secret display & Test result banner */}
               <div className="border-t border-slate-100 pt-3 flex flex-col sm:flex-row sm:items-center justify-between text-xs text-slate-500 gap-2">
-                <div className="flex items-center gap-1.5 font-mono bg-slate-50 px-2.5 py-1 rounded border border-slate-200 w-fit">
+                <div className="flex w-fit max-w-full items-center gap-2 rounded-inner border border-console-line bg-console-selection px-2 py-1 font-mono">
                   <ShieldCheck className="h-3.5 w-3.5 text-slate-400" />
                   <span className="text-slate-400">Secret:</span>
-                  <span className="font-semibold text-slate-700">{wh.secret}</span>
+                  <span className="min-w-0 break-all font-semibold text-console-ink">{wh.secret}</span>
                   <IconButton
                     label="Copy secret"
                     variant="ghost"

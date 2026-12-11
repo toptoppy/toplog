@@ -105,14 +105,14 @@ export default function BlogsPage() {
 
   if (authLoading || (loading && !blogs.length)) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#fcfcfd]">
+      <div className="flex min-h-screen items-center justify-center bg-console-paper">
         <Spinner size="lg" label="Loading publications..." />
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-[#fcfcfd] flex flex-col">
+    <div className="min-h-screen bg-console-paper flex flex-col">
       {/* Sleek Top Navbar */}
       <header className="border-b border-zinc-200/80 bg-white/80 backdrop-blur-md sticky top-0 z-30">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-3.5">

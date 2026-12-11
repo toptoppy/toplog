@@ -130,17 +130,17 @@ describe('PostsListPage - Translation Progress Tracking', () => {
     render(<PostsListPage />)
 
     await waitFor(() => {
-      expect(screen.getByText('Bilingual Translation Health')).toBeInTheDocument()
+      expect(screen.getByText('English and Thai versions')).toBeInTheDocument()
     })
 
     // 1 out of 2 is fully translated -> 50%
     expect(screen.getByText('50% Translated')).toBeInTheDocument()
-    expect(screen.getByText(/1 of 2 articles have both English/)).toBeInTheDocument()
+    expect(screen.getByText('1 of 2 posts have both versions')).toBeInTheDocument()
 
     // Filter pills
     expect(screen.getByText('All (2)')).toBeInTheDocument()
     expect(screen.getByText('Complete (1)')).toBeInTheDocument()
-    expect(screen.getByText('🇹🇭 Needs Thai (1)')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Needs Thai (1)' })).toBeInTheDocument()
 
     // Table rows
     expect(screen.getByText('Full Post English')).toBeInTheDocument()
@@ -161,7 +161,7 @@ describe('PostsListPage - Translation Progress Tracking', () => {
     })
 
     // Click Needs Thai filter
-    fireEvent.click(screen.getByText('🇹🇭 Needs Thai (1)'))
+    fireEvent.click(screen.getByRole('button', { name: 'Needs Thai (1)' }))
 
     // Full Post English should be hidden; Only English Post should remain visible
     expect(screen.queryByText('Full Post English')).not.toBeInTheDocument()

@@ -119,21 +119,18 @@ export default function SubscribersPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="w-full max-w-5xl space-y-6 px-4 py-6 sm:px-8">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-col items-start gap-4 sm:flex-row sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 flex items-center gap-2">
-            <Users className="h-6 w-6 text-blue-600" />
-            Members & Newsletters
-          </h1>
-          <p className="text-sm text-slate-500 mt-0.5">
-            Manage your audience, collect email subscribers, and monitor dispatched campaigns.
+          <h1 className="text-2xl font-semibold text-console-ink">Subscribers</h1>
+          <p className="mt-1 text-sm text-console-muted">
+            Manage your newsletter subscribers and see what you’ve sent.
           </p>
         </div>
 
         <Button
-          label="Add Subscriber"
+          label="Add subscriber"
           variant="primary"
           icon={<Plus className="h-4 w-4" />}
           onClick={() => setShowAddModal(true)}
@@ -151,30 +148,19 @@ export default function SubscribersPage() {
       {/* Stats Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Card padding={5}>
-          <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase mb-1">
-            <span>Total Audience</span>
-            <Users className="h-4 w-4 text-blue-500" />
-          </div>
-          <div className="text-2xl font-extrabold text-slate-900">{subscribers.length}</div>
-          <div className="text-xs text-slate-400 mt-1">Registered email subscribers</div>
+          <div className="text-sm text-console-muted">Total subscribers</div>
+          <div className="mt-1 text-2xl font-semibold tabular-nums text-console-ink">{subscribers.length}</div>
         </Card>
 
         <Card padding={5}>
-          <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase mb-1">
-            <span>Active Subscribers</span>
-            <UserCheck className="h-4 w-4 text-emerald-500" />
-          </div>
-          <div className="text-2xl font-extrabold text-emerald-600">{activeCount}</div>
-          <div className="text-xs text-slate-400 mt-1">{unsubscribedCount} unsubscribed</div>
+          <div className="text-sm text-console-muted">Active subscribers</div>
+          <div className="mt-1 text-2xl font-semibold tabular-nums text-console-ink">{activeCount}</div>
+          <div className="mt-1 text-xs tabular-nums text-console-muted">{unsubscribedCount} unsubscribed</div>
         </Card>
 
         <Card padding={5}>
-          <div className="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase mb-1">
-            <span>Newsletters Sent</span>
-            <Mail className="h-4 w-4 text-indigo-500" />
-          </div>
-          <div className="text-2xl font-extrabold text-slate-900">{newsletters.length}</div>
-          <div className="text-xs text-slate-400 mt-1">Dispatched to subscribers</div>
+          <div className="text-sm text-console-muted">Newsletters sent</div>
+          <div className="mt-1 text-2xl font-semibold tabular-nums text-console-ink">{newsletters.length}</div>
         </Card>
       </div>
 
@@ -191,7 +177,7 @@ export default function SubscribersPage() {
         />
         <Tab
           value="history"
-          label={`Campaign History (${newsletters.length})`}
+          label={`Campaign history (${newsletters.length})`}
           icon={<History className="h-4 w-4" />}
         />
       </TabList>
@@ -214,19 +200,19 @@ export default function SubscribersPage() {
             </div>
           </div>
 
-          <Card padding={0} className="overflow-hidden">
+          <Card padding={0} className="overflow-x-auto">
             {filteredSubscribers.length === 0 ? (
               <EmptyState
                 isCompact
                 title={
                   subscribers.length === 0
                     ? 'No subscribers yet'
-                    : 'No subscribers match your search filter.'
+                    : 'No matching subscribers'
                 }
                 description={
                   subscribers.length === 0
-                    ? 'Readers can subscribe directly from your blog footer!'
-                    : undefined
+                    ? 'Readers can subscribe from your blog footer, or you can add a subscriber above.'
+                    : 'Try a different email address or name.'
                 }
               />
             ) : (
@@ -286,13 +272,13 @@ export default function SubscribersPage() {
       {/* Tab 2: Campaign History */}
       {activeTab === 'history' && (
         <div className="space-y-4">
-          <Card padding={0} className="overflow-hidden">
+          <Card padding={0} className="overflow-x-auto">
             {newsletters.length === 0 ? (
               <EmptyState
                 isCompact
-                icon={<Mail className="h-8 w-8 text-slate-300" />}
+                icon={<Mail className="size-6 text-console-muted" />}
                 title="No newsletters sent yet"
-                description="You can dispatch an email newsletter to your active subscribers directly from the Post Studio!"
+                description="Send a newsletter from a published post to see it here."
               />
             ) : (
               <table className="w-full text-left text-xs">
@@ -332,15 +318,15 @@ export default function SubscribersPage() {
         width={448}
       >
         <DialogHeader
-          title="Add New Subscriber"
-          subtitle="Manually register a reader into this blog's active newsletter audience."
+          title="Add subscriber"
+          subtitle="Add a reader to this blog’s newsletter."
           onOpenChange={() => setShowAddModal(false)}
         />
 
         <form onSubmit={handleAddSubscriber} className="mt-4 space-y-4">
           <TextInput
             type="email"
-            label="Email Address"
+            label="Email address"
             isRequired
             placeholder="subscriber@example.com"
             value={newEmail}
@@ -351,7 +337,7 @@ export default function SubscribersPage() {
 
           <TextInput
             type="text"
-            label="Full Name (Optional)"
+            label="Full name (optional)"
             isOptional
             placeholder="Alex Doe"
             value={newName}
@@ -368,7 +354,7 @@ export default function SubscribersPage() {
               onClick={() => setShowAddModal(false)}
             />
             <Button
-              label={adding ? 'Adding...' : 'Add Subscriber'}
+              label={adding ? 'Adding…' : 'Add subscriber'}
               variant="primary"
               type="submit"
               isLoading={adding}

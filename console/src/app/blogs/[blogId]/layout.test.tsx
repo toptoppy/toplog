@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import BlogLayout from './layout'
 import { User, UserRole } from '@/lib/types'
 
@@ -31,6 +31,9 @@ vi.mock('@/lib/api', () => ({
   api: {
     blogs: {
       get: vi.fn(),
+    },
+    posts: {
+      list: vi.fn(),
     },
   },
 }))
@@ -94,6 +97,22 @@ describe('BlogLayout role-based use cases (admin + editor)', () => {
     await waitFor(() => {
       expect(screen.getByText('Platform Users')).toBeInTheDocument()
     })
+  })
+
+  it('opens Studio search from the keyboard and finds a translated draft', async () => {
+    vi.mocked(api.posts.list).mockResolvedValue([{
+      id: 24,
+      variants: [{ title: 'บันทึกภาคสนาม', slug: 'field-notes', languageCode: 'th', status: 'DRAFT' }],
+    }] as Awaited<ReturnType<typeof api.posts.list>>)
+    renderLayout()
+    await screen.findByRole('button', { name: 'Search Studio' })
+
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+    fireEvent.change(await screen.findByRole('searchbox'), { target: { value: 'บันทึก' } })
+
+    const result = await screen.findByRole('link', { name: /บันทึกภาคสนาม/ })
+    expect(result).toHaveAttribute('href', '/blogs/1/posts/24?lang=th')
+    expect(api.posts.list).toHaveBeenCalledWith(1)
   })
 
   it('hides the Platform Users nav item for EDITOR users', async () => {

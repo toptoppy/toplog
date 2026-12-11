@@ -8,6 +8,7 @@ import com.app.infrastructure.database.DatabaseFactory.dbQuery
 import io.ktor.client.*
 import io.ktor.client.engine.cio.*
 import io.ktor.client.plugins.contentnegotiation.*
+import io.ktor.client.plugins.*
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
@@ -15,6 +16,7 @@ import io.ktor.serialization.kotlinx.json.*
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.*
 import org.jetbrains.exposed.sql.selectAll
+import java.net.URI
 
 @Serializable
 data class AiTranslationResult(
@@ -39,6 +41,10 @@ class AiService(private val config: AppConfig) {
     }
 
     private val httpClient = HttpClient(CIO) {
+        followRedirects = false
+        install(HttpTimeout) {
+            requestTimeoutMillis = 90_000
+        }
         install(ContentNegotiation) {
             json(jsonParser)
         }
@@ -52,7 +58,7 @@ class AiService(private val config: AppConfig) {
             if (blogRow != null) {
                 val customKey = blogRow[Blogs.aiApiKey]?.takeIf { it.isNotBlank() }
                 if (customKey != null) {
-                    val customUrl = blogRow[Blogs.aiBaseUrl]?.takeIf { it.isNotBlank() } ?: "https://openrouter.ai/api/v1"
+                    val customUrl = blogRow[Blogs.aiBaseUrl]?.takeIf { it.isNotBlank() } ?: LEGACY_BLOG_AI_BASE_URL
                     val customModel = blogRow[Blogs.aiModel]?.takeIf { it.isNotBlank() } ?: "google/gemini-2.0-flash-001"
                     return Triple(customKey, customUrl, customModel)
                 }
@@ -64,14 +70,7 @@ class AiService(private val config: AppConfig) {
     suspend fun getStatus(blogId: Long? = null): AiStatusDto {
         val (apiKey, baseUrl, model) = resolveConfig(blogId)
         val isConfigured = !apiKey.isNullOrBlank()
-        val provider = when {
-            baseUrl.contains("openrouter.ai") -> "OpenRouter"
-            baseUrl.contains("openai.com") -> "OpenAI"
-            baseUrl.contains("groq.com") -> "Groq"
-            baseUrl.contains("deepseek.com") -> "DeepSeek"
-            baseUrl.contains("googleapis.com") -> "Gemini"
-            else -> "Custom Provider"
-        }
+        val provider = providerName(baseUrl)
         val isCustom = blogId != null && dbQuery {
             Blogs.selectAll().where { Blogs.id eq blogId }.firstOrNull()?.get(Blogs.aiApiKey)?.isNotBlank() == true
         }
@@ -91,25 +90,22 @@ class AiService(private val config: AppConfig) {
         overrideModel: String? = null
     ): AiTestResponseDto {
         val (defaultKey, defaultUrl, defaultModel) = resolveConfig(blogId)
-        val apiKey = overrideKey?.takeIf { it.isNotBlank() && !it.contains("••••") } ?: defaultKey
-        val baseUrl = overrideBaseUrl?.takeIf { it.isNotBlank() } ?: defaultUrl
-        val model = overrideModel?.takeIf { it.isNotBlank() } ?: defaultModel
+        val explicitKey = overrideKey?.trim()?.takeIf { it.isNotEmpty() && !it.contains("••••") }
+        val baseUrl = overrideBaseUrl?.trim()?.takeIf { it.isNotEmpty() } ?: defaultUrl
+        val model = overrideModel?.trim()?.takeIf { it.isNotEmpty() } ?: defaultModel
+        if (explicitKey == null && baseUrl.trimEnd('/') != defaultUrl.trimEnd('/')) {
+            throw AiProviderException("Enter an API key for this endpoint")
+        }
+        val apiKey = explicitKey ?: defaultKey
 
         if (apiKey.isNullOrBlank()) {
-            throw IllegalArgumentException("No API key provided or configured. Please enter your API key.")
+            throw AiProviderException("No API key is configured. Enter your provider’s API key")
         }
 
-        val provider = when {
-            baseUrl.contains("openrouter.ai") -> "OpenRouter"
-            baseUrl.contains("openai.com") -> "OpenAI"
-            baseUrl.contains("groq.com") -> "Groq"
-            baseUrl.contains("deepseek.com") -> "DeepSeek"
-            baseUrl.contains("googleapis.com") -> "Gemini"
-            else -> "Custom Provider"
-        }
+        val provider = providerName(baseUrl)
 
         val startTime = System.currentTimeMillis()
-        val response = callChatCompletion(
+        callChatCompletion(
             systemPrompt = "You are an AI assistant. Reply with only 'CONNECTED'.",
             userPrompt = "Test connection",
             apiKey = apiKey,
@@ -122,7 +118,7 @@ class AiService(private val config: AppConfig) {
             provider = provider,
             model = model,
             latencyMs = latencyMs,
-            message = "Successfully connected to $provider! Latency: ${latencyMs}ms. Response: ${response.trim()}"
+            message = "Connection test passed"
         )
     }
 
@@ -228,31 +224,48 @@ class AiService(private val config: AppConfig) {
                     put("content", userPrompt)
                 }
             }
-            put("temperature", 0.3)
         }
 
         val endpoint = "${baseUrl.trimEnd('/')}/chat/completions"
         val response = httpClient.post(endpoint) {
             header(HttpHeaders.Authorization, "Bearer $apiKey")
             contentType(ContentType.Application.Json)
-            // OpenRouter attribution headers
-            header("HTTP-Referer", "https://${config.baseDomain}")
-            header("X-Title", "TopLog")
+            if (providerName(baseUrl) == "OpenRouter") {
+                header("HTTP-Referer", "https://${config.baseDomain}")
+                header("X-Title", "TopLog")
+            }
             setBody(requestBody)
         }
 
         if (!response.status.isSuccess()) {
-            val errText = response.bodyAsText()
-            throw IllegalStateException("AI API Error (${response.status.value}): $errText")
+            val problem = when (response.status.value) {
+                400, 422 -> "The provider rejected the request. Check the model ID and Chat Completions support"
+                401, 403 -> "The provider rejected the API key or denied model access"
+                404 -> "Check the API base URL and model ID"
+                429 -> "The provider rate limit or quota was reached"
+                else -> "The provider did not return a successful response"
+            }
+            throw AiProviderException("$problem (${response.status.value})")
         }
 
-        val responseJson = jsonParser.parseToJsonElement(response.bodyAsText()).jsonObject
-        val content = responseJson["choices"]?.jsonArray?.firstOrNull()?.jsonObject
-            ?.get("message")?.jsonObject
-            ?.get("content")?.jsonPrimitive?.content
-            ?: throw IllegalStateException("Unexpected AI response format")
+        val responseBody = response.bodyAsText()
+        val content = runCatching {
+            val responseJson = jsonParser.parseToJsonElement(responseBody).jsonObject
+            responseJson["choices"]?.jsonArray?.firstOrNull()?.jsonObject
+                ?.get("message")?.jsonObject
+                ?.get("content")?.jsonPrimitive?.takeIf { it.isString }?.content
+        }.getOrNull()
+        return content?.takeIf { it.isNotBlank() }
+            ?: throw AiProviderException("The provider did not return a Chat Completions text response")
+    }
 
-        return content
+    private fun providerName(baseUrl: String): String = when (runCatching { URI(baseUrl).host }.getOrNull()?.lowercase()) {
+        "openrouter.ai" -> "OpenRouter"
+        "api.openai.com" -> "OpenAI"
+        "api.groq.com" -> "Groq"
+        "api.deepseek.com" -> "DeepSeek"
+        "generativelanguage.googleapis.com" -> "Gemini"
+        else -> "Custom provider"
     }
 
     private fun extractJson(raw: String): String {
@@ -274,3 +287,7 @@ class AiService(private val config: AppConfig) {
         return trimmed
     }
 }
+
+internal const val LEGACY_BLOG_AI_BASE_URL = "https://openrouter.ai/api/v1"
+
+internal class AiProviderException(message: String) : IllegalStateException(message)

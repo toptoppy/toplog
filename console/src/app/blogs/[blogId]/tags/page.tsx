@@ -144,11 +144,11 @@ export default function TagsPage() {
   }
 
   return (
-    <div className="p-8 max-w-4xl">
-      <div className="mb-8">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Tags & Taxonomy</h1>
-        <p className="text-sm text-slate-500 mt-1">
-          Organize your posts into categories with custom color badges and navigation pills.
+    <div className="w-full max-w-5xl space-y-6 px-4 py-6 sm:px-8">
+      <div>
+        <h1 className="text-2xl font-semibold text-console-ink">Tags</h1>
+        <p className="mt-1 text-sm text-console-muted">
+          Group related posts and give each tag a color.
         </p>
       </div>
 
@@ -157,13 +157,13 @@ export default function TagsPage() {
       )}
 
       {/* Create Tag Card */}
-      <form onSubmit={handleCreate} className="mb-8">
+      <form onSubmit={handleCreate}>
         <Card padding={5} className="flex flex-col gap-4">
           <div className="flex flex-col sm:flex-row items-end gap-3">
             <div className="w-full sm:flex-1">
               <TextInput
                 type="text"
-                label="Tag Name"
+                label="Tag name"
                 isRequired
                 placeholder="e.g. Architecture"
                 value={name}
@@ -176,7 +176,7 @@ export default function TagsPage() {
             <div className="w-full sm:flex-1">
               <TextInput
                 type="text"
-                label="Tag Slug"
+                label="Tag slug"
                 isRequired
                 placeholder="e.g. architecture"
                 value={slug}
@@ -187,7 +187,7 @@ export default function TagsPage() {
             </div>
 
             <Button
-              label="Add Tag"
+              label="Add tag"
               variant="primary"
               type="submit"
               icon={creating ? undefined : <Plus className="h-4 w-4" />}
@@ -197,9 +197,9 @@ export default function TagsPage() {
           </div>
 
           {/* Color Palette Swatches */}
-          <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-3">
-            <span className="text-xs font-medium text-slate-500 flex items-center gap-1">
-              <Palette className="h-3.5 w-3.5" /> Badge Color:
+          <div className="flex flex-wrap items-center gap-3 border-t border-console-line pt-4">
+            <span className="flex items-center gap-2 text-sm font-medium text-console-muted">
+              <Palette className="size-4" aria-hidden="true" /> Tag color
             </span>
             <div className="flex items-center gap-1.5 flex-wrap">
               {TAG_COLOR_PRESETS.map((p) => {
@@ -209,10 +209,11 @@ export default function TagsPage() {
                     key={p.value}
                     type="button"
                     onClick={() => setColor(p.value)}
-                    className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition border ${
+                    aria-pressed={active}
+                    className={`flex min-h-8 items-center gap-2 rounded-inner border px-2 text-xs font-medium text-console-ink transition-colors ${
                       active
-                        ? 'border-slate-800 bg-slate-50 font-semibold'
-                        : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
+                        ? 'border-console-accent bg-console-selection font-semibold'
+                        : 'border-console-line bg-console-panel hover:bg-console-selection'
                     }`}
                   >
                     <span
@@ -226,18 +227,13 @@ export default function TagsPage() {
             </div>
 
             {/* Badge Preview */}
-            <div className="ml-auto flex items-center gap-2">
-              <span className="text-[11px] font-mono text-slate-400">Preview:</span>
+            <div className="flex min-w-0 items-center gap-2 sm:ml-auto">
+              <span className="text-xs text-console-muted">Preview</span>
               <span
-                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold"
-                style={{
-                  backgroundColor: `${color}15`,
-                  color: color,
-                  border: `1px solid ${color}40`,
-                }}
+                className="inline-flex min-w-0 items-center gap-2 rounded-inner border border-console-line bg-console-selection px-2 py-1 text-xs font-semibold text-console-ink"
               >
                 <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: color }} />
-                #{name.trim() || 'preview'}
+                <span className="break-all">#{name.trim() || 'preview'}</span>
               </span>
             </div>
           </div>
@@ -249,12 +245,12 @@ export default function TagsPage() {
         {tags.length === 0 ? (
           <EmptyState
             isCompact
-            icon={<TagIcon className="h-10 w-10 text-slate-300" />}
-            title="No tags created yet."
-            description="Create your first tag above to organize posts into categories."
+            icon={<TagIcon className="size-6 text-console-muted" />}
+            title="No tags yet"
+            description="Add a tag above to start grouping posts."
           />
         ) : (
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-console-line">
             {tags.map((t) => {
               const isEditing = editingTag?.id === t.id
               const tagColor = t.color || '#64748B'
@@ -331,21 +327,16 @@ export default function TagsPage() {
               return (
                 <div
                   key={t.id}
-                  className="flex items-center justify-between px-6 py-3.5 hover:bg-slate-50 transition"
+                  className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 hover:bg-console-selection"
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex min-w-0 flex-wrap items-center gap-3">
                     <span
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold"
-                      style={{
-                        backgroundColor: `${tagColor}15`,
-                        color: tagColor,
-                        border: `1px solid ${tagColor}40`,
-                      }}
+                      className="inline-flex min-w-0 items-center gap-2 rounded-inner border border-console-line bg-console-panel px-2 py-1 text-xs font-semibold text-console-ink"
                     >
                       <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: tagColor }} />
-                      #{t.name}
+                      <span className="break-all">#{t.name}</span>
                     </span>
-                    <span className="text-xs text-slate-400 font-mono">/tag/{t.slug}</span>
+                    <span className="break-all font-mono text-xs text-console-muted">/tag/{t.slug}</span>
                   </div>
 
                   <div className="flex items-center gap-1">
