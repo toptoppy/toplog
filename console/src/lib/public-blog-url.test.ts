@@ -10,7 +10,8 @@ describe('publicBlogUrl', () => {
     'http://console.localhost:3000',
     'http://[::1]:3000',
   ])('uses the local publishing port when Studio is at %s', (studio) => {
-    expect(publicBlogUrl(blog, new URL(studio))).toBe('http://field-notes.localhost:8080')
+    expect(publicBlogUrl({ ...blog, publicBaseDomain: 'localhost' }, new URL(studio)))
+      .toBe('http://field-notes.localhost:8080')
   })
 
   it.each([
@@ -20,8 +21,16 @@ describe('publicBlogUrl', () => {
     expect(publicBlogUrl(blog, new URL(studio))).toBe(expected)
   })
 
+  it.each([
+    'https://console.internal.example.com',
+    'http://studio.tailnet.example.com:8443',
+  ])('uses the publishing domain when Studio is at %s', (studio) => {
+    const publishedBlog = { ...blog, publicBaseDomain: 'blog.example.com' }
+    expect(publicBlogUrl(publishedBlog, new URL(studio))).toBe('https://field-notes.blog.example.com')
+  })
+
   it('keeps a configured custom domain', () => {
-    expect(publicBlogUrl({ ...blog, customDomain: 'field-notes.example' }, new URL('http://127.0.0.1:3000')))
+    expect(publicBlogUrl({ ...blog, customDomain: 'field-notes.example', publicBaseDomain: 'blog.example.com' }, new URL('http://127.0.0.1:3000')))
       .toBe('https://field-notes.example')
   })
 })

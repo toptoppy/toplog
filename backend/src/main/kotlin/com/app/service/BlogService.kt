@@ -128,7 +128,8 @@ class BlogService(
             fontFamily = request.fontFamily,
             domainVerifiedAt = null,
             domainDnsStatus = "UNVERIFIED",
-            createdAt = now.toString()
+            createdAt = now.toString(),
+            publicBaseDomain = config?.baseDomain
         )
     }
 
@@ -258,7 +259,8 @@ class BlogService(
             aiBaseUrl = this.aiBaseUrl,
             aiModel = this.aiModel,
             hasCustomAiKey = !this.aiApiKey.isNullOrBlank(),
-            createdAt = this.createdAt.toString()
+            createdAt = this.createdAt.toString(),
+            publicBaseDomain = config?.baseDomain
         )
     }
 }

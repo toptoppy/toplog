@@ -54,5 +54,6 @@ data class BlogDto(
     val aiBaseUrl: String? = null,
     val aiModel: String? = null,
     val hasCustomAiKey: Boolean = false,
-    val createdAt: String
+    val createdAt: String,
+    val publicBaseDomain: String? = null
 )

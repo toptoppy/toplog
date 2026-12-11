@@ -498,6 +498,9 @@ class ApiIntegrationTest {
         assertEquals(HttpStatusCode.Created, createBlogRes.status)
         val createdBlog = createBlogRes.body<BlogDto>()
         val blogId = createdBlog.id
+        assertEquals(testConfig.baseDomain, createdBlog.publicBaseDomain)
+        val storedBlog = client.get("/api/console/blogs/$blogId") { bearerAuth(token) }.body<BlogDto>()
+        assertEquals(testConfig.baseDomain, storedBlog.publicBaseDomain)
 
         // 3. Create Post
         val createPostRes = client.post("/api/console/blogs/$blogId/posts") {

@@ -21,6 +21,7 @@ export interface Blog {
   ownerId: number
   subdomain: string
   customDomain: string | null
+  publicBaseDomain?: string | null
   title: string
   description: string | null
   defaultLanguage: string
