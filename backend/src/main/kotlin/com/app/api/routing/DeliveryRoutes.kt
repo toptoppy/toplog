@@ -161,8 +161,8 @@ fun Route.deliveryRoutes(
 
         try {
             val req = call.receive<PublicCreateCommentRequest>()
-            if (req.authorName.isBlank() || req.authorEmail.isBlank() || req.content.isBlank()) {
-                return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Name, email, and comment content are required"))
+            if (req.authorName.isBlank() || req.content.isBlank()) {
+                return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Name and comment are required"))
             }
 
             val comment = commentService.createPublicComment(blog.id, req)

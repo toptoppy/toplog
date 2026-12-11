@@ -12,9 +12,9 @@
 
     {% if tags is not empty %}
     <nav class="tag-archive-siblings" aria-label="Related Topics">
-        <a href="/" class="home-tag-pill">All Stories</a>
+        <a href="/" class="home-tag-pill">All Posts</a>
         {% for t in tags %}
-            <a href="/tag/{{ t.slug }}" class="home-tag-pill {% if t.slug == tag.slug %}active{% endif %}">#{{ t.name }} <span class="home-tag-count">{{ t.postCount }}</span></a>
+            <a href="/tag/{{ t.slug }}" class="home-tag-pill{% if t.slug == tag.slug %} active{% endif %}"{% if t.slug == tag.slug %} aria-current="page"{% endif %}>#{{ t.name }} <span class="home-tag-count">{{ t.postCount }}</span></a>
         {% endfor %}
     </nav>
     {% endif %}
@@ -24,15 +24,15 @@
     {% if posts is empty %}
         <div class="empty-state">
             <p>No posts published in this topic yet.</p>
-            <a href="/" class="read-more">&larr; Back to all stories</a>
+            <a href="/" class="read-more">&larr; Back to All Posts</a>
         </div>
     {% else %}
         {% for post in posts %}
             <article class="post-card">
                 {% if post.featuredImageUrl %}
-                    <a href="/{{ post.slug }}" class="post-thumbnail">
-                        <img src="{{ post.featuredImageUrl }}" alt="{{ post.title }}" loading="lazy">
-                    </a>
+                    <div class="post-thumbnail">
+                        <img src="{{ post.featuredImageUrl }}" alt="" loading="lazy">
+                    </div>
                 {% endif %}
                 <div class="post-card-body">
                     <h2><a href="/{{ post.slug }}">{{ post.title }}</a></h2>
@@ -45,7 +45,6 @@
                     {% if post.description %}
                         <p class="post-excerpt">{{ post.description }}</p>
                     {% endif %}
-                    <a href="/{{ post.slug }}" class="read-more">Read full story &rarr;</a>
                 </div>
             </article>
         {% endfor %}

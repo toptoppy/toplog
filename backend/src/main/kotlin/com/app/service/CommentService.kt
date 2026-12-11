@@ -35,7 +35,7 @@ class CommentService(
     suspend fun createPublicComment(blogId: Long, request: PublicCreateCommentRequest): CommentDto {
         // Honeypot anti-spam protection
         val initialStatus = if (!request.honeypot.isNullOrBlank()) {
-            logger.warn("Bot detected via honeypot field from email=${request.authorEmail}")
+            logger.warn("Bot detected via comment honeypot")
             CommentStatus.SPAM
         } else {
             // Default to PENDING for moderation, or APPROVED if needed
@@ -50,7 +50,7 @@ class CommentService(
                 it[Comments.postId] = request.postId
                 it[Comments.parentId] = request.parentId
                 it[Comments.authorName] = request.authorName.trim().take(100)
-                it[Comments.authorEmail] = request.authorEmail.trim().lowercase().take(255)
+                it[Comments.authorEmail] = request.authorEmail.orEmpty().trim().lowercase().take(255)
                 it[Comments.authorWebsite] = safeWebsite
                 it[Comments.content] = request.content.trim()
                 it[Comments.status] = initialStatus.name

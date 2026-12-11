@@ -74,36 +74,17 @@
         {{ post.contentHtml | raw }}
     </div>
 
-    <!-- Author Editorial Bio Signature -->
     <div class="post-author-bio">
         {% if blog.logoUrl %}
-            <img src="{{ blog.logoUrl }}" alt="{{ blog.title }}" class="author-bio-avatar">
-        {% else %}
-            <div class="author-bio-avatar-fallback">{{ blog.title | slice(0, 1) }}</div>
+            <img src="{{ blog.logoUrl }}" alt="" width="24" height="24" class="author-bio-avatar">
         {% endif %}
         <div class="author-bio-info">
-            <h4 class="author-bio-name">Written by {{ blog.title }}</h4>
-            <p class="author-bio-desc">{% if blog.description %}{{ blog.description }}{% else %}Publishing insightful essays, engineering guides, and deep perspectives.{% endif %}</p>
+            <p class="author-bio-name">Written by <a href="/">{{ blog.title }}</a></p>
+            {% if blog.description %}<p class="author-bio-desc">{{ blog.description }}</p>{% endif %}
         </div>
     </div>
 
-    <!-- Inline Newsletter Subscription Card -->
-    <section class="post-newsletter-card">
-        <div class="newsletter-card-inner">
-            <div class="newsletter-icon">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
-            </div>
-            <div class="newsletter-copy">
-                <h3>Subscribe to {{ blog.title }}</h3>
-                <p>Enjoyed this essay? Receive future stories and updates directly in your inbox. No spam, unsubscribe anytime.</p>
-            </div>
-        </div>
-        <form id="post-subscribe-form" class="newsletter-form">
-            <input type="email" id="post-subscribe-email" placeholder="Your email address" required class="newsletter-input">
-            <button type="submit" id="post-subscribe-btn" class="newsletter-btn">Subscribe</button>
-        </form>
-        <div id="post-subscribe-msg" class="newsletter-msg" style="display: none;"></div>
-    </section>
+    {% include "themes/default/newsletter.pebble" %}
 
     <!-- Recommended / Related Stories Grid -->
     {% if relatedPosts is not empty %}
@@ -177,36 +158,34 @@
                     </div>
                 {% endfor %}
             </div>
-        {% else %}
-            <p style="color: #64748b; font-size: 0.95rem;">No comments yet. Be the first to share your thoughts!</p>
         {% endif %}
 
-        <!-- Comment Form -->
+        <details class="comment-disclosure">
+        <summary>Leave a comment</summary>
         <form id="comment-submission-form" class="comment-form">
-            <h3>Leave a Reply</h3>
             <input type="hidden" id="comment-post-id" value="{{ postId }}">
             <input type="text" id="comment-honeypot" style="display:none;" tabindex="-1" autocomplete="off">
 
             <div class="form-grid">
                 <div>
-                    <input type="text" id="comment-author-name" class="comment-input" placeholder="Your Name *" required>
+                    <label for="comment-author-name">Name</label>
+                    <input type="text" id="comment-author-name" class="comment-input" autocomplete="name" required>
                 </div>
                 <div>
-                    <input type="email" id="comment-author-email" class="comment-input" placeholder="Your Email (kept private) *" required>
+                    <label for="comment-author-email">Email <span>(optional, kept private)</span></label>
+                    <input type="email" id="comment-author-email" class="comment-input" autocomplete="email">
                 </div>
-            </div>
-
-            <div style="margin-bottom: 1rem;">
-                <input type="url" id="comment-author-website" class="comment-input" placeholder="Your Website (optional)">
             </div>
 
             <div>
-                <textarea id="comment-content" class="comment-textarea" placeholder="Write your thoughts..." required></textarea>
+                <label for="comment-content">Comment</label>
+                <textarea id="comment-content" class="comment-textarea" rows="3" required></textarea>
             </div>
 
-            <button type="submit" id="comment-submit-btn" class="comment-btn">Post Comment</button>
-            <div id="comment-form-status" class="comment-msg" style="display: none;"></div>
+            <button type="submit" id="comment-submit-btn" class="comment-btn">Post comment</button>
+            <div id="comment-form-status" class="comment-msg" role="status"></div>
         </form>
+        </details>
     </section>
 
     <footer class="post-footer">
@@ -225,13 +204,12 @@
             e.preventDefault();
             submitBtn.disabled = true;
             submitBtn.innerText = 'Submitting...';
-            status.style.display = 'none';
+            status.textContent = '';
 
             var payload = {
                 postId: parseInt(document.getElementById('comment-post-id').value, 10),
                 authorName: document.getElementById('comment-author-name').value.trim(),
-                authorEmail: document.getElementById('comment-author-email').value.trim(),
-                authorWebsite: document.getElementById('comment-author-website').value.trim() || null,
+                authorEmail: document.getElementById('comment-author-email').value.trim() || null,
                 content: document.getElementById('comment-content').value.trim(),
                 honeypot: document.getElementById('comment-honeypot').value.trim() || null
             };
@@ -243,7 +221,6 @@
             })
             .then(function(r) { return r.json(); })
             .then(function(data) {
-                status.style.display = 'block';
                 if (data.success) {
                     status.className = 'comment-msg success';
                     status.innerText = data.message || 'Comment submitted! It will appear once approved.';
@@ -254,13 +231,12 @@
                 }
             })
             .catch(function() {
-                status.style.display = 'block';
                 status.className = 'comment-msg error';
                 status.innerText = 'Could not submit comment. Please try again.';
             })
             .finally(function() {
                 submitBtn.disabled = false;
-                submitBtn.innerText = 'Post Comment';
+                submitBtn.innerText = 'Post comment';
             });
         });
     }
@@ -378,54 +354,8 @@
         });
     }
 
-    // --- Post Newsletter Subscription Form ---
-    var subForm = document.getElementById('post-subscribe-form');
-    var subMsg = document.getElementById('post-subscribe-msg');
-    var subBtn = document.getElementById('post-subscribe-btn');
-    var subEmail = document.getElementById('post-subscribe-email');
-
-    if (subForm && subMsg && subBtn && subEmail) {
-        subForm.addEventListener('submit', function(e) {
-            e.preventDefault();
-            var emailVal = subEmail.value.trim();
-            if (!emailVal) return;
-
-            subBtn.disabled = true;
-            subBtn.innerText = 'Subscribing...';
-            subMsg.style.display = 'none';
-
-            fetch('/api/subscribe', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email: emailVal })
-            })
-            .then(function(res) { return res.json(); })
-            .then(function(data) {
-                subMsg.style.display = 'block';
-                if (data.status === 'subscribed' || data.status === 'pending') {
-                    subMsg.className = 'newsletter-msg success';
-                    subMsg.innerText = data.message || 'Thank you for subscribing!';
-                    subEmail.value = '';
-                } else if (data.error) {
-                    subMsg.className = 'newsletter-msg error';
-                    subMsg.innerText = data.error;
-                } else {
-                    subMsg.className = 'newsletter-msg success';
-                    subMsg.innerText = 'Thank you for subscribing!';
-                    subEmail.value = '';
-                }
-            })
-            .catch(function() {
-                subMsg.style.display = 'block';
-                subMsg.className = 'newsletter-msg error';
-                subMsg.innerText = 'Failed to subscribe. Please try again.';
-            })
-            .finally(function() {
-                subBtn.disabled = false;
-                subBtn.innerText = 'Subscribe';
-            });
-        });
-    }
 })();
 </script>
 {% endblock %}
+
+{% block footer_newsletter %}{% endblock %}

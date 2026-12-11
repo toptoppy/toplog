@@ -8,7 +8,7 @@ data class PublicCreateCommentRequest(
     val postId: Long,
     val parentId: Long? = null,
     val authorName: String,
-    val authorEmail: String,
+    val authorEmail: String? = null,
     val authorWebsite: String? = null,
     val content: String,
     val honeypot: String? = null

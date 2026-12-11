@@ -1,0 +1,10 @@
+<section class="reader-newsletter" aria-labelledby="newsletter-title">
+    <div class="newsletter-copy">
+        <h2 id="newsletter-title">Get new posts by email</h2>
+    </div>
+    <form id="newsletter-form" class="newsletter-form">
+        <input type="email" id="newsletter-email" aria-label="Email address" placeholder="Email address" autocomplete="email" required class="newsletter-input">
+        <button type="submit" id="newsletter-submit" class="newsletter-btn">Subscribe</button>
+    </form>
+    <div id="newsletter-status" class="newsletter-msg" role="status"></div>
+</section>

@@ -39,10 +39,63 @@
     {% if blog.darkModeEnabled %}
     <script>
     (function() {
-        var saved = localStorage.getItem('blog_theme');
-        if (saved === 'dark' || (!saved && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-            document.documentElement.setAttribute('data-theme', 'dark');
+        var groups = [
+            { label: 'Light', choices: [
+                ['light', 'Blog light'], ['field-guide', 'Field Guide'], ['teal-tangerine', 'Teal Tangerine'],
+                ['ink-pistachio', 'Ink Pistachio'], ['plum-sky', 'Plum Sky'], ['latte-cornflower', 'Latte Cornflower'],
+                ['lemon-violet', 'Lemon Violet']
+            ] },
+            { label: 'Dark', dark: true, choices: [
+                ['dark', 'Blog dark'], ['night-trail', 'Night Trail'], ['night-mint', 'Night Mint'],
+                ['midnight-coral', 'Midnight Coral'], ['graphite-gold', 'Graphite Gold']
+            ] },
+            { label: 'Special editions', choices: [
+                ['wolfs-ledger', 'Wolf’s Ledger'], ['atom', 'Atom', true], ['bf6', 'BF6', true]
+            ] }
+        ];
+        var modes = new Map();
+        groups.forEach(function(group) {
+            group.choices.forEach(function(choice) {
+                modes.set(choice[0], group.dark || choice[2] ? 'dark' : 'light');
+            });
+        });
+        var preference = 'system';
+        var system = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+        try {
+            var saved = localStorage.getItem('blog_theme');
+            if (modes.has(saved)) preference = saved;
+        } catch (err) {
+            // Fall back to the system preference if storage is unavailable.
         }
+
+        function applyTheme() {
+            var mode = modes.get(preference) || (system && system.matches ? 'dark' : 'light');
+            document.documentElement.dataset.theme = mode;
+            document.documentElement.dataset.readerPalette = preference === 'system' ? mode : preference;
+        }
+
+        applyTheme();
+        if (system) system.addEventListener('change', function() {
+            if (preference === 'system') applyTheme();
+        });
+        document.addEventListener('DOMContentLoaded', function() {
+            var picker = document.getElementById('reader-theme');
+            groups.forEach(function(group) {
+                var options = document.createElement('optgroup');
+                options.label = group.label;
+                group.choices.forEach(function(choice) {
+                    options.appendChild(new Option(choice[1], choice[0]));
+                });
+                picker.appendChild(options);
+            });
+            picker.value = preference;
+            picker.hidden = false;
+            picker.addEventListener('change', function() {
+                preference = picker.value;
+                applyTheme();
+                try { localStorage.setItem('blog_theme', preference); } catch (err) {}
+            });
+        });
     })();
     </script>
     {% endif %}
@@ -68,25 +121,24 @@
         <div class="container header-wrap">
             <div>
                 {% if blog.logoUrl %}
-                    <h1 class="site-title"><a href="/"><img src="{{ blog.logoUrl }}" alt="{{ blog.title }}" style="max-height: 48px; width: auto; vertical-align: middle;"></a></h1>
+                    <div class="site-title"><a href="/"><img src="{{ blog.logoUrl }}" alt="{{ blog.title }}" style="max-height: 48px; width: auto; vertical-align: middle;"></a></div>
                 {% else %}
-                    <h1 class="site-title"><a href="/">{{ blog.title }}</a></h1>
+                    <div class="site-title"><a href="/">{{ blog.title }}</a></div>
                 {% endif %}
                 {% if blog.description %}
                     <p class="site-tagline">{{ blog.description }}</p>
                 {% endif %}
             </div>
             <div class="header-actions">
-                <button type="button" class="search-trigger" id="open-search-btn" aria-label="Search">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                <button type="button" class="search-trigger" id="open-search-btn" aria-haspopup="dialog" aria-controls="search-modal">
+                    <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
                     <span>Search</span>
-                    <span class="search-shortcut">⌘K</span>
+                    <span class="search-shortcut" aria-hidden="true">⌘K</span>
                 </button>
                 {% if blog.darkModeEnabled %}
-                <button type="button" class="theme-toggle-btn" id="theme-toggle-btn" aria-label="Toggle dark mode">
-                    <svg class="sun-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
-                    <svg class="moon-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
-                </button>
+                <select class="reader-theme" id="reader-theme" aria-label="Reader theme" hidden>
+                    <option value="system">System</option>
+                </select>
                 {% endif %}
             </div>
         </div>
@@ -98,37 +150,36 @@
 
     <footer class="site-footer">
         <div class="container">
-            <div class="newsletter-box">
-                <h3>Subscribe to our Newsletter</h3>
-                <p>Receive updates, new engineering essays, and product dispatches directly in your inbox.</p>
-                <form id="newsletter-form" class="newsletter-form">
-                    <input type="email" id="newsletter-email" class="newsletter-input" placeholder="Your email address..." required>
-                    <button type="submit" id="newsletter-submit" class="newsletter-btn">Subscribe</button>
-                </form>
-                <div id="newsletter-status" class="newsletter-msg" style="display: none;"></div>
-            </div>
+            {% block footer_newsletter %}
+            {% include "themes/default/newsletter.pebble" %}
+            {% endblock %}
 
-            <p>&copy; {{ currentYear }} {{ blog.title }}. All rights reserved.</p>
-            <p><a href="/feed.atom">RSS Feed</a> &bull; <a href="/sitemap.xml">Sitemap</a> &bull; <a href="/search">Search</a></p>
+            <div class="footer-meta">
+                <p>&copy; {{ currentYear }} {{ blog.title }}</p>
+                <nav aria-label="Footer">
+                    <a href="/feed.atom">Feed</a>
+                    <a href="/sitemap.xml">Sitemap</a>
+                    <a href="/search">Search</a>
+                </nav>
+            </div>
         </div>
     </footer>
 
     <!-- Search Modal -->
-    <div id="search-modal" class="search-modal-backdrop" role="dialog" aria-modal="true">
+    <dialog id="search-modal" class="search-modal-backdrop" aria-label="Search posts">
         <div class="search-modal-box">
             <div class="search-modal-header">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                <input type="text" id="modal-search-input" placeholder="Search articles, topics, and guides..." autocomplete="off">
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                <input type="search" id="modal-search-input" aria-label="Search posts" placeholder="Search posts…" autocomplete="off" autofocus>
                 <button type="button" id="close-search-btn" class="search-modal-close" aria-label="Close search">&times;</button>
             </div>
             <div id="modal-search-tags" class="search-modal-tags" style="display: none;"></div>
-            <div id="modal-search-results" class="search-results-list">
-                <div style="padding: 1.5rem; text-align: center; color: #94a3b8; font-size: 0.9rem;">
-                    Type to start searching...
-                </div>
+            <div class="search-results-list">
+                <p id="modal-search-status" class="search-status" role="status">Type to start searching.</p>
+                <div id="modal-search-results"></div>
             </div>
         </div>
-    </div>
+    </dialog>
 
     <script>
     (function() {
@@ -139,7 +190,10 @@
         var searchInput = document.getElementById('modal-search-input');
         var tagsBar = document.getElementById('modal-search-tags');
         var resultsBox = document.getElementById('modal-search-results');
+        var searchStatus = document.getElementById('modal-search-status');
         var debounceTimer;
+        var searchVersion = 0;
+        var searchOpener;
         var activeTagSlug = null;
         var loadedTags = false;
 
@@ -148,23 +202,25 @@
             fetch('/api/tags')
                 .then(function(r) { return r.json(); })
                 .then(function(tags) {
-                    if (!tags || tags.length === 0) return;
+                    if (loadedTags || !tags || tags.length === 0) return;
                     loadedTags = true;
                     tagsBar.style.display = 'flex';
-                    var html = '<button type="button" class="search-tag-chip active" data-tag="">All</button>';
-                    tags.forEach(function(t) {
-                        html += '<button type="button" class="search-tag-chip" data-tag="' + t.slug + '">#' + t.name + ' (' + t.postCount + ')</button>';
-                    });
-                    tagsBar.innerHTML = html;
-
-                    var chips = tagsBar.querySelectorAll('.search-tag-chip');
-                    chips.forEach(function(chip) {
+                    [{ slug: null, name: 'All' }].concat(tags).forEach(function(tag) {
+                        var chip = document.createElement('button');
+                        chip.type = 'button';
+                        chip.className = 'search-tag-chip';
+                        chip.classList.toggle('active', tag.slug === null);
+                        chip.setAttribute('aria-pressed', String(tag.slug === null));
+                        chip.textContent = tag.slug === null ? tag.name : '#' + tag.name + ' (' + tag.postCount + ')';
                         chip.addEventListener('click', function() {
-                            chips.forEach(function(c) { c.classList.remove('active'); });
-                            chip.classList.add('active');
-                            activeTagSlug = chip.getAttribute('data-tag') || null;
+                            activeTagSlug = tag.slug;
+                            tagsBar.querySelectorAll('button').forEach(function(button) {
+                                button.classList.toggle('active', chip === button);
+                                button.setAttribute('aria-pressed', String(chip === button));
+                            });
                             executeSearch();
                         });
+                        tagsBar.appendChild(chip);
                     });
                 })
                 .catch(function(err) {
@@ -173,32 +229,44 @@
         }
 
         function openSearch() {
-            modal.classList.add('active');
-            searchInput.focus();
+            searchOpener = document.activeElement;
+            modal.showModal();
             loadTags();
         }
 
         function closeSearch() {
-            modal.classList.remove('active');
+            modal.close();
+            clearTimeout(debounceTimer);
+            searchVersion++;
             searchInput.value = '';
             activeTagSlug = null;
-            if (tagsBar) {
-                var chips = tagsBar.querySelectorAll('.search-tag-chip');
-                chips.forEach(function(c, i) {
-                    if (i === 0) c.classList.add('active'); else c.classList.remove('active');
-                });
-            }
-            resultsBox.innerHTML = '<div style="padding: 1.5rem; text-align: center; color: #94a3b8; font-size: 0.9rem;">Type to start searching...</div>';
+            tagsBar.querySelectorAll('button').forEach(function(chip, i) {
+                chip.classList.toggle('active', i === 0);
+                chip.setAttribute('aria-pressed', String(i === 0));
+            });
+            resultsBox.replaceChildren();
+            searchStatus.textContent = 'Type to start searching.';
+            (searchOpener === document.body ? openBtn : searchOpener).focus({ preventScroll: true });
+        }
+
+        function appendSearchText(parent, className, text) {
+            var element = document.createElement('div');
+            element.className = className;
+            element.textContent = text;
+            parent.appendChild(element);
         }
 
         function executeSearch() {
+            clearTimeout(debounceTimer);
+            var version = ++searchVersion;
             var q = searchInput.value.trim();
+            resultsBox.replaceChildren();
             if (!q && !activeTagSlug) {
-                resultsBox.innerHTML = '<div style="padding: 1.5rem; text-align: center; color: #94a3b8; font-size: 0.9rem;">Type to start searching or select a topic...</div>';
+                searchStatus.textContent = loadedTags ? 'Type to start searching or select a topic.' : 'Type to start searching.';
                 return;
             }
 
-            resultsBox.innerHTML = '<div style="padding: 1.5rem; text-align: center; color: #94a3b8; font-size: 0.9rem;">Searching...</div>';
+            searchStatus.textContent = 'Searching…';
 
             var url = '/api/search?q=' + encodeURIComponent(q);
             if (activeTagSlug) {
@@ -206,33 +274,36 @@
             }
 
             fetch(url)
-                .then(function(r) { return r.json(); })
+                .then(function(r) {
+                    if (!r.ok) throw new Error('Search request failed');
+                    return r.json();
+                })
                 .then(function(data) {
+                    if (version !== searchVersion) return;
                     if (!data.results || data.results.length === 0) {
-                        var msg = q ? 'No articles found matching "' + q + '"' : 'No articles found in this topic';
-                        resultsBox.innerHTML = '<div style="padding: 1.5rem; text-align: center; color: #94a3b8; font-size: 0.9rem;">' + msg + '</div>';
+                        searchStatus.textContent = q ? 'No posts found for “' + q + '”.' : 'No posts found in this topic.';
                         return;
                     }
-                    var html = '';
+                    searchStatus.textContent = data.results.length === 1 ? '1 post found.' : data.results.length + ' posts found.';
                     data.results.forEach(function(item) {
-                        html += '<a href="/' + item.slug + '" class="search-result-item">';
-                        html += '<div class="search-result-title">' + (item.title || 'Untitled') + '</div>';
-                        if (item.description) {
-                            html += '<div class="search-result-desc">' + item.description + '</div>';
-                        }
+                        var link = document.createElement('a');
+                        link.href = '/' + encodeURIComponent(item.slug);
+                        link.className = 'search-result-item';
+                        appendSearchText(link, 'search-result-title', item.title || 'Untitled');
+                        if (item.description) appendSearchText(link, 'search-result-desc', item.description);
                         if (item.tags && item.tags.length > 0) {
-                            html += '<div class="search-item-meta">';
+                            var tags = document.createElement('div');
+                            tags.className = 'search-item-meta';
                             item.tags.forEach(function(tg) {
-                                html += '<span class="search-item-tag">#' + tg + '</span>';
+                                appendSearchText(tags, 'search-item-tag', '#' + tg);
                             });
-                            html += '</div>';
+                            link.appendChild(tags);
                         }
-                        html += '</a>';
+                        resultsBox.appendChild(link);
                     });
-                    resultsBox.innerHTML = html;
                 })
                 .catch(function() {
-                    resultsBox.innerHTML = '<div style="padding: 1.5rem; text-align: center; color: #dc2626; font-size: 0.9rem;">Search error. Please try again.</div>';
+                    if (version === searchVersion) searchStatus.textContent = 'Search failed. Please try again.';
                 });
         }
 
@@ -242,18 +313,38 @@
         modal.addEventListener('click', function(e) {
             if (e.target === modal) closeSearch();
         });
+        modal.addEventListener('cancel', function(e) {
+            e.preventDefault();
+            closeSearch();
+        });
+        modal.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                closeSearch();
+                return;
+            }
+            if (e.key !== 'Tab') return;
+            var focusable = Array.from(modal.querySelectorAll('input, button, a[href]')).filter(function(element) {
+                return element.getClientRects().length > 0;
+            });
+            var first = focusable[0];
+            var last = focusable[focusable.length - 1];
+            if (document.activeElement === (e.shiftKey ? first : last)) {
+                e.preventDefault();
+                (e.shiftKey ? last : first).focus();
+            }
+        });
 
         document.addEventListener('keydown', function(e) {
             if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
                 e.preventDefault();
-                if (modal.classList.contains('active')) closeSearch(); else openSearch();
-            } else if (e.key === 'Escape' && modal.classList.contains('active')) {
-                closeSearch();
+                if (modal.open) closeSearch(); else openSearch();
             }
         });
 
         searchInput.addEventListener('input', function() {
             clearTimeout(debounceTimer);
+            searchVersion++;
             debounceTimer = setTimeout(executeSearch, 200);
         });
 
@@ -271,17 +362,16 @@
 
                 newsSubmit.disabled = true;
                 newsSubmit.innerText = 'Subscribing...';
-                newsStatus.style.display = 'none';
+                newsStatus.textContent = '';
 
                 fetch('/api/subscribe', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ email: email })
                 })
-                .then(function(r) { return r.json(); })
-                .then(function(data) {
-                    newsStatus.style.display = 'block';
-                    if (data.success) {
+                .then(async function(response) {
+                    var data = await response.json();
+                    if (response.ok && data.success) {
                         newsStatus.className = 'newsletter-msg success';
                         newsStatus.innerText = data.message || 'Subscribed successfully!';
                         newsEmail.value = '';
@@ -291,7 +381,6 @@
                     }
                 })
                 .catch(function() {
-                    newsStatus.style.display = 'block';
                     newsStatus.className = 'newsletter-msg error';
                     newsStatus.innerText = 'Could not subscribe. Please try again later.';
                 })
@@ -323,17 +412,6 @@
         } catch (err) {
             // Silently ignore tracking errors
         }
-        // --- 4. Dark Mode & Reading Progress Bar ---
-        var themeBtn = document.getElementById('theme-toggle-btn');
-        if (themeBtn) {
-            themeBtn.addEventListener('click', function() {
-                var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-                var next = isDark ? 'light' : 'dark';
-                document.documentElement.setAttribute('data-theme', next);
-                localStorage.setItem('blog_theme', next);
-            });
-        }
-
         // --- 4. Reading Progress Bar (60fps compositor scaleX) ---
         var progBar = document.getElementById('reading-progress-bar');
         if (progBar) {

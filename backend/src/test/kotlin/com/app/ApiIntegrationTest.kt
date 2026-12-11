@@ -597,6 +597,24 @@ class ApiIntegrationTest {
         assertEquals(HttpStatusCode.OK, postHtmlRes.status)
         val postHtml = postHtmlRes.bodyAsText()
         assertTrue(postHtml.contains("Integration Test Post"))
+        assertEquals(1, Regex("id=\"newsletter-form\"").findAll(postHtml).count())
+        assertTrue(!postHtml.contains("comment-author-website"))
+
+        val withoutEmail = client.post("/api/comments") {
+            header(HttpHeaders.Host, "author-blog.localhost")
+            contentType(ContentType.Application.Json)
+            setBody("""{"postId":$postId,"authorName":"Reader","content":"Thanks for the post."}""")
+        }
+        assertEquals(HttpStatusCode.Created, withoutEmail.status)
+        val pendingComment = withoutEmail.body<CreateCommentResponse>().comment
+        assertEquals("", pendingComment.authorEmail)
+        assertEquals("PENDING", pendingComment.status.name)
+
+        val listing = client.get("/") {
+            header(HttpHeaders.Host, "author-blog.localhost")
+        }.bodyAsText()
+        assertTrue(listing.contains("class=\"reader-newsletter\""))
+        assertEquals(1, Regex("id=\"newsletter-form\"").findAll(listing).count())
 
         // 11. Test Custom Domain Configuration & DNS Verification
         val updateDomainRes = client.put("/api/console/blogs/$blogId") {

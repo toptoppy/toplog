@@ -1,16 +1,17 @@
 {% extends "themes/default/layout.pebble" %}
 
 {% block content %}
+<h1 class="archive-title" id="archive-title">All Posts</h1>
 {% if tags is not empty %}
 <nav class="home-tag-bar" aria-label="Topic navigation">
-    <a href="/" class="home-tag-pill active">All Stories</a>
+    <a href="/" class="home-tag-pill active" aria-current="page">All Posts</a>
     {% for t in tags %}
         <a href="/tag/{{ t.slug }}" class="home-tag-pill">#{{ t.name }} <span class="home-tag-count">{{ t.postCount }}</span></a>
     {% endfor %}
 </nav>
 {% endif %}
 
-<section class="post-list">
+<section class="post-list" aria-labelledby="archive-title">
     {% if posts is empty %}
         <div class="empty-state">
             <p>No posts published yet.</p>
@@ -19,9 +20,9 @@
         {% for post in posts %}
             <article class="post-card {% if post.isFeatured %}featured{% endif %}">
                 {% if post.featuredImageUrl %}
-                    <a href="/{{ post.slug }}" class="post-thumbnail">
-                        <img src="{{ post.featuredImageUrl }}" alt="{{ post.title }}" loading="lazy">
-                    </a>
+                    <div class="post-thumbnail">
+                        <img src="{{ post.featuredImageUrl }}" alt="" loading="lazy">
+                    </div>
                 {% endif %}
                 <div class="post-card-body">
                     {% if post.isFeatured %}
@@ -37,7 +38,6 @@
                     {% if post.description %}
                         <p class="post-excerpt">{{ post.description }}</p>
                     {% endif %}
-                    <a href="/{{ post.slug }}" class="read-more">Read full story &rarr;</a>
                 </div>
             </article>
         {% endfor %}
