@@ -46,7 +46,7 @@
                 ['lemon-violet', 'Lemon Violet']
             ] },
             { label: 'Dark', dark: true, choices: [
-                ['dark', 'Blog dark'], ['night-trail', 'Night Trail'], ['night-mint', 'Night Mint'],
+                ['night-trail', 'Night Trail'], ['night-mint', 'Night Mint'],
                 ['midnight-coral', 'Midnight Coral'], ['graphite-gold', 'Graphite Gold']
             ] },
             { label: 'Special editions', choices: [
@@ -63,15 +63,17 @@
         var system = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
         try {
             var saved = localStorage.getItem('blog_theme');
+            if (saved === 'dark') saved = 'night-trail';
             if (modes.has(saved)) preference = saved;
         } catch (err) {
             // Fall back to the system preference if storage is unavailable.
         }
 
         function applyTheme() {
-            var mode = modes.get(preference) || (system && system.matches ? 'dark' : 'light');
-            document.documentElement.dataset.theme = mode;
-            document.documentElement.dataset.readerPalette = preference === 'system' ? mode : preference;
+            var palette = preference;
+            if (palette === 'system') palette = system && system.matches ? 'night-trail' : 'light';
+            document.documentElement.dataset.theme = modes.get(palette);
+            document.documentElement.dataset.readerPalette = palette;
         }
 
         applyTheme();

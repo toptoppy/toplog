@@ -12,16 +12,6 @@
     --max-width: 740px;
 }
 
-[data-theme="dark"] {
-    --text-color: #f8fafc;
-    --text-muted: #94a3b8;
-    --bg-color: #090d16;
-    --card-bg: #0f172a;
-    --border-color: #1e293d;
-    --primary-color: #38bdf8;
-    --primary-hover: #0ea5e9;
-}
-
 /* Reader palettes adapted from Toppy Personal Web. */
 :root[data-reader-palette="field-guide"] {
     --bg-color: #f7f5f0;
@@ -127,7 +117,7 @@
     --border-color: #384650;
     --primary-color: #ff8959;
 }
-:root[data-reader-palette]:not([data-reader-palette="light"], [data-reader-palette="dark"]) {
+:root[data-reader-palette]:not([data-reader-palette="light"]) {
     --primary-hover: var(--primary-color);
 }
 
@@ -400,15 +390,15 @@ a:hover {
     padding: 0.15rem 0.6rem;
     border-radius: 9999px;
     background: var(--card-bg);
-    color: var(--primary-color);
+    color: var(--text-color);
     border: 1px solid var(--border-color);
     text-decoration: none !important;
     transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
-.tag-pill:hover {
+.tag-pill:hover, .tag-pill:focus-visible {
     background: var(--bg-color);
-    border-color: var(--primary-color);
+    border-color: var(--text-muted);
 }
 
 .post-thumbnail img {
@@ -1022,7 +1012,7 @@ a:hover {
     padding: 0.1rem 0.45rem;
     border-radius: 4px;
     background: var(--bg-color);
-    color: var(--primary-color);
+    color: var(--text-color);
 }
 
 /* ==========================================================================
