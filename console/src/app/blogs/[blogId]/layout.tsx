@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useParams, usePathname, useRouter } from 'next/navigation'
 import { api } from '@/lib/api'
+import { publicBlogUrl } from '@/lib/public-blog-url'
 import { useAuth } from '@/lib/auth-context'
 import { Blog } from '@/lib/types'
 import ConsoleThemePicker from '@/components/theme/ConsoleThemePicker'
@@ -61,20 +62,7 @@ export default function BlogLayout({
         .get(blogId)
         .then((b) => {
           setBlog(b)
-          if (typeof window !== 'undefined') {
-            if (b.customDomain) {
-              setPublicUrl(`https://${b.customDomain}`)
-            } else {
-              const host = window.location.hostname
-              const proto = window.location.protocol
-              const parts = host.split('.')
-              let base = 'localhost'
-              if (parts.length > 1 && !host.endsWith('localhost')) {
-                base = parts.slice(1).join('.')
-              }
-              setPublicUrl(`${proto}//${b.subdomain}.${base}`)
-            }
-          }
+          setPublicUrl(publicBlogUrl(b, window.location))
         })
         .catch((err) => console.error('Failed to load blog', err))
         .finally(() => setLoading(false))
@@ -305,7 +293,7 @@ export default function BlogLayout({
                 href={publicUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hidden min-h-9 items-center gap-1.5 rounded-element border border-console-line bg-console-panel px-3 text-sm font-medium text-console-muted transition-colors hover:border-console-accent hover:text-console-ink"
+                className="hidden min-h-9 items-center gap-1.5 rounded-element border border-console-line bg-console-panel px-3 text-sm font-medium text-console-muted transition-colors hover:border-console-accent hover:text-console-ink sm:inline-flex"
               >
                 <span>Visit Site</span>
                 <ExternalLink className="size-4 text-console-muted" />

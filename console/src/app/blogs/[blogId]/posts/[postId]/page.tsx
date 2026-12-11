@@ -4,6 +4,7 @@ import { useEffect, useState, useRef } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { api } from '@/lib/api'
+import { publicBlogUrl } from '@/lib/public-blog-url'
 import { usePostContentPreview } from '@/lib/usePostContentPreview'
 import { changedSeriesFields, parseSeriesOrder, seriesFormFromPost } from '@/lib/post-series'
 import { isThaiLanguage, thaiBodyCharacterCount, writingMetricsLabel } from '@/lib/thai-publishing'
@@ -536,15 +537,7 @@ export default function PostStudioPage() {
 
   const getPublicUrl = () => {
     if (!blog || typeof window === 'undefined') return '#'
-    if (blog.customDomain) return `https://${blog.customDomain}/${slug}`
-    const host = window.location.hostname
-    const proto = window.location.protocol
-    const parts = host.split('.')
-    let base = 'localhost'
-    if (parts.length > 1 && !host.endsWith('localhost')) {
-      base = parts.slice(1).join('.')
-    }
-    return `${proto}//${blog.subdomain}.${base}/${slug}`
+    return `${publicBlogUrl(blog, window.location)}/${slug}`
   }
 
   const handleDeletePost = async () => {

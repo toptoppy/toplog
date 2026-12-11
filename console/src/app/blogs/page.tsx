@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { api } from '@/lib/api'
+import { publicBlogUrl } from '@/lib/public-blog-url'
 import { useAuth } from '@/lib/auth-context'
 import { Blog } from '@/lib/types'
 import {
@@ -92,15 +93,7 @@ export default function BlogsPage() {
 
   const getPublicUrl = (b: Blog) => {
     if (typeof window === 'undefined') return '#'
-    if (b.customDomain) return `https://${b.customDomain}`
-    const host = window.location.hostname
-    const proto = window.location.protocol
-    const parts = host.split('.')
-    let base = 'localhost'
-    if (parts.length > 1 && !host.endsWith('localhost')) {
-      base = parts.slice(1).join('.')
-    }
-    return `${proto}//${b.subdomain}.${base}`
+    return publicBlogUrl(b, window.location)
   }
 
   if (authLoading || (loading && !blogs.length)) {

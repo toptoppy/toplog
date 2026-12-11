@@ -4,6 +4,7 @@ import { useEffect, useState, useRef } from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { api } from '@/lib/api'
+import { publicBlogUrl } from '@/lib/public-blog-url'
 import { Blog, PostListItem } from '@/lib/types'
 import { getLanguageOption, SUPPORTED_LANGUAGES } from '@/lib/constants'
 import { isThaiLanguage, thaiBodyCharacterCount } from '@/lib/thai-publishing'
@@ -61,20 +62,7 @@ export default function PostsListPage() {
       setBlog(b)
       setPosts(p)
 
-      if (typeof window !== 'undefined') {
-        if (b.customDomain) {
-          setPublicUrl(`https://${b.customDomain}`)
-        } else {
-          const host = window.location.hostname
-          const proto = window.location.protocol
-          const parts = host.split('.')
-          let base = 'localhost'
-          if (parts.length > 1 && !host.endsWith('localhost')) {
-            base = parts.slice(1).join('.')
-          }
-          setPublicUrl(`${proto}//${b.subdomain}.${base}`)
-        }
-      }
+      setPublicUrl(publicBlogUrl(b, window.location))
     } catch (err) {
       console.error('Failed to load posts', err)
     } finally {
