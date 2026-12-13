@@ -1,8 +1,8 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useRef, useState } from 'react'
 import { History, RotateCcw, Clock, FileText, Eye, Code } from 'lucide-react'
-import { PostRevision } from '@/lib/types'
+import type { PostRevision, StudioDraftContent } from '@/lib/types'
 import { Badge } from '@astryxdesign/core/Badge'
 import { Button } from '@astryxdesign/core/Button'
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog'
@@ -15,8 +15,11 @@ interface PostRevisionsModalProps {
   onClose: () => void
   activeLang: string
   loadingRevisions: boolean
+  loadError: string
+  onRetry: () => void
   revisions: PostRevision[]
   selectedRevision: PostRevision | null
+  currentDraft: StudioDraftContent
   setSelectedRevision: (rev: PostRevision) => void
   restoringRevision: boolean
   onRestore: () => void
@@ -27,18 +30,26 @@ export default function PostRevisionsModal({
   onClose,
   activeLang,
   loadingRevisions,
+  loadError,
+  onRetry,
   revisions,
   selectedRevision,
+  currentDraft,
   setSelectedRevision,
   restoringRevision,
   onRestore,
 }: PostRevisionsModalProps) {
-  const [previewTab, setPreviewTab] = useState<'preview' | 'code'>('preview')
+  const [previewTab, setPreviewTab] = useState<'preview' | 'code' | 'compare'>('preview')
+  const snapshotRegionRef = useRef<HTMLDivElement>(null)
   const thai = isThaiLanguage(activeLang)
   const revisionLengthLabel = (revision: PostRevision) =>
     thai
       ? `${thaiBodyCharacterCount(revision.contentHtml).toLocaleString()} characters`
       : `${revision.wordCount.toLocaleString()} words`
+  const retryHistory = () => {
+    onRetry()
+    snapshotRegionRef.current?.focus()
+  }
 
   if (!isOpen) return null
 
@@ -46,7 +57,7 @@ export default function PostRevisionsModal({
     <Dialog isOpen={isOpen} onOpenChange={(open) => !open && onClose()} purpose="info" width={896}>
       <DialogHeader
         title="Version History"
-        subtitle="Inspect snapshots and roll back variant content with 1 click."
+        subtitle="Inspect saved snapshots and restore one into your private draft."
         onOpenChange={onClose}
         startContent={
           <div className="p-1.5 rounded-inner bg-neutral-900 text-white shadow-astryx-low">
@@ -57,18 +68,29 @@ export default function PostRevisionsModal({
       />
 
       {/* 2-Column Body */}
-      <div className="flex flex-1 min-h-0 overflow-hidden">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto sm:flex-row sm:overflow-hidden">
         {/* Left Panel: Snapshot Timeline */}
-        <div className="w-80 border-r border-neutral-200 flex flex-col bg-neutral-50/40">
+        <div className="flex max-h-[35dvh] w-full shrink-0 flex-col border-b border-neutral-200 bg-neutral-50/40 sm:max-h-none sm:w-80 sm:border-b-0 sm:border-r">
           <div className="p-3 border-b border-neutral-200/80 flex items-center justify-between bg-white text-xs font-semibold text-neutral-600">
             <span>Saved Snapshots ({revisions.length})</span>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-3 space-y-2">
+          <div
+            ref={snapshotRegionRef}
+            role="region"
+            aria-label="Saved snapshots"
+            tabIndex={-1}
+            className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3"
+          >
             {loadingRevisions ? (
-              <div className="py-16 text-center text-xs font-mono text-neutral-400 flex flex-col items-center gap-2">
+              <div role="status" className="py-16 text-center text-xs font-mono text-neutral-400 flex flex-col items-center gap-2">
                 <Spinner size="sm" label="Loading snapshots..." />
                 <span>Loading snapshots...</span>
+              </div>
+            ) : loadError ? (
+              <div className="space-y-2 p-2 text-sm text-console-ink">
+                <p role="alert" className="break-words">Could not load snapshots. {loadError}</p>
+                <Button label="Retry" variant="secondary" size="sm" onClick={retryHistory} />
               </div>
             ) : revisions.length === 0 ? (
               <div className="py-16 px-4 text-center text-xs text-neutral-500">
@@ -78,10 +100,12 @@ export default function PostRevisionsModal({
               revisions.map((rev, idx) => {
                 const isSelected = selectedRevision?.id === rev.id
                 return (
-                  <div
+                  <button
+                    type="button"
                     key={rev.id}
                     onClick={() => setSelectedRevision(rev)}
-                    className={`cursor-pointer rounded-element border p-3 transition text-left ${
+                    aria-pressed={isSelected}
+                    className={`block w-full cursor-pointer rounded-element border p-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-console-accent ${
                       isSelected
                         ? 'border-neutral-900 bg-white shadow-astryx-low ring-1 ring-neutral-900/10'
                         : 'border-neutral-200/80 bg-white hover:border-neutral-300 hover:bg-neutral-50/80'
@@ -108,7 +132,7 @@ export default function PostRevisionsModal({
 
                     <div className="flex items-center gap-2 mt-2 pt-2 border-t border-neutral-100 text-[10px]">
                       <span className="font-mono text-neutral-500">
-                        {revisionLengthLabel(rev)}
+                        {rev.studioContent ? 'Private draft · ' : ''}{revisionLengthLabel(rev)}
                       </span>
                       <span className="text-neutral-300">·</span>
                       <span className={`font-mono uppercase font-semibold ${
@@ -117,7 +141,7 @@ export default function PostRevisionsModal({
                         {rev.status}
                       </span>
                     </div>
-                  </div>
+                  </button>
                 )
               })
             )}
@@ -125,11 +149,11 @@ export default function PostRevisionsModal({
         </div>
 
         {/* Right Panel: Snapshot Inspector & Content Preview */}
-        <div className="flex-1 flex flex-col bg-white overflow-hidden">
-          {selectedRevision ? (
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-white">
+          {selectedRevision && !loadingRevisions && !loadError ? (
             <>
               {/* Snapshot Header Bar */}
-              <div className="px-6 py-3 border-b border-neutral-200 flex items-center justify-between bg-white shrink-0">
+              <div className="flex shrink-0 flex-col gap-3 border-b border-neutral-200 bg-white px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
                 <div>
                   <h4 className="text-sm font-semibold text-neutral-900 truncate max-w-md">
                     {selectedRevision.title || 'Untitled Snapshot'}
@@ -148,11 +172,33 @@ export default function PostRevisionsModal({
                 >
                   <SegmentedControlItem value="preview" label="Preview" icon={<Eye className="h-3 w-3" />} />
                   <SegmentedControlItem value="code" label="HTML" icon={<Code className="h-3 w-3" />} />
+                  <SegmentedControlItem value="compare" label="Compare draft" />
                 </SegmentedControl>
               </div>
 
               {/* Snapshot Content Viewer */}
-              <div className="flex-1 overflow-y-auto p-6 bg-neutral-50/30">
+              <div className="min-h-0 flex-1 overflow-y-auto bg-neutral-50/30 p-4 sm:p-6">
+                {previewTab === 'compare' ? (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <RevisionContent
+                      label={`Snapshot #${selectedRevision.id}`}
+                      title={selectedRevision.studioContent?.title ?? selectedRevision.title}
+                      slug={selectedRevision.studioContent?.slug ?? selectedRevision.slug}
+                      description={selectedRevision.studioContent?.description ?? selectedRevision.description}
+                      html={selectedRevision.studioContent?.contentHtml ?? selectedRevision.contentHtml}
+                      languageCode={activeLang}
+                    />
+                    <RevisionContent
+                      label="Current draft"
+                      title={currentDraft.title}
+                      slug={currentDraft.slug}
+                      description={currentDraft.description}
+                      html={currentDraft.contentHtml}
+                      languageCode={activeLang}
+                    />
+                  </div>
+                ) : (
+                  <>
                 {selectedRevision.description && (
                   <div className="mb-4 rounded-element bg-white border border-neutral-200/80 p-3 shadow-astryx-low">
                     <span className="text-[10px] font-mono uppercase font-bold text-neutral-400 tracking-wider">
@@ -180,6 +226,8 @@ export default function PostRevisionsModal({
                     </pre>
                   </div>
                 )}
+                  </>
+                )}
               </div>
             </>
           ) : (
@@ -193,9 +241,9 @@ export default function PostRevisionsModal({
       </div>
 
       {/* Footer Actions */}
-      <div className="px-6 py-3.5 border-t border-neutral-200/80 bg-neutral-50/70 flex items-center justify-between">
-        <span className="text-xs font-mono text-neutral-500">
-          {selectedRevision ? (
+      <div className="flex shrink-0 flex-col gap-3 border-t border-neutral-200/80 bg-neutral-50/70 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <span className="break-words text-xs font-mono text-neutral-500">
+          {selectedRevision && !loadingRevisions && !loadError ? (
             <>
               Selected <span className="font-semibold text-neutral-800">Snapshot #{selectedRevision.id}</span> ({revisionLengthLabel(selectedRevision)})
             </>
@@ -203,17 +251,37 @@ export default function PostRevisionsModal({
             'Select a snapshot to restore'
           )}
         </span>
-        <div className="flex items-center gap-2">
+        <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row sm:items-center">
           <Button label="Cancel" variant="ghost" onClick={onClose} />
           <Button
             label={restoringRevision ? 'Restoring snapshot...' : 'Restore This Snapshot'}
             variant="primary"
             icon={<RotateCcw className="h-3.5 w-3.5" />}
-            isDisabled={!selectedRevision || restoringRevision}
+            isDisabled={!selectedRevision || loadingRevisions || Boolean(loadError) || restoringRevision}
             onClick={onRestore}
           />
         </div>
       </div>
     </Dialog>
+  )
+}
+
+function RevisionContent({ label, title, slug, description, html, languageCode }: {
+  label: string
+  title: string
+  slug: string
+  description?: string | null
+  html: string
+  languageCode: string
+}) {
+  return (
+    <section className="min-w-0 rounded-element border border-neutral-200 bg-white p-3" aria-label={label}>
+      <h4 className="font-semibold">{label}</h4>
+      <p lang={languageCode} className="mt-2 break-words font-medium">{title || 'Untitled story'}</p>
+      <p className="break-all text-xs text-neutral-500">/{slug}</p>
+      {description && <p className="mt-2 text-sm text-neutral-600">{description}</p>}
+      <div className="prose prose-zinc mt-3 max-w-none break-words text-sm"
+        dangerouslySetInnerHTML={{ __html: html || '<p>Draft body is empty.</p>' }} />
+    </section>
   )
 }

@@ -58,7 +58,7 @@ describe('MediaVaultDrawer', () => {
     expect(screen.queryByText('document.pdf')).toBeNull()
   })
 
-  it('calls onInsertImage and onClose when Insert button is clicked', async () => {
+  it('requires alt text or decorative intent before inserting a library image', async () => {
     const onInsertImage = vi.fn()
     const onClose = vi.fn()
 
@@ -75,10 +75,14 @@ describe('MediaVaultDrawer', () => {
       expect(screen.getByText('hero-banner.png')).toBeInTheDocument()
     })
 
-    const insertButtons = screen.getAllByRole('button', { name: /Insert/i })
-    fireEvent.click(insertButtons[0])
+    fireEvent.click(screen.getByRole('button', { name: 'Select hero-banner.png' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Insert image' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Describe the image or mark it as decorative.')
+    expect(onInsertImage).not.toHaveBeenCalled()
+    fireEvent.change(screen.getByRole('textbox', { name: /alt text/i }), { target: { value: 'Mountain at dawn' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Insert image' }))
 
-    expect(onInsertImage).toHaveBeenCalledWith('https://cdn.example.com/hero.png', 'hero-banner.png')
+    expect(onInsertImage).toHaveBeenCalledWith('https://cdn.example.com/hero.png', 'Mountain at dawn')
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
@@ -97,10 +101,28 @@ describe('MediaVaultDrawer', () => {
       expect(screen.getByText('architecture.svg')).toBeInTheDocument()
     })
 
-    const searchInput = screen.getByPlaceholderText('Search assets by filename...')
+    const searchInput = screen.getByRole('searchbox', { name: 'Search images in Media Vault' })
     fireEvent.change(searchInput, { target: { value: 'arch' } })
 
     expect(screen.queryByText('hero-banner.png')).toBeNull()
     expect(screen.getByText('architecture.svg')).toBeInTheDocument()
+  })
+
+  it('keeps the chosen image and alt choice after an upload failure so it can be retried', async () => {
+    vi.mocked(api.media.upload)
+      .mockRejectedValueOnce(new Error('Upload unavailable'))
+      .mockResolvedValueOnce({ url: '/uploads/mountain.png' })
+    const onInsertImage = vi.fn()
+    const { container } = render(<MediaVaultDrawer isOpen blogId={1} onClose={vi.fn()} onInsertImage={onInsertImage} />)
+    await screen.findByText('hero-banner.png')
+    const file = new File(['image'], 'mountain.png', { type: 'image/png' })
+    fireEvent.change(container.querySelector('input[type=file]')!, { target: { files: [file] } })
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Decorative image' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Insert image' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Upload unavailable')
+    expect(onInsertImage).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Insert image' }))
+    await waitFor(() => expect(onInsertImage).toHaveBeenCalledWith('/uploads/mountain.png', ''))
+    expect(api.media.upload).toHaveBeenNthCalledWith(2, 1, file)
   })
 })

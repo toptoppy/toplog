@@ -83,7 +83,7 @@ class DeliveryService(
         return RenderedView(html)
     }
 
-    suspend fun renderPost(blog: Blog, slug: String, languageCode: String = blog.defaultLanguage, baseUrl: String? = null): RenderedView? {
+    suspend fun renderPost(blog: Blog, slug: String, baseUrl: String? = null): RenderedView? {
         val cleanSlug = slug.trim().lowercase()
 
         val postData = dbQuery {
@@ -112,6 +112,7 @@ class DeliveryService(
                     "id" to postId,
                     "title" to row[PostVariants.title],
                     "slug" to row[PostVariants.slug],
+                    "languageCode" to row[PostVariants.languageCode],
                     "description" to row[PostVariants.description],
                     "contentHtml" to row[PostVariants.contentHtml],
                     "isFeatured" to row[Posts.isFeatured],
@@ -126,6 +127,7 @@ class DeliveryService(
         } ?: return null
 
         val postId = postData.first["id"] as Long
+        val languageCode = postData.first["languageCode"] as String
         val comments = commentService?.listApprovedCommentsForPost(blog.id, postId) ?: emptyList()
 
         val content = postData.first["contentHtml"] as? String ?: ""

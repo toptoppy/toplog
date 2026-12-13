@@ -20,7 +20,8 @@ data class CreatePostRequest(
     val publishedAt: String? = null,
     val seriesSlug: String? = null,
     val seriesTitle: String? = null,
-    val seriesOrder: Int? = null
+    val seriesOrder: Int? = null,
+    val studioDraftKey: String? = null
 )
 
 @Serializable
@@ -44,8 +45,34 @@ data class UpdateVariantRequest(
     val contentHtml: String? = null,
     val status: PostStatus? = null,
     val scheduledAt: String? = null,
-    val publishedAt: String? = null
+    val publishedAt: String? = null,
+    val studioVersion: StudioVersion? = null,
+    val postSettings: UpdatePostRequest? = null,
+    val postSettingsVersion: String? = null,
+    val studioAutosave: Boolean = false
 )
+
+@Serializable
+data class StudioVersion(val updatedAt: String, val draftRevision: String? = null)
+
+@Serializable
+data class StudioDraftContent(
+    val title: String,
+    val slug: String,
+    val description: String,
+    val contentJson: String,
+    val contentHtml: String,
+    val postSettings: UpdatePostRequest? = null,
+    val scheduledAt: String? = null,
+    val publishedAt: String? = null,
+    val postSettingsVersion: String? = null
+)
+
+@Serializable
+data class StudioDraftRequest(val version: StudioVersion, val content: StudioDraftContent)
+
+@Serializable
+data class StudioDraftDto(val revision: String, val savedAt: String, val content: StudioDraftContent)
 
 @Serializable
 data class PostVariantDto(
@@ -62,7 +89,9 @@ data class PostVariantDto(
     val scheduledAt: String? = null,
     val updatedAt: String,
     val readingTimeMinutes: Int = 1,
-    val wordCount: Int = 0
+    val wordCount: Int = 0,
+    val studioDraft: StudioDraftDto? = null,
+    val postSettingsVersion: String? = null
 )
 
 @Serializable
@@ -79,7 +108,8 @@ data class PostDto(
     val tags: List<TagDto> = emptyList(),
     val seriesSlug: String? = null,
     val seriesTitle: String? = null,
-    val seriesOrder: Int? = null
+    val seriesOrder: Int? = null,
+    val createdByUserId: Long? = null
 )
 
 @Serializable

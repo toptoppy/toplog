@@ -24,6 +24,8 @@
     --console-control-border: #76786d;
     --console-accent: #a83b16;
     --console-selection: #efece4;
+    --console-danger: #b42318;
+    --console-warning: #8a4b00;
     --astryx-canvas: var(--console-paper);
     --astryx-card: var(--console-panel);
     --astryx-border: var(--console-line);
@@ -53,15 +55,66 @@
 }
 
 /* TipTap Editor Styling */
-.tiptap {
-  outline: none;
-  min-height: 420px;
+.editor-writing-frame,
+.editor-writing-title {
+  --editor-gutter: 16px;
 }
 
-:is(.tiptap, .editor-preview) {
-  max-inline-size: 72ch;
-  margin-inline: auto;
+.editor-writing-frame {
+  --editor-min-height: 420px;
+  margin: 8px;
+  border-radius: 8px;
+}
+
+.editor-writing-title {
+  width: 100%;
+  padding-inline: max(calc(var(--editor-gutter) + 8px), (100% - 72ch) / 2);
+}
+
+:is(.tiptap, .editor-preview) hr {
+  margin-block: 2rem;
+  border: 0;
+  border-block-start: 1px solid var(--console-line);
+}
+
+.editor-writing-frame-zen {
+  --editor-min-height: 70vh;
+  margin-block-start: 16px;
+}
+
+.console-shell .editor-writing-frame:focus-within {
+  outline: 2px solid var(--console-accent);
+  outline-offset: 2px;
+}
+
+.console-shell .editor-writing-frame .tiptap:focus {
+  outline: none;
+}
+
+.editor-writing-frame :is(.tiptap, .editor-preview) {
+  min-block-size: var(--editor-min-height);
+  padding-block: var(--editor-gutter);
+  padding-inline: max(var(--editor-gutter), (100% - 72ch) / 2);
   overflow-wrap: anywhere;
+}
+
+@media (min-width: 640px) {
+  .editor-writing-frame,
+  .editor-writing-title {
+    --editor-gutter: 24px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .editor-writing-frame,
+  .editor-writing-title {
+    --editor-gutter: 32px;
+  }
+}
+
+.editor-writing-frame :is(.tiptap, .editor-preview) a {
+  color: var(--console-accent);
+  text-underline-offset: 2px;
 }
 
 .tiptap p.is-editor-empty:first-child::before {
@@ -114,7 +167,7 @@
 }
 
 :is(.tiptap, .editor-preview) li {
-  margin-bottom: 0.35rem;
+  margin-bottom: 0.5rem;
 }
 
 :is(.tiptap, .editor-preview) blockquote {
@@ -156,6 +209,93 @@
   margin: 1.5rem 0;
 }
 
+:is(.tiptap, .editor-preview) [data-toplog-figure] {
+  margin: 1.5rem 0;
+}
+
+:is(.tiptap, .editor-preview) [data-toplog-figure] > img {
+  display: block;
+  margin: 0 auto;
+}
+
+:is(.tiptap, .editor-preview) figcaption {
+  margin-top: 0.5rem;
+  color: var(--console-muted);
+  font-size: 0.875rem;
+  line-height: 1.6;
+  text-align: center;
+}
+
+:is(.tiptap, .editor-preview) figcaption:empty {
+  display: none;
+}
+
+.tiptap [data-toplog-figure].ProseMirror-selectednode {
+  outline: 2px solid var(--console-accent);
+  outline-offset: 4px;
+}
+
+:is(.tiptap, .editor-preview) :is([data-toplog-callout], .article-contents) {
+  margin: 1.5rem 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--console-line);
+  border-radius: 8px;
+  background: var(--console-selection);
+}
+
+:is(.tiptap, .editor-preview) [data-toplog-callout] {
+  border-inline-start: 3px solid var(--console-accent);
+}
+
+:is(.tiptap, .editor-preview) [data-toplog-callout] > :last-child {
+  margin-bottom: 0;
+}
+
+.article-contents summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.article-contents .article-contents-nested {
+  margin-inline-start: 1rem;
+}
+
+:is(.tiptap, .editor-preview) .tableWrapper {
+  overflow-x: auto;
+  margin: 1.5rem 0;
+}
+
+:is(.tiptap, .editor-preview) table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+:is(.tiptap, .editor-preview) :is(th, td) {
+  min-width: 5rem;
+  padding: 0.5rem;
+  border: 1px solid var(--console-line);
+  text-align: start;
+  vertical-align: top;
+}
+
+:is(.tiptap, .editor-preview) th {
+  background: var(--console-selection);
+  font-weight: 600;
+}
+
+:is(.tiptap, .editor-preview) :is(th, td) > :last-child {
+  margin-bottom: 0;
+}
+
+/* Match the default reader theme's code palette on the shared dark code surface. */
+:is(.tiptap, .editor-preview) pre :is(.hljs-comment, .hljs-quote) { color: #94a3b8; font-style: italic; }
+:is(.tiptap, .editor-preview) pre :is(.hljs-keyword, .hljs-selector-tag, .hljs-subst) { color: #c084fc; font-weight: 600; }
+:is(.tiptap, .editor-preview) pre :is(.hljs-string, .hljs-title, .hljs-section, .hljs-attribute, .hljs-literal, .hljs-template-tag, .hljs-template-variable, .hljs-type, .hljs-addition) { color: #34d399; }
+:is(.tiptap, .editor-preview) pre :is(.hljs-variable, .hljs-attr) { color: #60a5fa; }
+:is(.tiptap, .editor-preview) pre :is(.hljs-number, .hljs-regexp, .hljs-link) { color: #fbbf24; }
+:is(.tiptap, .editor-preview) pre :is(.hljs-built_in, .hljs-symbol, .hljs-bullet) { color: #f472b6; }
+:is(.tiptap, .editor-preview) pre .hljs-function .hljs-title { color: #38bdf8; font-weight: 600; }
+
 :root[data-console-mode='dark'] {
   --console-paper: #121413;
   --console-panel: #1a1d1b;
@@ -165,6 +305,8 @@
   --console-control-border: #777f78;
   --console-accent: #ff9a70;
   --console-selection: #28352d;
+  --console-danger: #ff8a80;
+  --console-warning: #f4c16b;
   --astryx-canvas: var(--console-paper);
   --astryx-card: var(--console-panel);
   --astryx-border: var(--console-line);

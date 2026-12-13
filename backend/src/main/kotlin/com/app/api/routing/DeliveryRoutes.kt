@@ -10,6 +10,7 @@ import com.app.api.dto.RecordPageViewRequest
 import com.app.api.dto.SearchResponseDto
 import com.app.config.AppConfig
 import com.app.domain.model.Blog
+import com.app.domain.model.ReaderPaths
 import com.app.infrastructure.security.RateLimiter
 import com.app.infrastructure.security.checkRateLimit
 import com.app.service.*
@@ -304,19 +305,19 @@ fun Route.deliveryRoutes(
             }
 
             // Atom/RSS Feed
-            path == "/feed.atom" || path == "/rss.xml" -> {
+            path == ReaderPaths.ATOM || path == ReaderPaths.RSS -> {
                 val feed = deliveryService.generateFeed(blog, baseUrl)
                 call.respondText(feed.content, ContentType.parse(feed.contentType))
             }
 
             // XML Sitemap
-            path == "/sitemap.xml" -> {
+            path == ReaderPaths.SITEMAP -> {
                 val sitemap = deliveryService.generateSitemap(blog, baseUrl)
                 call.respondText(sitemap.content, ContentType.parse(sitemap.contentType))
             }
 
             // Full-Text Search Page (/search?q=...&tag=...)
-            path == "/search" -> {
+            path == ReaderPaths.SEARCH -> {
                 val q = call.request.queryParameters["q"] ?: ""
                 val tag = call.request.queryParameters["tag"]
                 val results = postService.searchPublishedPosts(blog.id, q, tagSlug = tag)
@@ -325,7 +326,7 @@ fun Route.deliveryRoutes(
             }
 
             // Unsubscribe Confirmation Page (/unsubscribe?token=...)
-            path == "/unsubscribe" -> {
+            path == ReaderPaths.UNSUBSCRIBE -> {
                 val token = call.request.queryParameters["token"] ?: ""
                 val success = if (token.isNotBlank()) newsletterService.unsubscribe(token) else false
                 val view = deliveryService.renderUnsubscribe(blog, success, baseUrl = baseUrl)

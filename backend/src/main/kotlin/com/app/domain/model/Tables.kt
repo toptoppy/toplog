@@ -1,6 +1,7 @@
 package com.app.domain.model
 
 import org.jetbrains.exposed.dao.id.LongIdTable
+import org.jetbrains.exposed.sql.ReferenceOption
 import org.jetbrains.exposed.sql.javatime.timestamp
 import java.time.Instant
 
@@ -44,8 +45,14 @@ object Posts : LongIdTable("posts") {
     val seriesSlug = varchar("series_slug", 255).nullable()
     val seriesTitle = varchar("series_title", 255).nullable()
     val seriesOrder = integer("series_order").nullable()
+    val studioDraftKey = varchar("studio_draft_key", 36).nullable()
+    val createdByUserId = reference("created_by_user_id", Users, onDelete = ReferenceOption.SET_NULL).nullable()
     val createdAt = timestamp("created_at").default(Instant.now())
     val updatedAt = timestamp("updated_at").default(Instant.now())
+
+    init {
+        uniqueIndex(blogId, studioDraftKey)
+    }
 }
 
 object PostVariants : LongIdTable("post_variants") {
@@ -59,10 +66,22 @@ object PostVariants : LongIdTable("post_variants") {
     val status = varchar("status", 50).default(PostStatus.DRAFT.name)
     val publishedAt = timestamp("published_at").nullable()
     val scheduledAt = timestamp("scheduled_at").nullable()
+    val studioDraft = text("studio_draft").nullable()
     val updatedAt = timestamp("updated_at").default(Instant.now())
 
     init {
         uniqueIndex(postId, languageCode)
+    }
+}
+
+object WritingProfiles : LongIdTable("writing_profiles") {
+    val blogId = reference("blog_id", Blogs)
+    val userId = reference("user_id", Users)
+    val languageCode = varchar("language_code", 10)
+    val profile = text("profile")
+
+    init {
+        uniqueIndex(blogId, userId, languageCode)
     }
 }
 
@@ -184,6 +203,7 @@ object PostRevisions : LongIdTable("post_revisions") {
     val contentHtml = text("content_html")
     val contentJson = text("content_json").default("{}")
     val description = text("description").nullable()
+    val studioContent = text("studio_content").nullable()
     val status = varchar("status", 50)
     val createdByUserId = reference("created_by_user_id", Users).nullable()
     val createdAt = timestamp("created_at").default(Instant.now())

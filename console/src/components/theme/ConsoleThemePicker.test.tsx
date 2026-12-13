@@ -17,7 +17,9 @@ describe('ConsoleThemePicker', () => {
       </ConsoleThemeProvider>
     )
 
-    fireEvent.click(screen.getByRole('button', { name: 'Studio theme: Field Guide' }))
+    const themeButton = screen.getByRole('button', { name: 'Studio theme: Field Guide' })
+    expect(themeButton.querySelector('svg')).toHaveAttribute('stroke-width', '1.5')
+    fireEvent.click(themeButton)
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Teal Tangerine' }))
 
     expect(document.documentElement.dataset.consoleTheme).toBe('teal-tangerine')

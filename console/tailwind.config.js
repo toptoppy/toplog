@@ -54,6 +54,8 @@ module.exports = {
           line: 'var(--console-line)',
           accent: 'var(--console-accent)',
           selection: 'var(--console-selection)',
+          danger: 'var(--console-danger)',
+          warning: 'var(--console-warning)',
         },
         brand: {
           50: "#eff6ff",

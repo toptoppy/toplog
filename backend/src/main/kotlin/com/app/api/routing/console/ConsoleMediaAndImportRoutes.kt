@@ -66,6 +66,7 @@ fun Route.consoleMediaAndImportRoutes(
     // --- CONTENT IMPORTERS ---
     route("/import") {
         post("/wordpress") {
+            call.requireEditor()
             val blogId = call.parameters["blogId"]!!.toLong()
             val blog = blogService.getBlogById(blogId)
                 ?: return@post call.respond(HttpStatusCode.NotFound, "Blog not found")
@@ -89,6 +90,7 @@ fun Route.consoleMediaAndImportRoutes(
         }
 
         post("/markdown") {
+            call.requireEditor()
             val blogId = call.parameters["blogId"]!!.toLong()
             val blog = blogService.getBlogById(blogId)
                 ?: return@post call.respond(HttpStatusCode.NotFound, "Blog not found")

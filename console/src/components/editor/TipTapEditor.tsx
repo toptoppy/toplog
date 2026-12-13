@@ -2,12 +2,23 @@
 
 import React, { useRef, useState, useEffect } from 'react'
 import { useEditor, EditorContent } from '@tiptap/react'
+import { getMarkRange, type Editor } from '@tiptap/core'
+import { closeHistory } from '@tiptap/pm/history'
+import { TextSelection, type Selection } from '@tiptap/pm/state'
 import StarterKit from '@tiptap/starter-kit'
 import Image from '@tiptap/extension-image'
 import Link from '@tiptap/extension-link'
 import Placeholder from '@tiptap/extension-placeholder'
-import { api } from '@/lib/api'
 import MediaVaultDrawer from './MediaVaultDrawer'
+import EditorInsertMenu from './EditorInsertMenu'
+import EditorLinkDialog from './EditorLinkDialog'
+import ArticleBlockControls from './ArticleBlockControls'
+import ArticlePreview from './ArticlePreview'
+import ImageCaptionDialog from './ImageCaptionDialog'
+import { articleBlocks } from './article-blocks'
+import { prepareArticleHtml } from './article-html'
+import { insertImage, runBlockCommand, selectedArticleImage, setImageCaption, trackSelection, type getSlashQuery, type InsertCommand } from './editor-actions'
+import { isImageFile, uploadEditorImage } from './image-upload'
 import {
   Bold,
   Italic,
@@ -22,14 +33,11 @@ import {
   Undo,
   Redo,
   Link as LinkIcon,
-  ImageIcon,
   Loader2,
-  Globe,
   Maximize2,
   Minimize2,
   Eye,
   Edit3,
-  FolderOpen,
   AlignLeft,
   AlignCenter,
   AlignRight,
@@ -50,27 +58,50 @@ interface TipTapEditorProps {
   content: string
   onChange: (html: string, json: string) => void
   placeholder?: string
-  onImageUpload?: () => void
   embedded?: boolean
   blogId?: number
   languageCode?: string
+  publicPostUrl?: string
+  writingLayout?: boolean
+  mode?: 'edit' | 'preview'
+  onModeChange?: (mode: 'edit' | 'preview') => void
+  onUseImageAsCover?: (url: string) => void
+  featuredImageUrl?: string | null
   onWordCountChange?: (words: number, minutes: number) => void
+  previewDescription?: string
+  previewTags?: string[]
+  previewReadingMinutes?: number
+  preserveSourceMarkup?: boolean
 }
 
 export default function TipTapEditor({
   content,
   onChange,
   placeholder = 'Write your story...',
-  onImageUpload,
   embedded = false,
   blogId,
   languageCode = 'en',
+  publicPostUrl,
+  writingLayout = false,
+  mode,
+  onModeChange,
+  onUseImageAsCover,
+  featuredImageUrl,
   onWordCountChange,
+  previewDescription,
+  previewTags,
+  previewReadingMinutes,
+  preserveSourceMarkup = false,
 }: TipTapEditorProps) {
   const [uploadingImage, setUploadingImage] = useState(false)
+  const [imageUploadError, setImageUploadError] = useState('')
   const [showVaultDrawer, setShowVaultDrawer] = useState(false)
+  const [linkForm, setLinkForm] = useState<{ href?: string; attrs?: Record<string, unknown>; needsText: boolean } | null>(null)
+  const [imageCaption, setCaption] = useState<{ caption: string; alt: string } | null>(null)
   const [isZenMode, setIsZenMode] = useState(false)
-  const [activeTab, setActiveTab] = useState<'edit' | 'preview'>('edit')
+  const [localMode, setLocalMode] = useState<'edit' | 'preview'>('edit')
+  const activeTab = mode ?? localMode
+  const setActiveTab = onModeChange ?? setLocalMode
   const [wordCount, setWordCount] = useState(0)
   const [readingMinutes, setReadingMinutes] = useState(1)
   const [characterCount, setCharacterCount] = useState(0)
@@ -159,35 +190,49 @@ export default function TipTapEditor({
   const [isTextSelected, setIsTextSelected] = useState(false)
   const [isImageSelected, setIsImageSelected] = useState(false)
 
-  const fileInputRef = useRef<HTMLInputElement>(null)
-  const editorRef = useRef<any>(null)
+  const editorRef = useRef<Editor | null>(null)
+  const overlayTarget = useRef<ReturnType<typeof trackSelection> | null>(null)
+  const slashText = useRef<string | undefined>(undefined)
+  const pendingUpload = useRef<{ target: ReturnType<typeof trackSelection>; file: File; busy: boolean } | null>(null)
 
-  const uploadAndInsertImage = async (file: File) => {
-    if (!blogId) {
-      const reader = new FileReader()
-      reader.onload = () => {
-        if (typeof reader.result === 'string') {
-          editorRef.current?.chain().focus().setImage({ src: reader.result, alt: file.name }).run()
-        }
-      }
-      reader.readAsDataURL(file)
-      return
-    }
-
+  const uploadAndInsertImage = async () => {
+    const upload = pendingUpload.current
+    const currentEditor = editorRef.current
+    if (!upload || upload.busy || !currentEditor) return
+    upload.busy = true
     setUploadingImage(true)
+    setImageUploadError('')
     try {
-      const res = await api.media.upload(blogId, file)
-      editorRef.current?.chain().focus().setImage({ src: res.url, alt: file.name }).run()
-    } catch (err: any) {
-      alert(err.message || 'Image upload failed')
+      const url = await uploadEditorImage(upload.file, blogId)
+      if (editorRef.current !== currentEditor || currentEditor.isDestroyed) return
+      const target = upload.target.resolve()
+      const preserve = !currentEditor.view.hasFocus() || !currentEditor.state.selection.eq(target)
+      if (!insertImage(currentEditor, target, url, upload.file.name, undefined, preserve)) {
+        throw new Error('Could not insert the image at the original position.')
+      }
+      upload.target.dispose()
+      pendingUpload.current = null
+    } catch (error) {
+      if (editorRef.current === currentEditor) setImageUploadError(error instanceof Error ? error.message : 'Image upload failed.')
     } finally {
-      setUploadingImage(false)
+      upload.busy = false
+      if (editorRef.current === currentEditor) setUploadingImage(false)
     }
+  }
+
+  const startImageUpload = (file: File, selection?: Selection) => {
+    const currentEditor = editorRef.current
+    if (!currentEditor || pendingUpload.current?.busy) return
+    pendingUpload.current?.target.dispose()
+    pendingUpload.current = { target: trackSelection(currentEditor, selection), file, busy: false }
+    void uploadAndInsertImage()
   }
 
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
+        link: false,
+        codeBlock: false,
         heading: {
           levels: [1, 2, 3],
         },
@@ -198,17 +243,19 @@ export default function TipTapEditor({
       }),
       Link.configure({
         openOnClick: false,
-        HTMLAttributes: {
-          class: 'text-blue-600 underline',
-        },
+        HTMLAttributes: preserveSourceMarkup
+          ? { class: null, target: null, rel: null }
+          : { class: 'text-blue-600 underline' },
       }),
       Placeholder.configure({
         placeholder,
       }),
+      ...articleBlocks,
     ],
     content: content || '<p></p>',
     immediatelyRender: false,
     editorProps: {
+      attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': thai ? 'เนื้อหาบทความ' : 'Post body' },
       handlePaste: (view, event) => {
         const items = Array.from(event.clipboardData?.items || [])
         for (const item of items) {
@@ -216,7 +263,7 @@ export default function TipTapEditor({
             const file = item.getAsFile()
             if (file) {
               event.preventDefault()
-              uploadAndInsertImage(file)
+              startImageUpload(file)
               return true
             }
           }
@@ -226,9 +273,10 @@ export default function TipTapEditor({
       handleDrop: (view, event, slice, moved) => {
         if (!moved && event.dataTransfer?.files?.length) {
           const file = event.dataTransfer.files[0]
-          if (file.type.indexOf('image') === 0) {
+          if (isImageFile(file.name, file.type)) {
             event.preventDefault()
-            uploadAndInsertImage(file)
+            const drop = view.posAtCoords({ left: event.clientX, top: event.clientY })
+            startImageUpload(file, drop ? TextSelection.near(view.state.doc.resolve(drop.pos)) : undefined)
             return true
           }
         }
@@ -236,7 +284,9 @@ export default function TipTapEditor({
       },
     },
     onUpdate: ({ editor }) => {
-      const html = editor.getHTML()
+      const rawHtml = editor.getHTML()
+      // Translation review compares source structure on save; preview-only decorations are not edits.
+      const html = preserveSourceMarkup ? rawHtml : prepareArticleHtml(rawHtml).html
       const json = JSON.stringify(editor.getJSON())
       onChange(html, json)
 
@@ -252,6 +302,16 @@ export default function TipTapEditor({
 
   useEffect(() => {
     editorRef.current = editor
+    return () => {
+      editorRef.current = null
+      overlayTarget.current?.dispose()
+      overlayTarget.current = null
+      pendingUpload.current?.target.dispose()
+      pendingUpload.current = null
+    }
+  }, [editor])
+
+  useEffect(() => {
     if (editor) {
       const text = editor.getText()
       const words = text.trim() ? text.trim().split(/\s+/).length : 0
@@ -269,9 +329,9 @@ export default function TipTapEditor({
 
     const updateBubble = () => {
       const { from, to, empty } = editor.state.selection
-      const hasImageActive = editor.isActive('image')
+      const hasImageActive = Boolean(selectedArticleImage(editor))
 
-      if (empty && !hasImageActive) {
+      if (!editor.view.hasFocus() || editor.view.composing || (empty && !hasImageActive)) {
         setIsTextSelected(false)
         setIsImageSelected(false)
         setBubblePos(null)
@@ -283,8 +343,8 @@ export default function TipTapEditor({
       const end = view.coordsAtPos(to)
 
       // Center the menu above selection
-      const left = (start.left + end.right) / 2
-      const top = Math.min(start.top, end.top) - 10
+      const left = Math.min(window.innerWidth - 120, Math.max(120, (start.left + end.right) / 2))
+      const top = Math.max(72, Math.min(start.top, end.top) - 10)
 
       setBubblePos({ top, left })
       setIsTextSelected(!hasImageActive && !empty)
@@ -292,18 +352,27 @@ export default function TipTapEditor({
     }
 
     editor.on('selectionUpdate', updateBubble)
+    editor.on('focus', updateBubble)
+    editor.on('blur', updateBubble)
+    window.addEventListener('resize', updateBubble)
+    window.addEventListener('scroll', updateBubble, true)
 
     return () => {
       editor.off('selectionUpdate', updateBubble)
+      editor.off('focus', updateBubble)
+      editor.off('blur', updateBubble)
+      window.removeEventListener('resize', updateBubble)
+      window.removeEventListener('scroll', updateBubble, true)
     }
   }, [editor])
 
   // Zen Mode Keyboard Shortcuts: Esc to exit, Cmd+Shift+F to toggle
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
+      if (e.isComposing || e.keyCode === 229 || document.querySelector('dialog[open]')) return
       if (e.key === 'Escape' && isZenMode) {
         setIsZenMode(false)
-      } else if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'f') {
+      } else if (!e.defaultPrevented && (e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'f') {
         e.preventDefault()
         setIsZenMode((prev) => !prev)
       }
@@ -321,44 +390,86 @@ export default function TipTapEditor({
     )
   }
 
-  const setLink = () => {
-    const previousUrl = editor.getAttributes('link').href
-    const url = window.prompt('Enter URL', previousUrl)
+  const closeOverlay = () => {
+    overlayTarget.current?.dispose()
+    overlayTarget.current = null
+    slashText.current = undefined
+    setLinkForm(null)
+    setShowVaultDrawer(false)
+    setCaption(null)
+    requestAnimationFrame(() => {
+      if (!editor.isDestroyed && !overlayTarget.current) editor.view.focus()
+    })
+  }
 
-    if (url === null) return
-    if (url === '') {
-      editor.chain().focus().extendMarkRange('link').unsetLink().run()
+  const openLink = (clicked?: HTMLAnchorElement) => {
+    if (overlayTarget.current || activeTab !== 'edit') return
+    const { doc, selection, schema } = editor.state
+    const position = clicked ? doc.resolve(editor.view.posAtDOM(clicked, 0)) : selection.$from
+    const type = schema.marks.link
+    const href = clicked?.getAttribute('href')
+    const range = getMarkRange(position, type, href ? { href } : undefined)
+    const insideLink = range && selection.from >= range.from && selection.to <= range.to
+    const target = range && (clicked || insideLink)
+      ? TextSelection.create(doc, range.from, range.to)
+      : selection
+    const attrs = range && (clicked || insideLink)
+      ? doc.resolve(range.from).nodeAfter?.marks.find(mark => mark.type === type)?.attrs
+      : undefined
+    overlayTarget.current = trackSelection(editor, target)
+    setLinkForm({ href: attrs?.href || undefined, attrs, needsText: target.empty })
+  }
+
+  const saveLink = (href: string, text: string) => {
+    const target = overlayTarget.current?.resolve()
+    if (!target || !linkForm) return false
+    const chain = editor.chain().command(({ tr }) => {
+      closeHistory(tr)
+      tr.setSelection(target)
+      return true
+    })
+    const attrs = { ...linkForm.attrs, href }
+    if (linkForm.needsText) {
+      chain.insertContent({ type: 'text', text, marks: [{ type: 'link', attrs }] })
+    } else {
+      if (target.empty) return false
+      chain.setLink(attrs)
+      chain.setTextSelection(target.to)
+    }
+    const saved = chain.run()
+    if (saved) closeOverlay()
+    return saved
+  }
+
+  const removeLink = () => {
+    const target = overlayTarget.current?.resolve()
+    if (target && !target.empty) {
+      editor.chain().command(({ tr }) => {
+        closeHistory(tr)
+        tr.setSelection(target)
+        return true
+      }).unsetLink().setTextSelection(target.to).run()
+    }
+    closeOverlay()
+  }
+
+  const chooseInsertCommand = (id: InsertCommand['id'], slash?: NonNullable<ReturnType<typeof getSlashQuery>>) => {
+    if (id !== 'image') {
+      runBlockCommand(editor, id, slash)
       return
     }
-
-    editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run()
+    if (overlayTarget.current) return
+    const selection = slash ? TextSelection.create(editor.state.doc, slash.from, slash.to) : editor.state.selection
+    overlayTarget.current = trackSelection(editor, selection)
+    slashText.current = slash ? `/${slash.query}` : undefined
+    setShowVaultDrawer(true)
   }
 
-  const addImageByUrl = () => {
-    const url = window.prompt('Enter Image URL')
-    if (url) {
-      editor.chain().focus().setImage({ src: url }).run()
-    }
-  }
-
-  const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (file) {
-      uploadAndInsertImage(file)
-    }
-    if (fileInputRef.current) {
-      fileInputRef.current.value = ''
-    }
-  }
-
-  const handleImageClick = () => {
-    if (onImageUpload) {
-      onImageUpload()
-    } else if (fileInputRef.current) {
-      fileInputRef.current.click()
-    } else {
-      addImageByUrl()
-    }
+  const openImageCaption = () => {
+    const image = selectedArticleImage(editor)
+    if (!image || overlayTarget.current) return
+    overlayTarget.current = trackSelection(editor)
+    setCaption({ caption: String(image.attrs.caption ?? ''), alt: String(image.attrs.alt ?? '') })
   }
 
   // Floating Selection Bubble Menu (dark floating overlay, custom by design)
@@ -375,6 +486,7 @@ export default function TipTapEditor({
           }}
           className="z-50 flex items-center gap-0.5 rounded-xl border border-zinc-700/80 bg-zinc-900/95 p-1 text-white shadow-2xl backdrop-blur-md animate-in fade-in zoom-in-95 duration-150 select-none"
         >
+          {editor.isActive('image') && <>
           <button
             type="button"
             onMouseDown={(e) => {
@@ -409,6 +521,11 @@ export default function TipTapEditor({
             <AlignRight className="h-3.5 w-3.5" />
           </button>
           <div className="h-3.5 w-px bg-zinc-700 mx-0.5" />
+          </>}
+          <button type="button" onMouseDown={event => event.preventDefault()} onClick={openImageCaption}
+            className="rounded px-2 py-2 text-sm text-zinc-200 transition hover:bg-zinc-800 hover:text-white">
+            {thai ? 'รายละเอียดรูป' : 'Image details'}
+          </button>
           <button
             type="button"
             onMouseDown={(e) => {
@@ -434,10 +551,8 @@ export default function TipTapEditor({
         >
           <button
             type="button"
-            onMouseDown={(e) => {
-              e.preventDefault()
-              editor.chain().focus().toggleBold().run()
-            }}
+            onMouseDown={event => event.preventDefault()}
+            onClick={() => editor.chain().focus().toggleBold().run()}
             className={`rounded p-1.5 hover:bg-zinc-800 transition ${
               editor.isActive('bold') ? 'bg-zinc-800 text-blue-400' : 'text-zinc-300'
             }`}
@@ -448,10 +563,8 @@ export default function TipTapEditor({
 
           <button
             type="button"
-            onMouseDown={(e) => {
-              e.preventDefault()
-              editor.chain().focus().toggleItalic().run()
-            }}
+            onMouseDown={event => event.preventDefault()}
+            onClick={() => editor.chain().focus().toggleItalic().run()}
             className={`rounded p-1.5 hover:bg-zinc-800 transition ${
               editor.isActive('italic') ? 'bg-zinc-800 text-blue-400' : 'text-zinc-300'
             }`}
@@ -462,10 +575,8 @@ export default function TipTapEditor({
 
           <button
             type="button"
-            onMouseDown={(e) => {
-              e.preventDefault()
-              editor.chain().focus().toggleStrike().run()
-            }}
+            onMouseDown={event => event.preventDefault()}
+            onClick={() => editor.chain().focus().toggleStrike().run()}
             className={`rounded p-1.5 hover:bg-zinc-800 transition ${
               editor.isActive('strike') ? 'bg-zinc-800 text-blue-400' : 'text-zinc-300'
             }`}
@@ -476,10 +587,8 @@ export default function TipTapEditor({
 
           <button
             type="button"
-            onMouseDown={(e) => {
-              e.preventDefault()
-              editor.chain().focus().toggleCode().run()
-            }}
+            onMouseDown={event => event.preventDefault()}
+            onClick={() => editor.chain().focus().toggleCode().run()}
             className={`rounded p-1.5 hover:bg-zinc-800 transition ${
               editor.isActive('code') ? 'bg-zinc-800 text-blue-400' : 'text-zinc-300'
             }`}
@@ -492,10 +601,8 @@ export default function TipTapEditor({
 
           <button
             type="button"
-            onMouseDown={(e) => {
-              e.preventDefault()
-              editor.chain().focus().toggleHeading({ level: 2 }).run()
-            }}
+            onMouseDown={event => event.preventDefault()}
+            onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
             className={`rounded p-1.5 hover:bg-zinc-800 transition ${
               editor.isActive('heading', { level: 2 }) ? 'bg-zinc-800 text-blue-400' : 'text-zinc-300'
             }`}
@@ -506,10 +613,8 @@ export default function TipTapEditor({
 
           <button
             type="button"
-            onMouseDown={(e) => {
-              e.preventDefault()
-              editor.chain().focus().toggleHeading({ level: 3 }).run()
-            }}
+            onMouseDown={event => event.preventDefault()}
+            onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
             className={`rounded p-1.5 hover:bg-zinc-800 transition ${
               editor.isActive('heading', { level: 3 }) ? 'bg-zinc-800 text-blue-400' : 'text-zinc-300'
             }`}
@@ -520,10 +625,8 @@ export default function TipTapEditor({
 
           <button
             type="button"
-            onMouseDown={(e) => {
-              e.preventDefault()
-              editor.chain().focus().toggleBlockquote().run()
-            }}
+            onMouseDown={event => event.preventDefault()}
+            onClick={() => editor.chain().focus().toggleBlockquote().run()}
             className={`rounded p-1.5 hover:bg-zinc-800 transition ${
               editor.isActive('blockquote') ? 'bg-zinc-800 text-blue-400' : 'text-zinc-300'
             }`}
@@ -534,14 +637,13 @@ export default function TipTapEditor({
 
           <button
             type="button"
-            onMouseDown={(e) => {
-              e.preventDefault()
-              setLink()
-            }}
+            onMouseDown={event => event.preventDefault()}
+            onClick={() => openLink()}
             className={`rounded p-1.5 hover:bg-zinc-800 transition ${
               editor.isActive('link') ? 'bg-zinc-800 text-blue-400' : 'text-zinc-300'
             }`}
-            title="Link"
+            title="Add or edit link (⌘K / Ctrl+K)"
+            aria-label="Add or edit link"
           >
             <LinkIcon className="h-3.5 w-3.5" />
           </button>
@@ -647,51 +749,22 @@ export default function TipTapEditor({
         />
 
         <IconButton
-          label="Insert Link"
+          label={thai ? 'เพิ่มหรือแก้ไขลิงก์' : 'Add or edit link'}
           size="sm"
+          isDisabled={activeTab !== 'edit'}
+          tooltip={thai ? 'ลิงก์ (⌘K / Ctrl+K)' : 'Link (⌘K / Ctrl+K)'}
+          aria-keyshortcuts="Meta+K Control+K"
           icon={<LinkIcon className="h-4 w-4" />}
-          onClick={setLink}
+          onClick={() => openLink()}
         />
 
-        <input
-          type="file"
-          ref={fileInputRef}
-          accept="image/*"
-          onChange={handleFileInputChange}
-          className="hidden"
-        />
-
-        <IconButton
-          label="Upload Image"
-          size="sm"
-          isDisabled={uploadingImage}
-          icon={
-            uploadingImage ? (
-              <Spinner size="sm" aria-label="Uploading image" />
-            ) : (
-              <ImageIcon className="h-4 w-4" />
-            )
-          }
-          onClick={handleImageClick}
-        />
-
-        <IconButton
-          label="Insert Image via URL"
-          size="sm"
-          icon={<Globe className="h-4 w-4 text-zinc-500" />}
-          onClick={addImageByUrl}
-        />
-
-        {blogId && (
-          <Button
-            label="Open Media Vault"
-            variant="ghost"
-            size="sm"
-            icon={<FolderOpen className="h-4 w-4 text-blue-600" />}
-            onClick={() => setShowVaultDrawer(true)}
-          >
-            <span className="hidden md:inline text-xs font-medium">Vault</span>
-          </Button>
+        {!writingLayout && (
+          <EditorInsertMenu
+            editor={editor}
+            enabled={activeTab === 'edit' && !showVaultDrawer && !linkForm && imageCaption === null}
+            thai={thai}
+            onCommand={chooseInsertCommand}
+          />
         )}
 
         <div className="h-4 w-px bg-zinc-200 mx-1"></div>
@@ -912,34 +985,118 @@ export default function TipTapEditor({
     </div>
   )
 
-  const uploadBanner = uploadingImage && (
-    <div className="flex items-center gap-2 bg-blue-50 border-b border-blue-100 px-4 py-2 text-xs text-blue-700 font-medium animate-pulse">
-      <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-600 shrink-0" />
-      <span>Uploading asset to TopLog Media Vault...</span>
+  const writerToolbar = (
+    <div className="flex flex-wrap items-start justify-between gap-2 border-b border-console-line px-2 pb-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <EditorInsertMenu
+          editor={editor}
+          enabled={activeTab === 'edit' && !showVaultDrawer && !linkForm && imageCaption === null}
+          thai={thai}
+          contextual
+          onCommand={chooseInsertCommand}
+        />
+        {activeTab === 'edit' && (
+          <details>
+            <summary className="cursor-pointer rounded-inner px-2 py-1 text-sm text-console-muted">
+              {thai ? 'จัดรูปแบบ' : 'Formatting'}
+            </summary>
+            {toolbarContent}
+          </details>
+        )}
+      </div>
+      {!isZenMode && <IconButton label="Zen focus mode" size="sm" variant="ghost"
+        icon={<Maximize2 className="h-4 w-4" aria-hidden="true" />} onClick={() => setIsZenMode(true)} />}
     </div>
   )
 
-  const mediaVaultDrawer = (
-    <MediaVaultDrawer
-      isOpen={showVaultDrawer}
-      onClose={() => setShowVaultDrawer(false)}
-      blogId={blogId}
-      onInsertImage={(url, alt) => {
-        editor.chain().focus().setImage({ src: url, alt }).run()
-      }}
-    />
+  const uploadBanner = (
+    <>
+      {uploadingImage && (
+        <div role="status" className="flex items-center gap-2 border-b border-console-line px-4 py-2 text-sm text-console-ink">
+          <Loader2 className="h-4 w-4 shrink-0 motion-safe:animate-spin" aria-hidden="true" />
+          {thai ? 'กำลังอัปโหลดรูป…' : 'Uploading image…'}
+        </div>
+      )}
+      {imageUploadError && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-console-line px-4 py-2 text-sm text-console-ink">
+          <span role="alert">{imageUploadError}</span>
+          <Button label={thai ? 'ลองอีกครั้ง' : 'Retry'} variant="secondary" size="sm" onClick={() => void uploadAndInsertImage()} />
+          <Button label={thai ? 'ปิด' : 'Dismiss'} variant="ghost" size="sm" onClick={() => {
+            pendingUpload.current?.target.dispose()
+            pendingUpload.current = null
+            setImageUploadError('')
+          }} />
+        </div>
+      )}
+    </>
   )
 
-  const contentRenderer = activeTab === 'preview' ? (
-    <div className="editor-preview prose py-4 text-console-ink">
-      <div
-        dangerouslySetInnerHTML={{
-          __html: editor.getHTML() || '<p class="text-console-muted">No content to preview.</p>',
+  const editorOverlays = (
+    <>
+      <MediaVaultDrawer
+        isOpen={showVaultDrawer}
+        onClose={closeOverlay}
+        blogId={blogId}
+        thai={thai}
+        onInsertImage={(url, alt, caption) => {
+          const target = overlayTarget.current?.resolve()
+          return Boolean(target && insertImage(editor, target, url, alt, slashText.current, false, caption))
         }}
       />
-    </div>
+      {linkForm && (
+        <EditorLinkDialog
+          {...linkForm}
+          thai={thai}
+          publicPostUrl={publicPostUrl}
+          onSave={saveLink}
+          onRemove={removeLink}
+          onClose={closeOverlay}
+        />
+      )}
+      {imageCaption !== null && (
+        <ImageCaptionDialog
+          initialCaption={imageCaption.caption}
+          initialAlt={imageCaption.alt}
+          thai={thai}
+          onClose={closeOverlay}
+          onSave={(caption, alt) => {
+            const selection = overlayTarget.current?.resolve()
+            const saved = Boolean(selection && setImageCaption(editor, selection, caption, alt))
+            if (saved) closeOverlay()
+            return saved
+          }}
+        />
+      )}
+    </>
+  )
+
+  const blockControls = activeTab === 'edit' && <ArticleBlockControls editor={editor} thai={thai}
+    onEditCaption={openImageCaption} onUseImageAsCover={onUseImageAsCover} />
+
+  const contentRenderer = activeTab === 'preview' ? (
+    <ArticlePreview html={editor.getHTML()} languageCode={languageCode} thai={thai}
+      featuredImageUrl={featuredImageUrl} description={previewDescription}
+      tags={previewTags} readingMinutes={previewReadingMinutes} />
   ) : (
-    <EditorContent editor={editor} />
+    <EditorContent
+      editor={editor}
+      lang={languageCode}
+      onKeyDownCapture={event => {
+        if (event.defaultPrevented || event.nativeEvent.isComposing || event.keyCode === 229 || editor.view.composing ||
+          event.altKey || event.shiftKey || !(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k') return
+        event.preventDefault()
+        event.stopPropagation()
+        if (!event.repeat) openLink()
+      }}
+      onClickCapture={event => {
+        const anchor = (event.target as Element).closest<HTMLAnchorElement>('a[href]')
+        if (anchor && editor.view.dom.contains(anchor)) {
+          event.preventDefault()
+          event.stopPropagation()
+          openLink(anchor)
+        }
+      }}
+    />
   )
 
   // Fullscreen Zen Mode Portal
@@ -1007,13 +1164,14 @@ export default function TipTapEditor({
         </div>
 
         {/* Zen Writing Canvas */}
-        <div className="mx-auto max-w-3xl w-full px-6 py-12 flex-1">
-          {toolbarContent}
-          <div className="mt-6 min-h-[70vh] pb-32">
+        <div className="mx-auto w-full max-w-5xl px-2 py-6 sm:px-6 sm:py-12 flex-1">
+          {writingLayout ? writerToolbar : toolbarContent}
+          {blockControls}
+          <div className="editor-writing-frame editor-writing-frame-zen">
             {contentRenderer}
           </div>
         </div>
-        {mediaVaultDrawer}
+        {editorOverlays}
       </div>
     )
   }
@@ -1023,11 +1181,12 @@ export default function TipTapEditor({
       <div className="w-full flex flex-col">
         {floatingBubbleMenu}
         {uploadBanner}
-        {toolbarContent}
-        <div className="p-6 min-h-[460px]">
+        {writingLayout ? writerToolbar : toolbarContent}
+        {blockControls}
+        <div className="editor-writing-frame">
           {contentRenderer}
         </div>
-        {mediaVaultDrawer}
+        {editorOverlays}
       </div>
     )
   }
@@ -1037,10 +1196,11 @@ export default function TipTapEditor({
       {floatingBubbleMenu}
       {uploadBanner}
       {toolbarContent}
-      <div className="p-6 min-h-[420px]">
+      {blockControls}
+      <div className="editor-writing-frame">
         {contentRenderer}
       </div>
-      {mediaVaultDrawer}
+      {editorOverlays}
     </div>
   )
 }

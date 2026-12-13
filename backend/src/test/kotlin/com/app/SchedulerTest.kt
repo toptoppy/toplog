@@ -1,6 +1,7 @@
 package com.app
 
 import com.app.domain.model.*
+import com.app.service.RevisionService
 import com.app.service.SchedulerService
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.exposed.sql.*
@@ -119,7 +120,9 @@ class SchedulerTest {
             } get PostVariants.id).value
         }
 
-        val scheduler = SchedulerService(webhookService = null, pollIntervalMs = 60000L)
+        val scheduler = SchedulerService(
+            webhookService = null, revisionService = RevisionService(), pollIntervalMs = 60000L
+        )
 
         // 1. Run publish targeting only Blog 1
         val publishedBlog1 = scheduler.publishDuePosts(targetBlogId = blog1Id)
@@ -131,6 +134,9 @@ class SchedulerTest {
             assertEquals(PostStatus.PUBLISHED.name, v1[PostVariants.status])
             assertNotNull(v1[PostVariants.publishedAt])
             assertNull(v1[PostVariants.scheduledAt])
+            assertEquals(1L, PostRevisions.selectAll().where {
+                PostRevisions.postVariantId eq variant1DueId
+            }.count())
 
             // Variant 2 (Blog 1, future) should still be SCHEDULED
             val v2 = PostVariants.selectAll().where { PostVariants.id eq variant2FutureId }.first()
@@ -152,10 +158,63 @@ class SchedulerTest {
             assertEquals(PostStatus.PUBLISHED.name, v3After[PostVariants.status])
             assertNotNull(v3After[PostVariants.publishedAt])
             assertNull(v3After[PostVariants.scheduledAt])
+            assertEquals(1L, PostRevisions.selectAll().where {
+                PostRevisions.postVariantId eq variant3Blog2DueId
+            }.count())
         }
 
         // 3. Running again immediately should find 0 due posts
         val publishedNone = scheduler.publishDuePosts()
         assertEquals(0, publishedNone, "Should find 0 due posts after all due posts are published")
+    }
+
+    @Test
+    fun legacyDuplicateScheduledSlugClaimsStayScheduledForEditorResolution() = runBlocking {
+        val dueTime = Instant.now().minus(15, ChronoUnit.MINUTES)
+        var blogId = 0L
+        val variantIds = mutableListOf<Long>()
+
+        transaction {
+            val userId = Users.insert {
+                it[email] = "legacy-schedule-conflicts@toppy.dev"
+                it[passwordHash] = "hash"
+                it[name] = "Legacy Schedule Tester"
+                it[role] = UserRole.ADMIN.name
+            } get Users.id
+            blogId = (Blogs.insert {
+                it[ownerId] = userId
+                it[subdomain] = "legacy-schedule-conflicts"
+                it[title] = "Legacy Schedule Conflicts"
+            } get Blogs.id).value
+
+            repeat(2) { index ->
+                val postId = (Posts.insert { it[Posts.blogId] = blogId } get Posts.id).value
+                val variantId = (PostVariants.insert {
+                    it[PostVariants.postId] = postId
+                    it[PostVariants.languageCode] = "en"
+                    it[PostVariants.slug] = "legacy-shared-url"
+                    it[PostVariants.title] = "Legacy scheduled story $index"
+                    it[PostVariants.contentJson] = "{}"
+                    it[PostVariants.contentHtml] = "<p>Scheduled story $index</p>"
+                    it[PostVariants.status] = PostStatus.SCHEDULED.name
+                    it[PostVariants.scheduledAt] = dueTime
+                } get PostVariants.id).value
+                variantIds += variantId
+            }
+        }
+
+        val scheduler = SchedulerService(
+            webhookService = null,
+            revisionService = RevisionService(),
+            pollIntervalMs = 60_000L
+        )
+
+        assertEquals(0, scheduler.publishDuePosts(blogId))
+        transaction {
+            val statuses = PostVariants.selectAll()
+                .where { PostVariants.id inList variantIds }
+                .map { it[PostVariants.status] }
+            assertEquals(listOf(PostStatus.SCHEDULED.name, PostStatus.SCHEDULED.name), statuses)
+        }
     }
 }

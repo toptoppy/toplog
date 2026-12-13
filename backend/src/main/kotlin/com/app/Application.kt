@@ -63,7 +63,12 @@ fun Application.configureApp(config: AppConfig, initDb: Boolean = true, startSch
     val newsletterService = NewsletterService(postService)
     val analyticsService = AnalyticsService()
     val userService = UserService()
-    val schedulerService = SchedulerService(webhookService, revisionService, domainService)
+    val schedulerService = SchedulerService(
+        webhookService = webhookService,
+        revisionService = revisionService,
+        domainService = domainService,
+        postService = postService
+    )
     if (startScheduler) {
         schedulerService.start()
         monitor.subscribe(ApplicationStopped) {
@@ -115,6 +120,12 @@ fun Application.configureApp(config: AppConfig, initDb: Boolean = true, startSch
     }
 
     install(StatusPages) {
+        exception<AiProviderException> { call, cause ->
+            call.respond(HttpStatusCode.BadGateway, mapOf("error" to cause.message))
+        }
+        exception<StudioConflictException> { call, cause ->
+            call.respond(HttpStatusCode.Conflict, mapOf("error" to (cause.message ?: "This story has changed")))
+        }
         exception<IllegalArgumentException> { call, cause ->
             call.respond(HttpStatusCode.BadRequest, mapOf("error" to (cause.message ?: "Invalid request")))
         }

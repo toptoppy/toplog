@@ -1,293 +1,461 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
-import { api } from '@/lib/api'
-import { Blog, PostStatus } from '@/lib/types'
-import { SUPPORTED_LANGUAGES } from '@/lib/constants'
-import TipTapEditor from '@/components/editor/TipTapEditor'
-import { ChevronLeft, Save, Send, Star } from 'lucide-react'
+import { ChevronLeft } from 'lucide-react'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
-import { Card } from '@astryxdesign/core/Card'
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
-import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
+import { Spinner } from '@astryxdesign/core/Spinner'
+import TipTapEditor from '@/components/editor/TipTapEditor'
+import PublishStoryDialog from '@/components/posts/PublishStoryDialog'
+import StudioRecoveryDialog from '@/components/posts/StudioRecoveryDialog'
+import StoryTitle from '@/components/posts/StoryTitle'
+import { api, ApiError } from '@/lib/api'
+import { useAuth } from '@/lib/auth-context'
+import { SUPPORTED_LANGUAGES } from '@/lib/constants'
+import { publicBlogUrl } from '@/lib/public-blog-url'
+import {
+  newPostDraftStorageKey, postStudioDraftStorageKey, queueDraftWrite, readLocalDraft, studioPostSettings, studioVersion,
+  suggestedStorySlug, workingSlug, writeLocalDraft, type RecoveryDraft,
+} from '@/lib/studio-draft'
+import type { Blog, Post, PostStatus, PostVariant, StudioDraftContent, StudioVersion, Tag } from '@/lib/types'
+
+type NewDraft = StudioDraftContent & { languageCode: string }
+type AccountDraft = { postId: number; version: StudioVersion; postSettingsVersion?: string }
+type DraftRecovery = Partial<NewDraft> & { draftKey?: string; account?: AccountDraft; firstSubmission?: NewDraft }
+
+const emptyDraft: NewDraft = {
+  title: '', slug: '', description: '', contentHtml: '', contentJson: '{}', languageCode: 'en',
+  postSettings: { isFeatured: false, isPage: false, tagIds: [] },
+}
+
+const sortedTagIds = (ids?: number[]) => [...new Set(ids ?? [])].sort((left, right) => left - right)
 
 export default function NewPostPage() {
-  const params = useParams()
-  const blogId = Number(params.blogId)
+  const blogId = Number(useParams().blogId)
+  const { user, loading } = useAuth()
+  if (loading) return <div className="flex min-h-48 items-center justify-center"><Spinner aria-label="Loading account" /></div>
+  if (!user) return <div className="mx-auto max-w-5xl px-4 py-6"><Banner status="error" title="Sign in to create a story." container="section" /></div>
+  return <NewPostWriter key={`${blogId}:${user.id}`} blogId={blogId} userId={user.id} />
+}
+
+function NewPostWriter({ blogId, userId }: { blogId: number; userId: number }) {
   const router = useRouter()
-
+  const storageKey = newPostDraftStorageKey(blogId, userId)
   const [blog, setBlog] = useState<Blog | null>(null)
-  const [title, setTitle] = useState('')
-  const [slug, setSlug] = useState('')
-  const [languageCode, setLanguageCode] = useState('en')
-  const [description, setDescription] = useState('')
-  const [contentHtml, setContentHtml] = useState('')
-  const [contentJson, setContentJson] = useState('{}')
-  const [isFeatured, setIsFeatured] = useState(false)
-  const [isPage, setIsPage] = useState(false)
-  const [featuredImageUrl, setFeaturedImageUrl] = useState('')
-  const [saving, setSaving] = useState(false)
+  const [tagCatalog, setTagCatalog] = useState<Tag[]>([])
+  const [tagError, setTagError] = useState('')
+  const [draft, setDraft] = useState(emptyDraft)
+  const [draftKey, setDraftKey] = useState('')
+  const [editorKey, setEditorKey] = useState(0)
+  const [restored, setRestored] = useState(false)
+  const [account, setAccount] = useState<AccountDraft>()
+  const accountRef = useRef<AccountDraft | undefined>(undefined)
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'dirty' | 'saving' | 'saved' | 'error'>('idle')
+  const [busy, setBusy] = useState(false)
+  const [handoffFailed, setHandoffFailed] = useState(false)
   const [error, setError] = useState('')
-  const [wordCount, setWordCount] = useState(0)
+  const [review, setReview] = useState(false)
+  const [replayConflict, setReplayConflict] = useState<{ post: Post; variant: PostVariant } | null>(null)
+  const replayBlocked = useRef(false)
+  const [showReplayComparison, setShowReplayComparison] = useState(false)
+  const compareTrigger = useRef<HTMLButtonElement>(null)
+  const [editorMode, setEditorMode] = useState<'edit' | 'preview'>('edit')
   const [readingMinutes, setReadingMinutes] = useState(1)
-  const [hasRestoredDraft, setHasRestoredDraft] = useState(false)
+  const queue = useRef(Promise.resolve())
+  const lastSaved = useRef('')
+  const firstSubmission = useRef<NewDraft | null>(null)
+  const snapshot = JSON.stringify(draft)
+  const latestDraft = useRef({ draft, snapshot })
+  const explicitAction = useRef(false)
+  const leaving = useRef(false)
+  const currentDraftKey = useRef('')
+  const hasStory = Boolean(draft.title.trim() || (draft.contentHtml && draft.contentHtml !== '<p></p>'))
 
-  // Restore Draft from Local Storage on Mount
   useEffect(() => {
+    let active = true
+    const recovery = readLocalDraft<DraftRecovery>(storageKey)
+    const key = recovery?.draftKey || crypto.randomUUID()
+    currentDraftKey.current = key
+    setDraftKey(key)
+    const restoredAccount = recovery?.account
+    firstSubmission.current = recovery?.firstSubmission ?? null
+    accountRef.current = restoredAccount
+    setAccount(restoredAccount)
+    setRestored(Boolean(recovery && (recovery.title || recovery.contentHtml)))
+
+    api.blogs.get(blogId).then(result => {
+      if (!active) return
+      setDraft({
+        ...emptyDraft,
+        title: recovery?.title ?? '',
+        slug: recovery?.slug ?? '',
+        description: recovery?.description ?? '',
+        contentHtml: recovery?.contentHtml ?? '',
+        contentJson: recovery?.contentJson ?? '{}',
+        languageCode: recovery?.languageCode || result.defaultLanguage || emptyDraft.languageCode,
+        postSettings: recovery?.postSettings ?? emptyDraft.postSettings,
+        scheduledAt: recovery?.scheduledAt ?? null,
+      })
+      setBlog(result)
+    }).catch((failure: Error) => { if (active) setError(failure.message) })
+    api.tags.list(blogId).then(result => {
+      if (active) setTagCatalog(result)
+    }).catch((failure: Error) => {
+      if (active) setTagError(failure.message || 'Tags could not be loaded. You can still publish without tags.')
+    })
+    return () => { active = false }
+  }, [blogId, storageKey])
+
+  useLayoutEffect(() => {
+    latestDraft.current = { draft, snapshot }
+  }, [draft, snapshot])
+
+  useEffect(() => {
+    if (!blog || !draftKey || leaving.current) return
+    writeLocalDraft(storageKey, hasStory || account ? {
+      ...draft, draftKey, account, firstSubmission: firstSubmission.current ?? undefined,
+    } satisfies DraftRecovery : null)
+  }, [account, blog, draft, draftKey, hasStory, snapshot, storageKey])
+
+  const ensureAccountDraft = async (value: NewDraft): Promise<AccountDraft | undefined> => {
+    if (accountRef.current) return accountRef.current
+    // An ambiguous failure may still have created this story. Retry the same request and key.
+    const original = firstSubmission.current ?? value
+    firstSubmission.current = original
+    const recovery = readLocalDraft<DraftRecovery>(storageKey)
+    writeLocalDraft(storageKey, { ...(recovery ?? value), draftKey, firstSubmission: original } satisfies DraftRecovery)
+    const { postSettings, ...initial } = original
+    const post = await api.posts.create(blogId, {
+      ...initial,
+      isFeatured: postSettings?.isFeatured,
+      isPage: postSettings?.isPage,
+      featuredImageUrl: postSettings?.featuredImageUrl || undefined,
+      tagIds: postSettings?.tagIds,
+      studioDraftKey: draftKey,
+      status: 'DRAFT',
+    })
+    const variant = post.variants.find(item => item.languageCode === original.languageCode)
+    if (!variant) {
+      throw new Error('The account draft has a different language. Open it from Posts.')
+    }
+    const saved = { postId: post.id, version: studioVersion(variant), postSettingsVersion: post.updatedAt }
+    // A replay returns the existing draft, which may be older than this browser's recovery copy.
+    const serverDraft = variant.studioDraft?.content
+    const serverSettings = { ...studioPostSettings(post), ...serverDraft?.postSettings }
+    const serverHasOriginal = (serverDraft?.title ?? variant.title) === original.title.trim() &&
+      (serverDraft?.slug ?? workingSlug(variant)) === original.slug.trim().toLowerCase() &&
+      (serverDraft?.description ?? variant.description ?? '') === original.description &&
+      (serverDraft?.contentHtml ?? variant.contentHtml) === original.contentHtml &&
+      (serverDraft?.contentJson ?? variant.contentJson) === original.contentJson &&
+      Boolean(serverSettings.isFeatured) === Boolean(postSettings?.isFeatured) &&
+      Boolean(serverSettings.isPage) === Boolean(postSettings?.isPage) &&
+      (serverSettings.featuredImageUrl ?? '') === (postSettings?.featuredImageUrl ?? '') &&
+      JSON.stringify(sortedTagIds(serverSettings.tagIds)) === JSON.stringify(sortedTagIds(postSettings?.tagIds))
+    if (!serverHasOriginal || post.variants.some(item => item.status !== 'DRAFT')) {
+      replayBlocked.current = true
+      setReplayConflict({ post, variant })
+      setReview(false)
+      return
+    }
+    lastSaved.current = JSON.stringify(original)
+    accountRef.current = saved
+    setAccount(saved)
+    return saved
+  }
+
+  const writeDraft = (transition: PostStatus = 'DRAFT', nextScheduledAt?: string) => queueDraftWrite(queue, async () => {
+    if (leaving.current || draftKey !== currentDraftKey.current || replayBlocked.current) return
+    setSaveStatus('saving')
+    setError('')
     try {
-      const raw = localStorage.getItem(`toplog_new_draft_${blogId}`)
-      if (raw) {
-        const d = JSON.parse(raw)
-        if (d.title || d.contentHtml) {
-          setTitle(d.title || '')
-          setSlug(d.slug || '')
-          setDescription(d.description || '')
-          setContentHtml(d.contentHtml || '')
-          setContentJson(d.contentJson || '{}')
-          setHasRestoredDraft(true)
+      const saved = await ensureAccountDraft(draft)
+      if (!saved) {
+        setSaveStatus('error')
+        return
+      }
+      if (transition !== 'DRAFT' || lastSaved.current !== snapshot) {
+        const { languageCode, ...fields } = draft
+        const variant = await api.posts.updateVariant(blogId, saved.postId, languageCode, {
+          ...fields,
+          slug: transition !== 'DRAFT' ? draft.slug.trim() || suggestedStorySlug(draft.title, saved.postId, languageCode) : draft.slug,
+          status: transition,
+          scheduledAt: transition === 'SCHEDULED' ? nextScheduledAt : null,
+          studioVersion: saved.version,
+          studioAutosave: transition === 'DRAFT',
+          postSettingsVersion: saved.postSettingsVersion,
+        })
+        const updated = {
+          postId: saved.postId, version: studioVersion(variant),
+          postSettingsVersion: variant.postSettingsVersion ?? saved.postSettingsVersion,
+        }
+        accountRef.current = updated
+        setAccount(updated)
+        if (transition !== 'DRAFT') {
+          leaving.current = true
+          const latest = latestDraft.current
+          if (latest.snapshot !== snapshot) {
+            const { languageCode, ...newerContent } = latest.draft
+            const recovery: RecoveryDraft = {
+              version: updated.version,
+              settingsVersion: updated.postSettingsVersion,
+              settingsBase: { ...studioPostSettings(null), ...draft.postSettings },
+              content: {
+                ...newerContent,
+                slug: newerContent.slug === draft.slug ? variant.slug : newerContent.slug,
+                scheduledAt: variant.scheduledAt,
+                publishedAt: variant.publishedAt,
+              },
+            }
+            const editorKey = postStudioDraftStorageKey(blogId, saved.postId, languageCode, userId)
+            if (readLocalDraft(editorKey) || !writeLocalDraft(editorKey, recovery)) {
+              setSaveStatus('error')
+              setReview(false)
+              setHandoffFailed(true)
+              setError('The story was saved, but your newer edits could not be moved to the saved story. Copy them before leaving this page.')
+              return
+            }
+          }
         }
       }
-    } catch {}
-  }, [blogId])
-
-  // Auto-Save Draft to Local Storage (debounced)
-  useEffect(() => {
-    if (!title && !contentHtml) return
-    const timer = setTimeout(() => {
-      try {
-        localStorage.setItem(
-          `toplog_new_draft_${blogId}`,
-          JSON.stringify({ title, slug, description, contentHtml, contentJson })
-        )
-      } catch {}
-    }, 1500)
-    return () => clearTimeout(timer)
-  }, [blogId, title, slug, description, contentHtml, contentJson])
-
-  const discardRestoredDraft = () => {
-    try {
-      localStorage.removeItem(`toplog_new_draft_${blogId}`)
-    } catch {}
-    setTitle('')
-    setSlug('')
-    setDescription('')
-    setContentHtml('')
-    setContentJson('{}')
-    setHasRestoredDraft(false)
-  }
-
-  // Keyboard Shortcuts: Cmd+S / Ctrl+S to save draft
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's' && !e.shiftKey) {
-        e.preventDefault()
-        handleSave('DRAFT')
+      lastSaved.current = snapshot
+      setSaveStatus(latestDraft.current.snapshot === snapshot ? 'saved' : 'dirty')
+      return saved.postId
+    } catch (failure) {
+      setSaveStatus('error')
+      if (failure instanceof ApiError && failure.status === 409 && accountRef.current) {
+        try {
+          const post = await api.posts.get(blogId, accountRef.current.postId)
+          const variant = post.variants.find(item => item.languageCode === draft.languageCode)
+          if (variant) {
+            replayBlocked.current = true
+            setReplayConflict({ post, variant })
+            setShowReplayComparison(false)
+            setError('')
+            return
+          }
+        } catch {
+          // Keep the original conflict visible if the latest account copy cannot be loaded.
+        }
       }
+      setError(failure instanceof Error ? failure.message : 'Could not save this draft.')
     }
-
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [blogId, title, slug, languageCode, description, contentHtml, contentJson, isFeatured, isPage, featuredImageUrl])
+  })
 
   useEffect(() => {
-    api.blogs.get(blogId).then((b) => {
-      setBlog(b)
-      setLanguageCode(b.defaultLanguage)
-    })
-  }, [blogId])
+    if (leaving.current || !blog || !hasStory || !draftKey || busy || replayConflict || snapshot === lastSaved.current) return
+    setSaveStatus('dirty')
+    const timer = window.setTimeout(() => { void writeDraft() }, 1800)
+    return () => window.clearTimeout(timer)
+  }, [blog, busy, draftKey, hasStory, replayConflict, snapshot])
 
-  const handleTitleChange = (val: string) => {
-    setTitle(val)
-    if (!slug) {
-      setSlug(
-        val
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, '-')
-          .replace(/^-+|-+$/g, '')
-      )
-    }
-  }
-
-  const handleSave = async (status: PostStatus) => {
-    if (!title.trim()) {
-      setError('Title is required')
-      return
-    }
-    if (!slug.trim()) {
-      setError('Slug is required')
-      return
-    }
-
-    setError('')
-    setSaving(true)
-
+  const complete = async (transition: PostStatus = 'DRAFT', nextScheduledAt?: string) => {
+    if (leaving.current || explicitAction.current || replayConflict || (!hasStory && !accountRef.current)) return
+    explicitAction.current = true
+    setBusy(true)
+    let navigating = false
     try {
-      const created = await api.posts.create(blogId, {
-        title,
-        slug,
-        languageCode,
-        description,
-        contentHtml,
-        contentJson,
-        isFeatured,
-        isPage,
-        featuredImageUrl: featuredImageUrl || undefined,
-        status,
-      })
-      try {
-        localStorage.removeItem(`toplog_new_draft_${blogId}`)
-      } catch {}
-      router.push(`/blogs/${blogId}/posts/${created.id}`)
-    } catch (err: any) {
-      setError(err.message || 'Failed to save post')
+      const postId = await writeDraft(transition, nextScheduledAt)
+      if (postId && (transition !== 'DRAFT' || latestDraft.current.snapshot === snapshot)) {
+        leaving.current = true
+        writeLocalDraft(storageKey, null)
+        router.push(`/blogs/${blogId}/posts/${postId}?lang=${encodeURIComponent(draft.languageCode)}`)
+        navigating = true
+      }
     } finally {
-      setSaving(false)
+      if (!navigating) setBusy(false)
+      explicitAction.current = false
     }
   }
+
+  useEffect(() => {
+    const shortcut = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || event.shiftKey || !(event.metaKey || event.ctrlKey) ||
+        event.key.toLowerCase() !== 's') return
+      event.preventDefault()
+      if (!review) void complete()
+    }
+    window.addEventListener('keydown', shortcut)
+    return () => window.removeEventListener('keydown', shortcut)
+  })
+
+  const startAnother = () => {
+    const key = crypto.randomUUID()
+    currentDraftKey.current = key
+    accountRef.current = undefined
+    firstSubmission.current = null
+    lastSaved.current = ''
+    setAccount(undefined)
+    setDraftKey(key)
+    setDraft({ ...emptyDraft, languageCode: blog?.defaultLanguage || 'en' })
+    setEditorKey(value => value + 1)
+    setEditorMode('edit')
+    setSaveStatus('idle')
+    setRestored(false)
+    setError('')
+    setReplayConflict(null)
+    replayBlocked.current = false
+    setShowReplayComparison(false)
+    writeLocalDraft(storageKey, null)
+  }
+
+  if (!blog) {
+    return <div className="mx-auto flex min-h-48 max-w-5xl items-center justify-center px-4">
+      {error ? <Banner status="error" title={error} container="section" /> : <Spinner aria-label="Loading editor" />}
+    </div>
+  }
+
+  const assumedSlug = account ? suggestedStorySlug(draft.title, account.postId, draft.languageCode) : ''
+  const canPublish = blog.memberRole !== 'AUTHOR'
 
   return (
-    <div className="w-full p-8 space-y-6 max-w-7xl mx-auto">
-      {/* Top Header Bar - Astryx Action Toolbar */}
-      <Card padding={4} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <Button
-          label="Back to Posts"
-          href={`/blogs/${blogId}/posts`}
-          as={Link}
-          variant="ghost"
-          size="sm"
-          icon={<ChevronLeft className="h-4 w-4" />}
-        />
-
-        <div className="flex items-center gap-3">
-          {wordCount > 0 && (
-            <span className="hidden sm:inline-flex items-center font-mono text-[11px] text-zinc-400">
-              {wordCount} words · {readingMinutes} min read
-            </span>
-          )}
-          <Button
-            label="Save Draft"
-            onClick={() => handleSave('DRAFT')}
-            variant="secondary"
-            size="sm"
-            isLoading={saving}
-            isDisabled={saving}
-            icon={saving ? undefined : <Save className="h-3.5 w-3.5" />}
-          />
-          <Button
-            label="Publish Post"
-            onClick={() => handleSave('PUBLISHED')}
-            variant="primary"
-            size="sm"
-            isLoading={saving}
-            isDisabled={saving}
-            icon={saving ? undefined : <Send className="h-3.5 w-3.5" />}
-          />
+    <div className="mx-auto w-full max-w-5xl space-y-6 px-4 py-6 sm:px-8">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-console-line pb-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <Button label="Back to Posts" variant="ghost" icon={<ChevronLeft size={16} aria-hidden="true" />}
+            href={`/blogs/${blogId}/posts`} as={Link} />
+          <span role="status" className="text-sm text-console-muted">
+            {saveStatus === 'saving' ? 'Saving…' : saveStatus === 'saved' ? 'Draft saved' :
+              saveStatus === 'error' ? 'Couldn’t save' : saveStatus === 'dirty' ? 'Unsaved changes' : 'Draft'}
+          </span>
         </div>
-      </Card>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button label={editorMode === 'edit' ? 'Preview' : 'Back to editing'} variant="ghost"
+            onClick={() => setEditorMode(editorMode === 'edit' ? 'preview' : 'edit')} />
+          <Button label="Save Draft" variant="secondary" isDisabled={busy || handoffFailed || !hasStory || Boolean(replayConflict)} onClick={() => void complete()} />
+          <Button label="Publish" variant="primary" isDisabled={!canPublish || busy || handoffFailed || !draft.title.trim() || Boolean(replayConflict)} onClick={() => {
+            setError('')
+            setReview(true)
+          }} />
+        </div>
+      </header>
+      {!canPublish && <p role="status" className="text-sm text-console-muted">An editor must review and publish this story.</p>}
 
-      {hasRestoredDraft && (
-        <Banner
-          status="warning"
-          title="Restored unsaved draft from local storage."
-          container="section"
-          endContent={(
-            <Button
-              label="Discard Draft"
-              onClick={discardRestoredDraft}
-              variant="ghost"
-              size="sm"
-            />
-          )}
-        />
+      {error && !review && <Banner status="error" title={error} container="section" />}
+      {restored && !handoffFailed && (
+        <Banner status="info" title="Restored your draft." container="section" endContent={
+          <Button label={account ? 'Start another draft' : 'Discard restored draft'} variant="ghost" size="sm"
+            isDisabled={saveStatus === 'saving' || busy} onClick={startAnother} />
+        } />
+      )}
+      {account && !restored && !handoffFailed && (
+        <Button label="Start another draft" variant="ghost" size="sm" isDisabled={saveStatus === 'saving' || busy}
+          onClick={startAnother} />
+      )}
+      {account && error && !review && (
+        <Button label="Open saved draft" variant="secondary" size="sm"
+          href={`/blogs/${blogId}/posts/${account.postId}?lang=${encodeURIComponent(draft.languageCode)}`} as={Link} />
+      )}
+      {replayConflict && (
+        <Banner status="warning" title="The account draft differs from this browser’s copy. Compare versions before saving."
+          container="section" endContent={<Button ref={compareTrigger} label="Compare versions" variant="secondary"
+            onClick={() => setShowReplayComparison(true)} />} />
       )}
 
-      {error && (
-        <Banner status="error" title={error} container="section" />
-      )}
-
-      {/* Unified Editor Card - Aligned Side to Side */}
-      <Card padding={0} className="w-full overflow-hidden">
-        {/* Title Input */}
-        <div className="p-6 border-b border-zinc-100">
-          <input
-            type="text"
-            placeholder="Post Title..."
-            value={title}
-            onChange={(e) => handleTitleChange(e.target.value)}
-            className="w-full bg-transparent text-2xl lg:text-3xl font-bold tracking-tight text-zinc-900 placeholder:text-zinc-300 focus:outline-none"
-          />
-
-          {/* Slug & Metadata Row */}
-          <div className="flex flex-wrap items-center gap-4 mt-4 pt-4 border-t border-zinc-100 text-xs">
-            <div className="flex items-center gap-1.5 font-mono text-zinc-400">
-              <span>Slug: /</span>
-              <input
-                type="text"
-                value={slug}
-                onChange={(e) => setSlug(e.target.value.toLowerCase())}
-                placeholder="my-post-url"
-                className="font-mono text-xs text-zinc-800 bg-transparent focus:outline-none focus:underline"
-              />
-            </div>
-
-            <div className="flex items-center gap-1.5 font-mono text-zinc-500">
-              <span className="text-xs">Language:</span>
-              <SegmentedControl
-                label="Post language"
-                value={languageCode}
-                onChange={setLanguageCode}
-                size="sm"
-              >
-                {SUPPORTED_LANGUAGES.map((lang) => (
-                  <SegmentedControlItem
-                    key={lang.code}
-                    value={lang.code}
-                    label={lang.code.toUpperCase()}
-                    icon={<span>{lang.flag}</span>}
-                  />
-                ))}
-              </SegmentedControl>
-            </div>
-
-            <div className="ml-auto">
-              <CheckboxInput
-                label="Featured Post"
-                labelIcon={<Star className="h-3 w-3 text-amber-500" />}
-                value={isFeatured}
-                onChange={setIsFeatured}
-                size="sm"
-                htmlName="isFeatured"
-              />
-            </div>
-
-            <CheckboxInput
-              label="Static Page"
-              value={isPage}
-              onChange={setIsPage}
-              size="sm"
-              htmlName="isPage"
-            />
+      <div className="editor-writing-title" inert={busy}>
+        <StoryTitle title={draft.title} languageCode={draft.languageCode} preview={editorMode === 'preview'}
+          onChange={title => setDraft(value => ({ ...value, title }))} />
+        {editorMode === 'edit' && (
+          <div className="mt-3 flex flex-wrap items-start gap-4 text-sm text-console-muted">
+            <label className="flex items-center gap-2">
+              Language
+              <select value={draft.languageCode} disabled={Boolean(account) || Boolean(firstSubmission.current) || saveStatus === 'saving' || busy}
+                onChange={event => setDraft(value => ({ ...value, languageCode: event.target.value }))}
+                className="rounded-inner border border-console-line bg-console-panel px-2 py-1 text-console-ink">
+                {SUPPORTED_LANGUAGES.map(language => <option key={language.code} value={language.code}>{language.code.toUpperCase()}</option>)}
+              </select>
+            </label>
+            <details className="py-1">
+              <summary className="cursor-pointer">Post options</summary>
+              <div className="mt-2 space-y-2">
+                <CheckboxInput label="Featured post" value={draft.postSettings?.isFeatured ?? false} htmlName="isFeatured"
+                  onChange={isFeatured => setDraft(value => ({ ...value, postSettings: { ...value.postSettings, isFeatured } }))} />
+                <CheckboxInput label="Static page" value={draft.postSettings?.isPage ?? false} htmlName="isPage"
+                  onChange={isPage => setDraft(value => ({ ...value, postSettings: { ...value.postSettings, isPage } }))} />
+              </div>
+            </details>
           </div>
-        </div>
+        )}
+      </div>
 
-        {/* TipTap Rich Text Editor embedded flush */}
+      <div inert={busy}>
         <TipTapEditor
-          content={contentHtml}
-          embedded={true}
+          key={editorKey}
+          content={draft.contentHtml}
+          embedded
+          writingLayout
           blogId={blogId}
-          onWordCountChange={(words, minutes) => {
-            setWordCount(words)
-            setReadingMinutes(minutes)
-          }}
-          onChange={(html, json) => {
-            setContentHtml(html)
-            setContentJson(json)
-          }}
+          languageCode={draft.languageCode}
+          mode={editorMode}
+          onModeChange={setEditorMode}
+          featuredImageUrl={draft.postSettings?.featuredImageUrl}
+          previewDescription={draft.description}
+          previewReadingMinutes={readingMinutes}
+          onWordCountChange={(_words, minutes) => setReadingMinutes(minutes)}
+          onUseImageAsCover={featuredImageUrl => setDraft(value => ({
+            ...value, postSettings: { ...value.postSettings, featuredImageUrl },
+          }))}
+          publicPostUrl={`${publicBlogUrl(blog, window.location)}/${draft.slug || assumedSlug}`}
+          onChange={(contentHtml, contentJson) => setDraft(value => ({ ...value, contentHtml, contentJson }))}
         />
-      </Card>
+      </div>
+      {review && !replayConflict && (
+        <PublishStoryDialog
+          title={draft.title} slug={draft.slug} suggestedSlug={assumedSlug} language={draft.languageCode} busy={busy}
+          featuredImageUrl={draft.postSettings?.featuredImageUrl ?? undefined}
+          tags={tagCatalog.filter(tag => draft.postSettings?.tagIds?.includes(tag.id)).map(tag => tag.name)}
+          tagOptions={tagCatalog} selectedTagIds={draft.postSettings?.tagIds ?? []} tagError={tagError}
+          description={draft.description}
+          scheduledAt={draft.scheduledAt}
+          updating={false} error={error}
+          onSlugChange={slug => { setError(''); setDraft(value => ({ ...value, slug })) }}
+          onDescriptionChange={description => setDraft(value => ({ ...value, description }))}
+          onTagIdsChange={tagIds => setDraft(value => ({
+            ...value, postSettings: { ...value.postSettings, tagIds },
+          }))}
+          onFeaturedImageUrlChange={featuredImageUrl => setDraft(value => ({
+            ...value, postSettings: { ...value.postSettings, featuredImageUrl },
+          }))}
+          onClose={() => setReview(false)}
+          onPreview={() => { setReview(false); setEditorMode('preview') }}
+          onSchedule={scheduledAt => void complete('SCHEDULED', scheduledAt)}
+          onConfirm={() => void complete('PUBLISHED')}
+        />
+      )}
+      {replayConflict && showReplayComparison && (
+        <StudioRecoveryDialog browserDraft={draft} languageCode={draft.languageCode}
+          keepAsNew={Boolean(replayConflict.variant.studioDraft || replayConflict.post.variants.some(item => item.status !== 'DRAFT'))}
+          savedDraft={replayConflict.variant.studioDraft?.content ?? replayConflict.variant}
+          browserSettings={draft.postSettings}
+          savedSettings={{ ...studioPostSettings(replayConflict.post), ...replayConflict.variant.studioDraft?.content.postSettings }}
+          onKeep={() => {
+            const { post, variant } = replayConflict
+            if (variant.studioDraft || post.variants.some(item => item.status !== 'DRAFT')) {
+              const key = crypto.randomUUID()
+              currentDraftKey.current = key
+              accountRef.current = undefined
+              setAccount(undefined)
+              firstSubmission.current = null
+              lastSaved.current = ''
+              setDraftKey(key)
+            } else {
+              const accepted = { postId: post.id, version: studioVersion(variant), postSettingsVersion: post.updatedAt }
+              accountRef.current = accepted
+              setAccount(accepted)
+            }
+            replayBlocked.current = false
+            setReplayConflict(null)
+            setShowReplayComparison(false)
+          }}
+          onUseSaved={() => {
+            leaving.current = true
+            writeLocalDraft(storageKey, null)
+            router.push(`/blogs/${blogId}/posts/${replayConflict.post.id}?lang=${encodeURIComponent(replayConflict.variant.languageCode)}`)
+          }}
+          onClose={() => { setShowReplayComparison(false); requestAnimationFrame(() => compareTrigger.current?.focus()) }} />
+      )}
     </div>
   )
 }

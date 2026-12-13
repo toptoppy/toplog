@@ -46,6 +46,9 @@ object DatabaseFactory {
     suspend fun <T> dbQuery(block: suspend () -> T): T =
         newSuspendedTransaction(Dispatchers.IO) { block() }
 
+    suspend fun <T> dbQuery(isolation: Int, block: suspend () -> T): T =
+        newSuspendedTransaction(Dispatchers.IO, transactionIsolation = isolation) { block() }
+
     fun close() {
         dataSource?.close()
     }

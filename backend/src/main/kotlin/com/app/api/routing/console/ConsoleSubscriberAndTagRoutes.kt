@@ -59,6 +59,7 @@ fun Route.consoleSubscriberAndTagRoutes(
         }
 
         post {
+            call.requireEditor()
             val blogId = call.parameters["blogId"]!!.toLong()
             val request = call.receive<CreateTagRequest>()
             val tag = tagService.createTag(blogId, request)
@@ -66,6 +67,7 @@ fun Route.consoleSubscriberAndTagRoutes(
         }
 
         put("/{tagId}") {
+            call.requireEditor()
             val blogId = call.parameters["blogId"]!!.toLong()
             val tagId = call.parameters["tagId"]!!.toLong()
             val request = call.receive<UpdateTagRequest>()
@@ -78,6 +80,7 @@ fun Route.consoleSubscriberAndTagRoutes(
         }
 
         delete("/{tagId}") {
+            call.requireEditor()
             val blogId = call.parameters["blogId"]!!.toLong()
             val tagId = call.parameters["tagId"]!!.toLong()
             val deleted = tagService.deleteTag(blogId, tagId)

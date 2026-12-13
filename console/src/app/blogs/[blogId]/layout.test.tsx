@@ -5,11 +5,12 @@ import BlogLayout from './layout'
 import { User, UserRole } from '@/lib/types'
 
 const mockReplace = vi.fn()
+let mockPathname = '/blogs/1'
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: mockReplace, push: vi.fn() }),
   useParams: () => ({ blogId: '1' }),
-  usePathname: () => '/blogs/1',
+  usePathname: () => mockPathname,
 }))
 
 let mockUser: User | null = {
@@ -71,6 +72,7 @@ describe('BlogLayout role-based use cases (admin + editor)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(api.blogs.get).mockResolvedValue(sampleBlog as never)
+    mockPathname = '/blogs/1'
     setCurrentUser('ADMIN')
   })
 
@@ -159,6 +161,32 @@ describe('BlogLayout role-based use cases (admin + editor)', () => {
     await waitFor(() => {
       expect(screen.getByText('engineering')).toBeInTheDocument()
     })
+  })
+
+  it('uses sentence case and the shell icon scale in the new-post breadcrumb', async () => {
+    mockPathname = '/blogs/1/posts/new'
+    renderLayout()
+
+    expect(await screen.findByText('New post', { exact: true })).toBeInTheDocument()
+    expect(screen.queryByText('New Post', { exact: true })).not.toBeInTheDocument()
+
+    const breadcrumb = screen.getByRole('navigation', { name: 'Breadcrumbs' })
+    for (const icon of breadcrumb.querySelectorAll('svg')) {
+      expect(icon).toHaveClass('h-4', 'w-4')
+      expect(icon).toHaveAttribute('stroke-width', '1.5')
+    }
+
+    const shellIcons = [
+      screen.getByRole('button', { name: 'Menu' }).querySelector('svg'),
+      screen.getByRole('link', { name: 'All blogs' }).querySelector('svg'),
+      screen.getByText('engineering').closest('a')?.querySelector('svg'),
+      screen.getByRole('button', { name: 'Search Studio' }).querySelector('svg'),
+    ]
+    for (const icon of shellIcons) {
+      expect(icon).not.toBeNull()
+      expect(icon).toHaveClass('h-4', 'w-4')
+      expect(icon).toHaveAttribute('stroke-width', '1.5')
+    }
   })
 
   it('redirects to login when the user is not authenticated', async () => {

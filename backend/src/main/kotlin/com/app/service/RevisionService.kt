@@ -1,26 +1,20 @@
 package com.app.service
 
 import com.app.api.dto.PostRevisionDto
-import com.app.api.dto.PostVariantDto
-import com.app.api.dto.UpdateVariantRequest
+import com.app.api.dto.StudioDraftContent
 import com.app.domain.model.*
 import com.app.infrastructure.database.DatabaseFactory.dbQuery
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
+import kotlinx.serialization.json.Json
 import java.time.Instant
 
 class RevisionService {
 
-    suspend fun createRevision(
-        variantId: Long,
-        title: String,
-        slug: String,
-        contentHtml: String,
-        contentJson: String,
-        description: String?,
-        status: PostStatus,
-        userId: Long?
-    ): Long = dbQuery {
+    internal fun insertRevision(
+        variantId: Long, title: String, slug: String, contentHtml: String, contentJson: String,
+        description: String?, status: PostStatus, userId: Long?, studioContent: String? = null
+    ): Long =
         PostRevisions.insert {
             it[postVariantId] = variantId
             it[PostRevisions.title] = title
@@ -29,10 +23,10 @@ class RevisionService {
             it[PostRevisions.contentJson] = contentJson
             it[PostRevisions.description] = description
             it[PostRevisions.status] = status.name
+            it[PostRevisions.studioContent] = studioContent
             it[createdByUserId] = userId
             it[createdAt] = Instant.now()
-        } get PostRevisions.id
-    }.value
+        }.get(PostRevisions.id).value
 
     suspend fun listRevisions(variantId: Long): List<PostRevisionDto> = dbQuery {
         (PostRevisions leftJoin Users).selectAll()
@@ -54,14 +48,15 @@ class RevisionService {
                     createdByUserId = row[PostRevisions.createdByUserId]?.value,
                     createdByName = row.getOrNull(Users.name),
                     createdAt = row[PostRevisions.createdAt].toString(),
-                    wordCount = wordCount
+                    wordCount = wordCount,
+                    studioContent = row[PostRevisions.studioContent]?.let { Json.decodeFromString<StudioDraftContent>(it) }
                 )
             }
     }
 
-    suspend fun getRevision(revisionId: Long): PostRevisionDto? = dbQuery {
+    suspend fun getRevision(revisionId: Long, variantId: Long): PostRevisionDto? = dbQuery {
         (PostRevisions leftJoin Users).selectAll()
-            .where { PostRevisions.id eq revisionId }
+            .where { (PostRevisions.id eq revisionId) and (PostRevisions.postVariantId eq variantId) }
             .firstOrNull()
             ?.let { row ->
                 val html = row[PostRevisions.contentHtml]
@@ -77,7 +72,8 @@ class RevisionService {
                     createdByUserId = row[PostRevisions.createdByUserId]?.value,
                     createdByName = row.getOrNull(Users.name),
                     createdAt = row[PostRevisions.createdAt].toString(),
-                    wordCount = PostContent.wordCount(html)
+                    wordCount = PostContent.wordCount(html),
+                    studioContent = row[PostRevisions.studioContent]?.let { Json.decodeFromString<StudioDraftContent>(it) }
                 )
             }
     }

@@ -32,7 +32,7 @@ const SHORTCUT_GROUPS: { category: string; shortcuts: ShortcutItem[] }[] = [
       { label: 'Italic selection', keys: ['⌘', 'I'] },
       { label: 'Strikethrough', keys: ['⌘', 'Shift', 'X'] },
       { label: 'Inline code snippet', keys: ['⌘', 'E'] },
-      { label: 'Insert hyperlink', keys: ['⌘', 'K'] },
+      { label: 'Add or edit a link in the post body', keys: ['⌘', 'K'] },
     ],
   },
   {
@@ -43,6 +43,7 @@ const SHORTCUT_GROUPS: { category: string; shortcuts: ShortcutItem[] }[] = [
       { label: 'Bullet list', keys: ['⌘', 'Shift', '8'] },
       { label: 'Ordered list', keys: ['⌘', 'Shift', '7'] },
       { label: 'Blockquote callout', keys: ['⌘', 'Shift', 'B'] },
+      { label: 'Open insert commands at the start of a paragraph', keys: ['/'] },
     ],
   },
 ]

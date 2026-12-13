@@ -3,23 +3,35 @@
 import { useEffect, useState, useRef } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
-import { api } from '@/lib/api'
+import { api, ApiError, type TranslationPreview } from '@/lib/api'
+import { useAuth } from '@/lib/auth-context'
 import { publicBlogUrl } from '@/lib/public-blog-url'
 import { usePostContentPreview } from '@/lib/usePostContentPreview'
-import { changedSeriesFields, parseSeriesOrder, seriesFormFromPost } from '@/lib/post-series'
+import { parseSeriesOrder, seriesFormFromPost } from '@/lib/post-series'
+import {
+  postStudioDraftStorageKey, queueDraftWrite, readLocalDraft, sameStudioVersion, studioPostSettings, studioSettingsDelta,
+  studioSettingsForSave, studioVersion, suggestedStorySlug, workingSlug, writeLocalDraft, type RecoveryDraft,
+} from '@/lib/studio-draft'
 import { isThaiLanguage, thaiBodyCharacterCount, writingMetricsLabel } from '@/lib/thai-publishing'
-import { Blog, Post, PostStatus, PostVariant, PostRevision, AiStatus } from '@/lib/types'
+import { useFocusReturn } from '@/lib/use-focus-return'
+import {
+  Blog, Post, PostStatus, PostVariant, PostRevision, AiStatus, StudioDraftContent, StudioVersion, Tag, UpdatePostBaseInput,
+} from '@/lib/types'
 import { SUPPORTED_LANGUAGES, isLanguageSupported, getLanguageOption } from '@/lib/constants'
 import TipTapEditor from '@/components/editor/TipTapEditor'
 import PostSettingsDrawer from '@/components/posts/PostSettingsDrawer'
 import AddLanguageModal from '@/components/posts/AddLanguageModal'
 import AiTranslateModal from '@/components/posts/AiTranslateModal'
+import AiTagPicker from '@/components/posts/AiTagPicker'
+import WritingStylePanel from '@/components/posts/WritingStylePanel'
 import SendNewsletterModal from '@/components/posts/SendNewsletterModal'
-import SchedulePostModal from '@/components/posts/SchedulePostModal'
 import PostRevisionsModal from '@/components/posts/PostRevisionsModal'
 import SeoPreviewModal from '@/components/posts/SeoPreviewModal'
 import KeyboardShortcutsModal from '@/components/posts/KeyboardShortcutsModal'
 import PublishChecklistPopover from '@/components/posts/PublishChecklistPopover'
+import PublishStoryDialog from '@/components/posts/PublishStoryDialog'
+import StudioRecoveryDialog from '@/components/posts/StudioRecoveryDialog'
+import StoryTitle from '@/components/posts/StoryTitle'
 import {
   ChevronLeft,
   Save,
@@ -53,10 +65,29 @@ import { IconButton } from '@astryxdesign/core/IconButton'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { Spinner } from '@astryxdesign/core/Spinner'
 
+type WritingSession = {
+  language: string
+  version: StudioVersion
+  private: boolean
+  recoveryKey: string
+  saved: string
+  latest: string
+  settingsBase: UpdatePostBaseInput
+  settingsVersion?: string
+  conflicted: boolean
+}
+
 export default function PostStudioPage() {
   const params = useParams()
   const blogId = Number(params.blogId)
   const postId = Number(params.postId)
+  const { user, loading: authLoading } = useAuth()
+  if (authLoading) return <div className="flex h-96 items-center justify-center"><Spinner size="md" aria-label="Loading account" /></div>
+  if (!user) return <div className="mx-auto max-w-5xl px-4 py-6"><Banner status="error" title="Sign in to edit this story." container="section" /></div>
+  return <PostStudioWriter key={`${blogId}:${postId}:${user.id}`} blogId={blogId} postId={postId} userId={user.id} />
+}
+
+function PostStudioWriter({ blogId, postId, userId }: { blogId: number; postId: number; userId: number }) {
   const router = useRouter()
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -93,9 +124,16 @@ export default function PostStudioPage() {
   const [showAiTranslateModal, setShowAiTranslateModal] = useState(false)
   const [targetAiLang, setTargetAiLang] = useState('')
   const [translating, setTranslating] = useState(false)
+  const [translationPreview, setTranslationPreview] = useState<TranslationPreview | null>(null)
+  const [translationError, setTranslationError] = useState('')
+  const [draftTagIds, setDraftTagIds] = useState<number[] | undefined>(undefined)
+  const [tagCatalog, setTagCatalog] = useState<Tag[]>([])
+  const tagsById = useRef(new Map<number, Tag>())
   const [generatingSeo, setGeneratingSeo] = useState(false)
   const [seoSuggestions, setSeoSuggestions] = useState<{
     languageCode: string
+    sourceTitle: string
+    sourceBody: string
     titles: string[]
     metaDescription: string
     tags: string[]
@@ -109,30 +147,49 @@ export default function PostStudioPage() {
   // Scheduling & Publishing Date State
   const [scheduledAt, setScheduledAt] = useState<string | null>(null)
   const [publishedAt, setPublishedAt] = useState<string | null>(null)
-  const [showScheduleModal, setShowScheduleModal] = useState(false)
-  const [scheduleDateTime, setScheduleDateTime] = useState('')
 
   // Revision History State
   const [showRevisionsModal, setShowRevisionsModal] = useState(false)
   const [revisions, setRevisions] = useState<PostRevision[]>([])
-  const [loadingRevisions, setLoadingRevisions] = useState(false)
+  const [loadingRevisions, setLoadingRevisions] = useState(true)
+  const [revisionError, setRevisionError] = useState('')
+  const [revisionAttempt, setRevisionAttempt] = useState(0)
+  const [revisionsLanguage, setRevisionsLanguage] = useState<string>()
   const [selectedRevision, setSelectedRevision] = useState<PostRevision | null>(null)
   const [restoringRevision, setRestoringRevision] = useState(false)
+  const toolsSummaryRef = useRef<HTMLElement>(null)
+  useFocusReturn(showRevisionsModal, toolsSummaryRef)
 
   // Auto-Save & Writing Metrics State
   const [autoSaveStatus, setAutoSaveStatus] = useState<'idle' | 'unsaved' | 'saving' | 'saved' | 'error'>('idle')
+  const [autoSaveError, setAutoSaveError] = useState('')
+  const [draftConflict, setDraftConflict] = useState(false)
+  const [recoveryComparison, setRecoveryComparison] = useState<{ post: Post; variant: PostVariant } | null>(null)
+  const compareTrigger = useRef<HTMLButtonElement>(null)
+  const [checkingRecovery, setCheckingRecovery] = useState(false)
+  const [switchingLanguage, setSwitchingLanguage] = useState(false)
   const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null)
   const [savedTimeAgo, setSavedTimeAgo] = useState<string>('')
   const [wordCount, setWordCount] = useState(0)
   const [readingMinutes, setReadingMinutes] = useState(1)
   const [showShortcutsModal, setShowShortcutsModal] = useState(false)
   const [showChecklistPopover, setShowChecklistPopover] = useState(false)
+  const [showPublishReview, setShowPublishReview] = useState(false)
+  const [editorMode, setEditorMode] = useState<'edit' | 'preview'>('edit')
+  const [editorKey, setEditorKey] = useState(0)
+  const [recoveredDraft, setRecoveredDraft] = useState(false)
   const contentPreview = usePostContentPreview(
     blogId,
     showSettingsSidebar || showSeoPreviewModal || showChecklistPopover,
     { title, description, contentHtml, languageCode: activeLang },
   )
-  const activeSeoSuggestions = seoSuggestions?.languageCode === activeLang ? seoSuggestions : null
+  const activeSeoSuggestions = seoSuggestions?.languageCode === activeLang &&
+    seoSuggestions.sourceTitle === title && seoSuggestions.sourceBody === contentHtml ? seoSuggestions : null
+  const aiDraft = { title, description, contentHtml, languageCode: activeLang }
+  const seoUnavailable = !aiStatus?.configured || aiStatus.editorialEnabled === false
+  const seoProviderNote = aiStatus?.editorialEnabled === false ? 'AI editing is disabled for this blog.'
+    : aiStatus?.configured ? `${aiStatus.provider} receives the title and article text for SEO suggestions.`
+    : 'Configure an AI provider to generate SEO suggestions.'
 
   // Live Relative Time Elapsed Ticker (every 5 seconds)
   useEffect(() => {
@@ -159,8 +216,10 @@ export default function PostStudioPage() {
     return () => clearInterval(interval)
   }, [lastSavedAt])
 
-  const isInitialMountRef = useRef(true)
   const autoSaveTimerRef = useRef<NodeJS.Timeout | null>(null)
+  const writer = useRef<WritingSession | null>(null)
+  const writeQueue = useRef(Promise.resolve())
+  const explicitSave = useRef(false)
 
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
@@ -188,11 +247,7 @@ export default function PostStudioPage() {
         p.variants[0]
 
       if (targetVariant) {
-        selectVariant(targetVariant)
-      } else {
-        setTimeout(() => {
-          isInitialMountRef.current = false
-        }, 500)
+        selectVariant(targetVariant, p)
       }
 
       if (addLang && !p.variants.some((v) => v.languageCode === addLang)) {
@@ -215,71 +270,134 @@ export default function PostStudioPage() {
     loadPostData()
   }, [blogId, postId, requestedLang, addLang])
 
-  const selectVariant = (variant: PostVariant) => {
-    isInitialMountRef.current = true
+  useEffect(() => {
+    let active = true
+    api.tags.list(blogId).then(tags => {
+      if (!active) return
+      setTagCatalog(tags)
+      for (const tag of tags) tagsById.current.set(tag.id, tag)
+    }).catch(() => {
+      if (active) setTagCatalog([])
+    })
+    return () => { active = false }
+  }, [blogId])
+
+  const selectVariant = (
+    variant: PostVariant, sourcePost: Post | null = post, useRecovery = true, recovered?: RecoveryDraft,
+  ) => {
+    for (const tag of sourcePost?.tags ?? []) tagsById.current.set(tag.id, tag)
     if (autoSaveTimerRef.current) {
       clearTimeout(autoSaveTimerRef.current)
+    }
+    const savedDraft = variant.studioDraft
+    const recoveryKey = postStudioDraftStorageKey(blogId, postId, variant.languageCode, userId)
+    const version = studioVersion(variant)
+    const recovery = recovered ?? (useRecovery ? readLocalDraft<RecoveryDraft>(recoveryKey) : null)
+    const settingsBase = studioPostSettings(sourcePost)
+    const savedSettings = savedDraft?.content.postSettings
+    const recoverySettings = studioSettingsDelta(recovery?.settingsBase ?? settingsBase, recovery?.content.postSettings)
+    const settingsVersion = (recoverySettings ? recovery?.settingsVersion : undefined) ??
+      savedDraft?.content.postSettingsVersion ?? sourcePost?.updatedAt
+    const serverContent: StudioDraftContent = {
+      title: savedDraft?.content.title ?? variant.title,
+      slug: savedDraft?.content.slug ?? workingSlug(variant),
+      description: savedDraft?.content.description ?? variant.description ?? '',
+      contentHtml: savedDraft?.content.contentHtml ?? variant.contentHtml ?? '',
+      contentJson: savedDraft?.content.contentJson ?? variant.contentJson ?? '{}',
+      postSettings: { ...settingsBase, ...savedSettings },
+      scheduledAt: savedDraft?.content.scheduledAt ?? variant.scheduledAt ?? null,
+      publishedAt: savedDraft?.content.publishedAt ?? variant.publishedAt ?? null,
+    }
+    const working = recovery ? {
+      ...recovery.content,
+      postSettings: { ...settingsBase, ...recoverySettings },
+    } : serverContent
+    const unversionedSettings = recovery
+      ? !recovery.settingsBase && Boolean(recoverySettings)
+      : !savedDraft?.content.postSettingsVersion && Boolean(studioSettingsDelta(settingsBase, savedSettings))
+    const conflicted = Boolean((recovery && !sameStudioVersion(recovery.version, version) &&
+      JSON.stringify(working) !== JSON.stringify(serverContent)) ||
+      unversionedSettings ||
+      (settingsVersion && sourcePost?.updatedAt && settingsVersion !== sourcePost.updatedAt &&
+        studioSettingsDelta(settingsBase, working.postSettings)))
+    writer.current = {
+      language: variant.languageCode,
+      version,
+      private: Boolean(savedDraft) || variant.status !== 'DRAFT' ||
+        Boolean(sourcePost?.variants.some(item => item.languageCode !== variant.languageCode && item.status !== 'DRAFT')),
+      recoveryKey,
+      saved: recoverySettings && settingsVersion !== savedDraft?.content.postSettingsVersion ? '' : JSON.stringify(serverContent),
+      latest: JSON.stringify(working),
+      settingsBase,
+      settingsVersion,
+      conflicted,
     }
     setActiveLang(variant.languageCode)
-    setTitle(variant.title)
-    setSlug(variant.slug)
-    setDescription(variant.description || '')
-    setContentHtml(variant.contentHtml || '')
-    setContentJson(variant.contentJson || '{}')
+    setTitle(working.title)
+    setSlug(working.slug)
+    setDescription(working.description)
+    setContentHtml(working.contentHtml)
+    setContentJson(working.contentJson)
     setStatus(variant.status)
-    setScheduledAt(variant.scheduledAt || null)
-    setPublishedAt(variant.publishedAt || null)
-    setAutoSaveStatus('idle')
-
-    setTimeout(() => {
-      isInitialMountRef.current = false
-    }, 500)
+    setScheduledAt(working.scheduledAt ?? null)
+    setPublishedAt(working.publishedAt ?? null)
+    setIsFeatured(working.postSettings?.isFeatured ?? false)
+    setIsPage(working.postSettings?.isPage ?? false)
+    setFeaturedImageUrl(working.postSettings?.featuredImageUrl ?? '')
+    setCanonicalUrl(working.postSettings?.canonicalUrl ?? '')
+    setSeries(seriesFormFromPost(working.postSettings))
+    setDraftTagIds(working.postSettings?.tagIds)
+    setAutoSaveStatus(conflicted ? 'error' : recovery ? 'unsaved' : savedDraft ? 'saved' : 'idle')
+    setAutoSaveError('')
+    setDraftConflict(conflicted)
+    setLastSavedAt(savedDraft ? new Date(savedDraft.savedAt) : null)
+    setRecoveredDraft(Boolean(recovery))
+    setEditorKey(value => value + 1)
+    setEditorMode('edit')
   }
 
-  // Live Auto-Save Debounce Effect (2.5s debounce)
+  const draftContent: StudioDraftContent = {
+    title, slug, description, contentHtml, contentJson,
+    postSettings: {
+      isFeatured, isPage, featuredImageUrl, canonicalUrl: canonicalUrl.trim(),
+      seriesSlug: series.slug.trim(), seriesTitle: series.title.trim(), seriesOrder: parseSeriesOrder(series.order) ?? null,
+      tagIds: draftTagIds,
+    },
+    scheduledAt, publishedAt,
+  }
+  const draftSignature = JSON.stringify(draftContent)
+
   useEffect(() => {
-    if (isInitialMountRef.current || loading || !post) return
-
+    const current = writer.current
+    if (loading || !current || current.language !== activeLang) return
+    current.latest = draftSignature
+    if (!current.conflicted && current.saved === draftSignature) {
+      const recovery = readLocalDraft<RecoveryDraft>(current.recoveryKey)
+      if (recovery && JSON.stringify(recovery.content) === draftSignature) writeLocalDraft(current.recoveryKey, null)
+      return
+    }
+    const previous = readLocalDraft<RecoveryDraft>(current.recoveryKey)
+    writeLocalDraft(current.recoveryKey, {
+      content: draftContent,
+      version: current.conflicted ? previous?.version ?? current.version : current.version,
+      settingsBase: current.conflicted && previous ? previous.settingsBase : current.settingsBase,
+      settingsVersion: current.settingsVersion,
+    } satisfies RecoveryDraft)
+    if (explicitSave.current || current.conflicted) return
     setAutoSaveStatus('unsaved')
-
-    if (autoSaveTimerRef.current) {
-      clearTimeout(autoSaveTimerRef.current)
-    }
-
-    autoSaveTimerRef.current = setTimeout(async () => {
-      setAutoSaveStatus('saving')
-      try {
-        await api.posts.updateVariant(blogId, postId, activeLang, {
-          title,
-          slug,
-          description,
-          contentHtml,
-          contentJson,
-          status,
-          scheduledAt: status === 'SCHEDULED' ? (scheduledAt || undefined) : undefined,
-          publishedAt: publishedAt || undefined,
-        })
-        setAutoSaveStatus('saved')
-        setLastSavedAt(new Date())
-      } catch (err: any) {
-        console.error('Auto-save error:', err)
-        setAutoSaveStatus('error')
-      }
+    const timer = setTimeout(() => {
+      void persistDraft(current, draftContent, draftSignature)
     }, 2500)
-
-    return () => {
-      if (autoSaveTimerRef.current) {
-        clearTimeout(autoSaveTimerRef.current)
-      }
-    }
-  }, [title, slug, description, contentHtml, contentJson])
+    autoSaveTimerRef.current = timer
+    return () => clearTimeout(timer)
+  }, [activeLang, draftSignature, editorKey, loading, saving])
 
   // Keyboard Shortcuts: Cmd+S / Ctrl+S to save draft, ? to show cheat sheet
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's' && !e.shiftKey) {
         e.preventDefault()
-        handleSaveVariant('DRAFT')
+        if (!showPublishReview) void saveWorkingDraft()
       }
 
       if (e.key === '?' && !e.metaKey && !e.ctrlKey) {
@@ -298,36 +416,63 @@ export default function PostStudioPage() {
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [blogId, postId, activeLang, title, slug, description, contentHtml, contentJson, isFeatured, isPage, featuredImageUrl, canonicalUrl, scheduledAt, status])
+  }, [blogId, postId, activeLang, draftSignature, showPublishReview])
 
-  const loadRevisions = async () => {
+  useEffect(() => {
+    if (!showRevisionsModal) return
+    let active = true
+    setRevisionsLanguage(activeLang)
     setLoadingRevisions(true)
-    try {
-      const list = await api.revisions.list(blogId, postId, activeLang)
+    setRevisionError('')
+    setRevisions([])
+    setSelectedRevision(null)
+    api.revisions.list(blogId, postId, activeLang).then(list => {
+      if (!active) return
       setRevisions(list)
-      setSelectedRevision(list[0] || null)
-    } catch (err: any) {
-      setError(err.message || 'Failed to load revisions')
-    } finally {
-      setLoadingRevisions(false)
-    }
-  }
+      setSelectedRevision(list[0] ?? null)
+    }).catch(failure => {
+      if (active) setRevisionError(failure instanceof Error ? failure.message : 'Could not load snapshots.')
+    }).finally(() => {
+      if (active) setLoadingRevisions(false)
+    })
+    return () => { active = false }
+  }, [showRevisionsModal, blogId, postId, activeLang, revisionAttempt])
 
   const handleRestoreRevision = async () => {
-    if (!selectedRevision) return
-    if (!confirm(`Restore revision from ${new Date(selectedRevision.createdAt).toLocaleString()}? This will replace your current editor content.`)) {
+    const current = writer.current
+    if (!selectedRevision || !current || current.language !== revisionsLanguage || loadingRevisions ||
+      revisionError || explicitSave.current || switchingLanguage || restoringRevision) return
+    if (!confirm(`Restore revision from ${new Date(selectedRevision.createdAt).toLocaleString()} into your draft? The published story will not change.`)) {
       return
     }
 
     setRestoringRevision(true)
     setError('')
     try {
-      const restored = await api.revisions.restore(blogId, postId, activeLang, selectedRevision.id)
-      selectVariant(restored)
+      if (!await flushWritingSession(current)) return
+      const restored = await api.revisions.restore(blogId, postId, current.language, selectedRevision.id, current.version)
+      if (writer.current !== current) return
+      if (current.latest !== current.saved) {
+        current.conflicted = true
+        setDraftConflict(true)
+        setShowRevisionsModal(false)
+        return
+      }
+      writeLocalDraft(current.recoveryKey, null)
+      setPost(value => value && {
+        ...value,
+        variants: value.variants.map(variant => variant.languageCode === current.language ? restored : variant),
+      })
+      selectVariant(restored, post, false)
       setShowRevisionsModal(false)
-      setMessage(`Restored revision snapshot successfully!`)
+      setMessage('Revision restored into your draft.')
     } catch (err: any) {
       setError(err.message || 'Failed to restore revision')
+      if (err instanceof ApiError && err.status === 409) {
+        current.conflicted = true
+        setDraftConflict(true)
+        setShowRevisionsModal(false)
+      }
     } finally {
       setRestoringRevision(false)
     }
@@ -363,75 +508,203 @@ export default function PostStudioPage() {
     URL.revokeObjectURL(url)
   }
 
-  const handleSaveVariant = async (overrideStatus?: PostStatus, overrideScheduledAt?: string) => {
-    if (autoSaveTimerRef.current) {
-      clearTimeout(autoSaveTimerRef.current)
+  const persistDraft = (
+    current: WritingSession,
+    content: StudioDraftContent,
+    signature: string,
+    transition?: PostStatus,
+  ) => queueDraftWrite(writeQueue, async () => {
+    if (current.conflicted) return false
+    if (!transition && (signature !== current.latest || signature === current.saved)) return true
+    if (writer.current === current) setAutoSaveStatus('saving')
+    const postSettings = studioSettingsForSave(
+      current.settingsBase,
+      content.postSettings,
+      transition === 'DRAFT' && status === 'SCHEDULED',
+    )
+    const payload = { ...content, postSettings, postSettingsVersion: postSettings ? current.settingsVersion : undefined }
+    try {
+      if (current.private && !transition) {
+        const draft = await api.posts.saveStudioDraft(blogId, postId, current.language, current.version, payload)
+        current.version = { ...current.version, draftRevision: draft.revision }
+        setPost(value => value && {
+          ...value,
+          variants: value.variants.map(item => item.languageCode === current.language ? { ...item, studioDraft: draft } : item),
+        })
+      } else {
+        const variant = await api.posts.updateVariant(blogId, postId, current.language, {
+          ...payload,
+          status: transition ?? 'DRAFT',
+          studioVersion: current.version,
+          studioAutosave: !transition,
+        })
+        current.version = studioVersion(variant)
+        const appliedSettings = variant.studioDraft ? undefined : postSettings
+        if (appliedSettings) {
+          current.settingsBase = { ...current.settingsBase, ...appliedSettings }
+          current.settingsVersion = variant.postSettingsVersion ?? current.settingsVersion
+        }
+        current.private = Boolean(variant.studioDraft) || variant.status !== 'DRAFT' ||
+          Boolean(post?.variants.some(item => item.languageCode !== current.language && item.status !== 'DRAFT'))
+        setPost(value => value && {
+          ...value,
+          updatedAt: variant.postSettingsVersion ?? value.updatedAt,
+          isFeatured: appliedSettings?.isFeatured ?? value.isFeatured,
+          isPage: appliedSettings?.isPage ?? value.isPage,
+          featuredImageUrl: appliedSettings?.featuredImageUrl === undefined ? value.featuredImageUrl : appliedSettings.featuredImageUrl || null,
+          canonicalUrl: appliedSettings?.canonicalUrl === undefined ? value.canonicalUrl : appliedSettings.canonicalUrl || null,
+          seriesSlug: appliedSettings?.seriesSlug === undefined ? value.seriesSlug : appliedSettings.seriesSlug || null,
+          seriesTitle: appliedSettings?.seriesTitle === undefined ? value.seriesTitle : appliedSettings.seriesTitle || null,
+          seriesOrder: appliedSettings?.seriesOrder === undefined ? value.seriesOrder : appliedSettings.seriesOrder,
+          tags: appliedSettings?.tagIds?.map(id => tagsById.current.get(id))
+            .filter((tag): tag is Tag => Boolean(tag)) ?? value.tags,
+          variants: value.variants.map(item => item.languageCode === current.language ? variant : item),
+        })
+        if (transition && writer.current === current) {
+          const savedSlug = variant.studioDraft?.content.slug ?? workingSlug(variant)
+          setStatus(variant.status)
+          setScheduledAt(variant.scheduledAt)
+          setPublishedAt(variant.publishedAt)
+          setSlug(savedSlug)
+          content = { ...content, slug: savedSlug, scheduledAt: variant.scheduledAt, publishedAt: variant.publishedAt }
+        }
+      }
+      current.saved = JSON.stringify(content)
+      const recovery = readLocalDraft<RecoveryDraft>(current.recoveryKey)
+      if (current.latest === signature) {
+        current.latest = current.saved
+        if (recovery && JSON.stringify(recovery.content) === signature) writeLocalDraft(current.recoveryKey, null)
+      } else if (recovery && JSON.stringify(recovery.content) === current.latest) {
+        writeLocalDraft(current.recoveryKey, {
+          ...recovery, version: current.version, settingsBase: current.settingsBase, settingsVersion: current.settingsVersion,
+        })
+      }
+      if (writer.current === current) {
+        setRecoveredDraft(false)
+        setAutoSaveError('')
+        setLastSavedAt(new Date())
+        setAutoSaveStatus(current.latest === current.saved ? 'saved' : 'unsaved')
+      }
+      return true
+    } catch (failure) {
+      if (failure instanceof ApiError && failure.status === 409) current.conflicted = true
+      if (writer.current === current) {
+        setAutoSaveStatus('error')
+        if (current.conflicted) {
+          setDraftConflict(true)
+          setShowPublishReview(false)
+        }
+        const message = failure instanceof Error ? failure.message : 'Failed to save this draft.'
+        if (transition) setError(message)
+        else setAutoSaveError(message)
+      }
+      return false
     }
+  })
+
+  const flushWritingSession = async (current: WritingSession) => {
+    if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current)
+    current.latest = draftSignature
+    const saved = await persistDraft(current, draftContent, draftSignature)
+    return saved && current.latest === current.saved
+  }
+
+  const switchLanguage = async (language: string) => {
+    const current = writer.current
+    if (!current || language === current.language || switchingLanguage || explicitSave.current) return
+    setSwitchingLanguage(true)
+    setError('')
+    try {
+      if (!await flushWritingSession(current)) return
+      const refreshed = await api.posts.get(blogId, postId)
+      const target = refreshed.variants.find(variant => variant.languageCode === language)
+      if (writer.current !== current || current.latest !== current.saved || !target) return
+      setPost(refreshed)
+      selectVariant(target, refreshed)
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Could not switch languages.')
+    } finally {
+      setSwitchingLanguage(false)
+    }
+  }
+
+  const openRecovery = async () => {
+    const current = writer.current
+    if (!current) return
+    setCheckingRecovery(true)
+    setError('')
+    try {
+      const fresh = await api.posts.get(blogId, postId)
+      const variant = fresh.variants.find(item => item.languageCode === current.language)
+      if (writer.current === current && variant) setRecoveryComparison({ post: fresh, variant })
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Could not load the saved version.')
+    } finally {
+      setCheckingRecovery(false)
+    }
+  }
+
+  const resolveRecovery = (keepMine: boolean) => {
+    const current = writer.current
+    if (!current || !recoveryComparison) return
+    const { post: fresh, variant } = recoveryComparison
+    let recovered: RecoveryDraft | undefined
+    const base = studioPostSettings(fresh)
+    if (keepMine) {
+      const edits = studioSettingsDelta(current.settingsBase, draftContent.postSettings)
+      recovered = {
+        version: studioVersion(variant),
+        content: {
+          ...draftContent,
+          postSettings: { ...base, ...edits },
+          scheduledAt: draftContent.scheduledAt,
+          publishedAt: draftContent.publishedAt,
+        },
+        settingsBase: base,
+        settingsVersion: fresh.updatedAt,
+      }
+    } else if (variant.studioDraft?.content.postSettings &&
+      variant.studioDraft.content.postSettingsVersion !== fresh.updatedAt) {
+      recovered = {
+        version: studioVersion(variant),
+        content: { ...variant.studioDraft.content, postSettings: base },
+        settingsBase: base,
+        settingsVersion: fresh.updatedAt,
+      }
+    }
+    writeLocalDraft(current.recoveryKey, recovered ?? null)
+    setRecoveryComparison(null)
+    setPost(fresh)
+    setError('')
+    selectVariant(variant, fresh, false, recovered)
+  }
+
+  const saveWorkingDraft = async (transition?: PostStatus, nextScheduledAt?: string) => {
+    const current = writer.current
+    if (!current || current.conflicted || explicitSave.current || switchingLanguage || restoringRevision) return
+    if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current)
+    explicitSave.current = true
+    setSaving(true)
     setError('')
     setMessage('')
-    setSaving(true)
-    setAutoSaveStatus('saving')
-
-    const nextStatus = overrideStatus || status
-    const nextScheduledAt =
-      nextStatus === 'DRAFT'
-        ? undefined
-        : overrideScheduledAt !== undefined
-        ? overrideScheduledAt
-        : scheduledAt
-
+    const content = transition ? {
+      ...draftContent,
+      slug: transition === 'DRAFT' ? slug : slug.trim() || suggestedStorySlug(title, postId, activeLang),
+      scheduledAt: transition === 'SCHEDULED' ? nextScheduledAt ?? scheduledAt : null,
+    } : draftContent
     try {
-      // 1. Update Post Metadata
-      await api.posts.updateBase(blogId, postId, {
-        isFeatured,
-        isPage,
-        featuredImageUrl: featuredImageUrl || undefined,
-        canonicalUrl: canonicalUrl ? canonicalUrl.trim() : null,
-        ...changedSeriesFields(series, post),
-      })
-
-      // 2. Upsert Variant
-      await api.posts.updateVariant(blogId, postId, activeLang, {
-        title,
-        slug,
-        description,
-        contentHtml,
-        contentJson,
-        status: nextStatus,
-        scheduledAt: nextStatus === 'SCHEDULED' ? (nextScheduledAt || undefined) : undefined,
-        publishedAt: publishedAt || undefined,
-      })
-
-      setStatus(nextStatus)
-      if (nextStatus === 'SCHEDULED' && nextScheduledAt) {
-        setScheduledAt(nextScheduledAt)
-      } else if (nextStatus !== 'SCHEDULED') {
-        setScheduledAt(null)
+      if (await persistDraft(current, content, draftSignature, transition) && writer.current === current) {
+        setShowPublishReview(false)
+        setMessage(transition === 'PUBLISHED' ? 'Story published.' : transition === 'SCHEDULED'
+          ? 'Story scheduled.' : current.private ? 'Saved privately.' : 'Draft saved.')
       }
-
-      setMessage(
-        nextStatus === 'SCHEDULED'
-          ? `Post scheduled for publication on ${new Date(nextScheduledAt!).toLocaleString()}!`
-          : nextStatus === 'PUBLISHED'
-          ? 'Post published successfully!'
-          : 'Draft saved successfully!'
-      )
-
-      setAutoSaveStatus('saved')
-      setLastSavedAt(new Date())
-
-      // Refresh post
-      const refreshedPost = await api.posts.get(blogId, postId)
-      setPost(refreshedPost)
-    } catch (err: any) {
-      setAutoSaveStatus('error')
-      setError(err.message || 'Failed to save post')
     } finally {
+      explicitSave.current = false
       setSaving(false)
     }
   }
 
-  const handleAddLanguageVariant = () => {
+  const handleAddLanguageVariant = async () => {
     const lang = newLangCode.trim().toLowerCase()
     if (!lang) return
 
@@ -445,58 +718,85 @@ export default function PostStudioPage() {
       return
     }
 
-    setActiveLang(lang)
-    setTitle(`${title} (${lang.toUpperCase()})`)
-    setSlug(`${slug}-${lang}`)
-    setStatus('DRAFT')
-    setShowAddLangModal(false)
-    setNewLangCode('')
+    try {
+      const current = writer.current
+      if (current && !await flushWritingSession(current)) return
+      const variant = await api.posts.createVariant(blogId, postId, lang, {
+        title: `${title} (${lang.toUpperCase()})`, slug: slug ? `${slug}-${lang}` : `draft-${postId}-${lang}`,
+        description, contentHtml, contentJson, status: 'DRAFT',
+      })
+      const refreshed = await api.posts.get(blogId, postId)
+      setPost(refreshed)
+      selectVariant(variant, refreshed)
+      setShowAddLangModal(false)
+      setNewLangCode('')
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Could not add language.')
+    }
   }
 
   const handleAiTranslate = async () => {
     const target = targetAiLang.trim().toLowerCase()
-    if (!target) return
-
-    if (post?.variants.some((v) => v.languageCode === target)) {
-      alert(`Variant for '${target.toUpperCase()}' already exists. Select it from the tabs above.`)
-      return
-    }
-
-    setError('')
-    setMessage('')
+    const current = writer.current
+    if (!target || !current || translating || explicitSave.current) return
+    if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current)
+    setTranslationError('')
     setTranslating(true)
-
     try {
-      const translatedVariant = await api.ai.translate(blogId, postId, {
+      const saved = await persistDraft(current, draftContent, draftSignature)
+      if (!saved || writer.current !== current || current.latest !== current.saved) {
+        throw new Error('Save the latest source draft before translating.')
+      }
+      const preview = await api.ai.translate(blogId, postId, {
         sourceLanguage: activeLang,
         targetLanguage: target,
+        sourceVersion: current.version,
       })
+      if (writer.current === current) setTranslationPreview(preview)
+    } catch (failure) {
+      setTranslationError(failure instanceof Error ? failure.message : 'Could not generate a translation.')
+    } finally {
+      setTranslating(false)
+    }
+  }
 
+  const handleSaveTranslation = async () => {
+    const current = writer.current
+    if (!translationPreview || !current || translating) return
+    if (current.latest !== current.saved || current.language !== translationPreview.sourceLanguage) {
+      setTranslationError('The source has unsaved changes. Close this preview and generate again.')
+      return
+    }
+    setTranslationError('')
+    setTranslating(true)
+    try {
+      const translatedVariant = await api.ai.saveTranslation(blogId, postId, translationPreview)
+      const updatedPost = post && { ...post, variants: [...post.variants.filter(item => item.id !== translatedVariant.id), translatedVariant] }
+      setPost(updatedPost)
+      if (writer.current === current) selectVariant(translatedVariant, updatedPost)
+      setTranslationPreview(null)
       setShowAiTranslateModal(false)
       setTargetAiLang('')
-      setMessage(`AI successfully translated post to ${target.toUpperCase()}!`)
-
-      const refreshedPost = await api.posts.get(blogId, postId)
-      setPost(refreshedPost)
-      selectVariant(translatedVariant)
-    } catch (err: any) {
-      setError(err.message || 'AI translation failed. Please verify AI_API_KEY.')
+      setMessage(`${getLanguageOption(translatedVariant.languageCode).label} translation saved as a draft.`)
+    } catch (failure) {
+      setTranslationError(failure instanceof Error ? failure.message : 'Could not save the translation.')
     } finally {
       setTranslating(false)
     }
   }
 
   const handleGenerateSeo = async () => {
+    if (seoUnavailable) return
     setError('')
     setMessage('')
     setGeneratingSeo(true)
 
     try {
       const seo = await api.ai.generateSeo(blogId, postId, {
-        languageCode: activeLang,
+        languageCode: activeLang, title, contentHtml,
       })
 
-      setSeoSuggestions({ ...seo, languageCode: activeLang })
+      setSeoSuggestions({ ...seo, languageCode: activeLang, sourceTitle: title, sourceBody: contentHtml })
       setMessage('AI generated suggestions. Choose which ones to apply.')
     } catch (err: any) {
       setError(err.message || 'AI SEO generation failed. Please verify AI_API_KEY.')
@@ -535,9 +835,9 @@ export default function PostStudioPage() {
     }
   }
 
-  const getPublicUrl = () => {
+  const getPublicUrl = (publicSlug: string) => {
     if (!blog || typeof window === 'undefined') return '#'
-    return `${publicBlogUrl(blog, window.location)}/${slug}`
+    return `${publicBlogUrl(blog, window.location)}/${publicSlug}`
   }
 
   const handleDeletePost = async () => {
@@ -559,13 +859,34 @@ export default function PostStudioPage() {
     )
   }
 
-  const livePostUrl = getPublicUrl()
+  const isAuthor = blog.memberRole === 'AUTHOR'
+  const canPublish = !isAuthor
+  const hasPublicVariant = post.variants.some(variant => variant.status !== 'DRAFT')
+  const canEditPost = !isAuthor || (post.createdByUserId === userId && !hasPublicVariant)
+  if (!canEditPost) {
+    const reason = post.createdByUserId == null
+      ? 'This older draft has no recorded author. Ask a blog editor to take ownership before editing.'
+      : hasPublicVariant
+        ? 'This story has been published or scheduled. Ask a blog editor to make changes.'
+        : 'This draft belongs to another author. Ask a blog editor to review it.'
+    return (
+      <main className="mx-auto w-full max-w-5xl space-y-4 px-4 py-6 sm:px-8">
+        <Banner status="warning" title={reason} container="section" />
+        <Button label="Back to Posts" href={`/blogs/${blogId}/posts`} as={Link} variant="secondary" />
+      </main>
+    )
+  }
+
+  const suggestedSlug = suggestedStorySlug(title, postId, activeLang)
+  const livePostUrl = getPublicUrl(post.variants.find(variant => variant.languageCode === activeLang)?.slug ?? slug)
   const counterpartVariant = post.variants.find((v) => v.languageCode !== activeLang)
+  const publishTagNames = (draftTagIds ?? post.tags.map(tag => tag.id))
+    .map(id => tagsById.current.get(id)?.name)
+    .filter((name): name is string => Boolean(name))
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-8">
-      {/* Top Header Bar - Astryx Action Toolbar */}
-      <Card padding={4} className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+    <div className={`mx-auto w-full space-y-6 px-4 py-6 sm:px-8 ${isSplitMode ? 'max-w-7xl' : 'max-w-5xl'}`}>
+      <header className="relative flex flex-wrap items-center justify-between gap-3 border-b border-console-line pb-3">
         <div className="flex items-center gap-3 min-w-0">
           <IconButton
             label="Back to Posts"
@@ -586,7 +907,7 @@ export default function PostStudioPage() {
               <Badge
                 label={
                   autoSaveStatus === 'saving' ? 'Saving…' :
-                  autoSaveStatus === 'saved' ? `Saved ${savedTimeAgo || 'just now'}` :
+                  autoSaveStatus === 'saved' ? `${writer.current?.private ? 'Saved privately' : 'Saved'} · ${savedTimeAgo || 'just now'}` :
                   autoSaveStatus === 'unsaved' ? 'Unsaved changes' :
                   autoSaveStatus === 'error' ? 'Couldn’t save' : 'No unsaved changes'
                 }
@@ -623,6 +944,30 @@ export default function PostStudioPage() {
 
         {/* Action Controls - Right Aligned */}
         <div className="flex flex-wrap items-center gap-2">
+          <Button label={editorMode === 'edit' ? 'Preview' : 'Back to editing'} variant="ghost" size="sm"
+            onClick={() => setEditorMode(editorMode === 'edit' ? 'preview' : 'edit')} />
+          <Button label="Save Draft" onClick={() => void saveWorkingDraft()} variant="secondary" size="sm"
+            isDisabled={saving || switchingLanguage || draftConflict} icon={<Save className="h-3.5 w-3.5" />} />
+          <Button
+            label={status === 'PUBLISHED' ? 'Update Published' : 'Publish'}
+            onClick={() => { setError(''); setShowPublishReview(true) }}
+            variant="primary"
+            size="sm"
+            isDisabled={!canPublish || saving || switchingLanguage || draftConflict}
+            icon={<Send className="h-3.5 w-3.5" />}
+          />
+          {!canPublish && <span role="status" className="text-sm text-console-muted">An editor must publish this story.</span>}
+          <details className="sm:relative" onKeyDown={event => {
+            if (event.key === 'Escape') {
+              event.stopPropagation()
+              event.currentTarget.open = false
+              event.currentTarget.querySelector('summary')?.focus()
+            }
+          }} onClick={event => {
+            if ((event.target as Element).closest('button, a')) event.currentTarget.open = false
+          }}>
+            <summary ref={toolsSummaryRef} className="cursor-pointer rounded-inner px-2 py-1 text-sm text-console-muted">Tools</summary>
+            <div className="absolute inset-x-0 z-40 mt-2 flex flex-col items-stretch gap-1 rounded-element border border-console-line bg-console-panel p-2 shadow-astryx-mid sm:left-auto sm:w-60">
           {status === 'PUBLISHED' && (
             <Button
               label="Live Post"
@@ -648,8 +993,8 @@ export default function PostStudioPage() {
           <Button
             label="History"
             onClick={() => {
+              setLoadingRevisions(true)
               setShowRevisionsModal(true)
-              loadRevisions()
             }}
             variant="secondary"
             size="sm"
@@ -692,20 +1037,10 @@ export default function PostStudioPage() {
             icon={<Command className="h-3.5 w-3.5" />}
           />
 
-          <Button
-            label="Save Draft"
-            onClick={() => handleSaveVariant('DRAFT')}
-            variant="secondary"
-            size="sm"
-            isLoading={saving}
-            isDisabled={saving}
-            icon={saving ? undefined : <Save className="h-3.5 w-3.5" />}
-          />
-
           {status === 'SCHEDULED' && (
             <Button
               label="Revert to Draft"
-              onClick={() => handleSaveVariant('DRAFT')}
+              onClick={() => void saveWorkingDraft('DRAFT')}
               variant="secondary"
               size="sm"
               isLoading={saving}
@@ -715,21 +1050,14 @@ export default function PostStudioPage() {
             />
           )}
 
-          <Button
+          {status !== 'PUBLISHED' && <Button
             label={status === 'SCHEDULED' ? 'Reschedule' : 'Schedule'}
-            onClick={() => {
-              const d = new Date()
-              d.setHours(d.getHours() + 1)
-              d.setMinutes(0, 0, 0)
-              const isoLocal = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
-              setScheduleDateTime(isoLocal)
-              setShowScheduleModal(true)
-            }}
+            onClick={() => { setError(''); setShowPublishReview(true) }}
             variant="secondary"
             size="sm"
-            isDisabled={saving}
+            isDisabled={saving || !canPublish || switchingLanguage || draftConflict}
             icon={<Clock className="h-3.5 w-3.5" />}
-          />
+          />}
 
           <Button
             label="Publish checklist"
@@ -739,16 +1067,6 @@ export default function PostStudioPage() {
             icon={<CheckSquare className="size-4" strokeWidth={1.5} />}
             aria-expanded={showChecklistPopover}
             aria-controls="publish-checklist"
-          />
-
-          <Button
-            label={status === 'PUBLISHED' ? 'Update Published' : 'Publish'}
-            onClick={() => handleSaveVariant('PUBLISHED')}
-            variant="primary"
-            size="sm"
-            isLoading={saving}
-            isDisabled={saving}
-            icon={saving ? undefined : <Send className="h-3.5 w-3.5" />}
           />
 
           {status === 'PUBLISHED' && (
@@ -764,14 +1082,16 @@ export default function PostStudioPage() {
               tooltip="Send newsletter campaign to subscribers"
             />
           )}
+            </div>
+          </details>
         </div>
-      </Card>
+      </header>
 
       <section id="publish-checklist" hidden={!showChecklistPopover} aria-labelledby={showChecklistPopover ? 'publish-checklist-title' : undefined}>
         {showChecklistPopover && (
           <PublishChecklistPopover
             title={title}
-            slug={slug}
+            slug={slug || suggestedSlug}
             wordCount={wordCount}
             description={description}
             preview={contentPreview}
@@ -793,19 +1113,24 @@ export default function PostStudioPage() {
       {error && (
         <Banner status="error" title={error} container="section" />
       )}
+      {autoSaveError && <Banner status="error" title={autoSaveError} container="section" />}
+      {draftConflict && (
+        <Banner status="warning" title="Your edits are still in this browser. Review the saved version to continue." container="section"
+          endContent={<Button ref={compareTrigger} label="Compare versions" size="sm" variant="secondary" isLoading={checkingRecovery}
+            onClick={() => void openRecovery()} />} />
+      )}
       {message && (
         <Banner status="success" title={message} container="section" />
       )}
+      {recoveredDraft && <Banner status="info" title="Restored unsaved edits from this browser." container="section" />}
 
       {/* Language / Variant Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <SegmentedControl
           label="Post language"
           value={activeLang}
-          onChange={(languageCode) => {
-            const variant = post.variants.find((item) => item.languageCode === languageCode)
-            if (variant) selectVariant(variant)
-          }}
+          isDisabled={switchingLanguage || saving || restoringRevision || draftConflict}
+          onChange={languageCode => void switchLanguage(languageCode)}
           size="sm"
         >
           {post.variants.map((variant) => (
@@ -911,7 +1236,7 @@ export default function PostStudioPage() {
         )}
 
         {/* Unified Editor Card - Left/Right Side */}
-        <Card padding={0} className="flex-1 min-w-0 w-full overflow-hidden">
+        <section className="flex-1 min-w-0 w-full">
           {isSplitMode && (
             <div className="px-5 py-3 bg-zinc-900 text-white flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -926,35 +1251,26 @@ export default function PostStudioPage() {
               </span>
             </div>
           )}
-          {/* Post Header: Title & URL Slug integrated into the box */}
-          <div className="p-6 border-b border-zinc-100">
-            <input
-              type="text"
-              placeholder="Post Title..."
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              className="w-full bg-transparent text-2xl lg:text-3xl font-bold tracking-tight text-zinc-900 placeholder:text-zinc-300 focus:outline-none"
-            />
-
-            <div className="flex items-center gap-2 mt-4 pt-4 border-t border-zinc-100 text-xs">
-              <span className="font-mono text-zinc-400">/{slug}</span>
-              <input
-                type="text"
-                value={slug}
-                onChange={(e) => setSlug(e.target.value.toLowerCase())}
-                placeholder="post-slug"
-                className="flex-1 font-mono text-xs text-zinc-700 bg-transparent focus:outline-none focus:underline"
-              />
-            </div>
+          <div className="editor-writing-title mb-4">
+            <StoryTitle title={title} languageCode={activeLang} preview={editorMode === 'preview'} onChange={setTitle} />
           </div>
 
           {/* TipTap Rich Editor embedded inside the aligned container */}
           <TipTapEditor
-            key={activeLang}
+            key={`${activeLang}-${editorKey}`}
             content={contentHtml}
             embedded={true}
+            writingLayout
+            mode={editorMode}
+            onModeChange={setEditorMode}
+            onUseImageAsCover={url => { setFeaturedImageUrl(url); setMessage('Cover image selected for this draft.') }}
+            featuredImageUrl={featuredImageUrl}
+            previewDescription={description}
+            previewTags={publishTagNames}
+            previewReadingMinutes={readingMinutes}
             blogId={blogId}
             languageCode={activeLang}
+            publicPostUrl={getPublicUrl(slug || suggestedSlug)}
             onWordCountChange={(words, minutes) => {
               setWordCount(words)
               setReadingMinutes(minutes)
@@ -964,10 +1280,10 @@ export default function PostStudioPage() {
               setContentJson(json)
             }}
           />
-        </Card>
+        </section>
 
         {/* Post Settings Drawer - Right Side (Aligns Side-to-Side Flush) */}
-        <PostSettingsDrawer
+      <PostSettingsDrawer
           isOpen={showSettingsSidebar}
           onClose={() => setShowSettingsSidebar(false)}
           featuredImageUrl={featuredImageUrl}
@@ -978,15 +1294,25 @@ export default function PostStudioPage() {
           title={title}
           slug={slug}
           bodyHtml={contentHtml}
-          tagCount={post.tags.length}
+          tagCount={draftTagIds?.length ?? post.tags.length}
           seriesOrder={parseSeriesOrder(series.order)}
           counterpartTitle={counterpartVariant?.title}
           description={description}
           excerptPreview={contentPreview}
           seriesFields={{ blogId, postId, value: series, onChange: setSeries }}
           setDescription={setDescription}
+          editorialTools={<>
+            <AiTagPicker key={`${postId}:${activeLang}`} blogId={blogId} postId={postId}
+              draft={aiDraft} selected={draftTagIds ?? post.tags.map(tag => tag.id)} onApply={(ids, tags) => {
+                for (const tag of tags) tagsById.current.set(tag.id, tag)
+                setDraftTagIds(ids)
+              }} provider={aiStatus} canManageTags={!isAuthor} />
+            <WritingStylePanel key={`${blogId}:${activeLang}`} blogId={blogId} draft={aiDraft} provider={aiStatus} />
+          </>}
           handleGenerateSeo={handleGenerateSeo}
           generatingSeo={generatingSeo}
+          seoProviderNote={seoProviderNote}
+          seoUnavailable={seoUnavailable}
           seoSuggestions={activeSeoSuggestions}
           onDismissSeoSuggestions={() => setSeoSuggestions(null)}
           setTitle={setTitle}
@@ -995,6 +1321,7 @@ export default function PostStudioPage() {
           isPage={isPage}
           setIsPage={setIsPage}
           handleDeletePost={handleDeletePost}
+          canDelete={!isAuthor}
           onOpenSeoPreview={() => setShowSeoPreviewModal(true)}
           canonicalUrl={canonicalUrl}
           setCanonicalUrl={setCanonicalUrl}
@@ -1006,6 +1333,39 @@ export default function PostStudioPage() {
       </div>
 
       {/* Modals */}
+      {recoveryComparison && (
+        <StudioRecoveryDialog browserDraft={draftContent} languageCode={activeLang}
+          savedDraft={recoveryComparison.variant.studioDraft?.content ?? recoveryComparison.variant}
+          browserSettings={draftContent.postSettings}
+          savedSettings={{
+            ...studioPostSettings(recoveryComparison.post),
+            ...(recoveryComparison.variant.studioDraft?.content.postSettingsVersion === recoveryComparison.post.updatedAt
+              ? recoveryComparison.variant.studioDraft?.content.postSettings : undefined),
+          }}
+          onKeep={() => resolveRecovery(true)} onUseSaved={() => resolveRecovery(false)}
+          onClose={() => { setRecoveryComparison(null); requestAnimationFrame(() => compareTrigger.current?.focus()) }} />
+      )}
+      {showPublishReview && (
+        <PublishStoryDialog
+          title={title} slug={slug} suggestedSlug={suggestedSlug} language={activeLang}
+          featuredImageUrl={featuredImageUrl} tags={publishTagNames} busy={saving}
+          description={description}
+          tagOptions={tagCatalog}
+          selectedTagIds={draftTagIds ?? post.tags.map(tag => tag.id)}
+          scheduledAt={scheduledAt}
+          updating={status === 'PUBLISHED'} error={error}
+          onSlugChange={value => { setError(''); setSlug(value) }}
+          onDescriptionChange={setDescription}
+          onTagIdsChange={setDraftTagIds}
+          onFeaturedImageUrlChange={setFeaturedImageUrl}
+          onClose={() => setShowPublishReview(false)}
+          onPreview={() => { setShowPublishReview(false); setEditorMode('preview') }}
+          onSharePreview={() => { setShowPublishReview(false); setShowSeoPreviewModal(true) }}
+          onSettings={() => { setShowPublishReview(false); setShowSettingsSidebar(true) }}
+          onSchedule={status === 'PUBLISHED' ? undefined : scheduledAt => void saveWorkingDraft('SCHEDULED', scheduledAt)}
+          onConfirm={() => void saveWorkingDraft('PUBLISHED')}
+        />
+      )}
       <SeoPreviewModal
         isOpen={showSeoPreviewModal}
         onClose={() => setShowSeoPreviewModal(false)}
@@ -1029,6 +1389,8 @@ export default function PostStudioPage() {
         setCanonicalUrl={setCanonicalUrl}
         handleGenerateSeo={handleGenerateSeo}
         generatingSeo={generatingSeo}
+        seoProviderNote={seoProviderNote}
+        seoUnavailable={seoUnavailable}
       />
       <AddLanguageModal
         isOpen={showAddLangModal}
@@ -1041,13 +1403,21 @@ export default function PostStudioPage() {
 
       <AiTranslateModal
         isOpen={showAiTranslateModal}
-        onClose={() => setShowAiTranslateModal(false)}
+        onClose={() => {
+          setShowAiTranslateModal(false)
+          setTranslationPreview(null)
+          setTranslationError('')
+        }}
         activeLang={activeLang}
         aiStatus={aiStatus}
         targetAiLang={targetAiLang}
         setTargetAiLang={setTargetAiLang}
         translating={translating}
         onTranslate={handleAiTranslate}
+        preview={translationPreview}
+        onChangePreview={setTranslationPreview}
+        onSavePreview={handleSaveTranslation}
+        error={translationError}
         existingLanguages={post?.variants?.map((v) => v.languageCode) || []}
       />
 
@@ -1062,28 +1432,18 @@ export default function PostStudioPage() {
         onSend={handleSendNewsletter}
       />
 
-      <SchedulePostModal
-        isOpen={showScheduleModal}
-        onClose={() => setShowScheduleModal(false)}
-        scheduleDateTime={scheduleDateTime}
-        setScheduleDateTime={setScheduleDateTime}
-        onConfirm={() => {
-          const newIso = new Date(scheduleDateTime).toISOString()
-          setScheduledAt(newIso)
-          setShowScheduleModal(false)
-          handleSaveVariant('SCHEDULED', newIso)
-        }}
-      />
-
       <PostRevisionsModal
         isOpen={showRevisionsModal}
         onClose={() => setShowRevisionsModal(false)}
         activeLang={activeLang}
-        loadingRevisions={loadingRevisions}
-        revisions={revisions}
-        selectedRevision={selectedRevision}
+        loadingRevisions={loadingRevisions || revisionsLanguage !== activeLang}
+        loadError={revisionsLanguage === activeLang ? revisionError : ''}
+        onRetry={() => setRevisionAttempt(attempt => attempt + 1)}
+        revisions={revisionsLanguage === activeLang ? revisions : []}
+        selectedRevision={revisionsLanguage === activeLang ? selectedRevision : null}
         setSelectedRevision={setSelectedRevision}
         restoringRevision={restoringRevision}
+        currentDraft={draftContent}
         onRestore={handleRestoreRevision}
       />
 

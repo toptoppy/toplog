@@ -14,12 +14,12 @@ export default function ConsoleThemePicker() {
   const item = (id: ConsoleTheme) => ({
     id,
     label: <>{id === 'system' ? 'System' : CONSOLE_THEMES[id].label}{theme === id && <span className="sr-only"> (selected)</span>}</>,
-    endContent: theme === id ? <Check size={16} aria-hidden="true" /> : undefined,
+    endContent: theme === id ? <Check size={16} strokeWidth={1.5} aria-hidden="true" /> : undefined,
     hasCloseOnSelect: true,
     onClick: () => setTheme(id),
   })
   const items: DropdownMenuOption[] = [
-    { ...item('system'), icon: <Laptop size={16} aria-hidden="true" />, description: theme === 'system' ? `Using ${current}` : undefined },
+    { ...item('system'), icon: <Laptop size={16} strokeWidth={1.5} aria-hidden="true" />, description: theme === 'system' ? `Using ${current}` : undefined },
     { type: 'section', id: 'light', title: 'Light', items: standardPalettes.filter(id => !('dark' in CONSOLE_THEMES[id])).map(item) },
     { type: 'section', id: 'dark', title: 'Dark', items: standardPalettes.filter(id => 'dark' in CONSOLE_THEMES[id]).map(item) },
     { type: 'section', id: 'special', title: 'Special editions', items: palettes.filter(id => 'special' in CONSOLE_THEMES[id]).map(item) },
@@ -31,7 +31,7 @@ export default function ConsoleThemePicker() {
       placement="below"
       alignment="end"
       renderTrigger={(props) => (
-        <IconButton {...props} label={`Studio theme: ${current}`} variant="ghost" icon={<Palette size={16} aria-hidden="true" />} />
+        <IconButton {...props} label={`Studio theme: ${current}`} variant="ghost" icon={<Palette size={16} strokeWidth={1.5} aria-hidden="true" />} />
       )}
     />
   )

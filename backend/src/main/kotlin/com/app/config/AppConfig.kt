@@ -17,7 +17,10 @@ data class AppConfig(
     val aiApiKey: String?,
     val aiBaseUrl: String,
     val aiModel: String,
-    val supportedLanguages: List<String> = listOf("en", "th")
+    val supportedLanguages: List<String> = listOf("en", "th"),
+    val aiEditorialEnabled: Boolean = false,
+    val aiEditorialBlogIds: Set<Long>? = null,
+    val aiWritingStyleEnabled: Boolean = false
 ) {
     companion object {
         fun fromApplicationConfig(config: ApplicationConfig): AppConfig {
@@ -44,7 +47,14 @@ data class AppConfig(
                 aiApiKey = resolvedApiKey,
                 aiBaseUrl = resolvedBaseUrl,
                 aiModel = resolvedModel,
-                supportedLanguages = supportedLanguages
+                supportedLanguages = supportedLanguages,
+                aiEditorialEnabled = (config.tryGetString("ai.editorialEnabled")
+                    ?: System.getenv("AI_EDITORIAL_ENABLED"))?.toBooleanStrictOrNull() ?: false,
+                aiEditorialBlogIds = (config.tryGetString("ai.editorialBlogIds")
+                    ?: System.getenv("AI_EDITORIAL_BLOG_IDS"))
+                    ?.split(",")?.mapNotNull { it.trim().toLongOrNull() }?.toSet(),
+                aiWritingStyleEnabled = (config.tryGetString("ai.writingStyleEnabled")
+                    ?: System.getenv("AI_WRITING_STYLE_ENABLED"))?.toBooleanStrictOrNull() ?: false
             )
         }
 

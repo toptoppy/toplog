@@ -1,298 +1,302 @@
 'use client'
 
-import React, { useState, useEffect, useRef } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { api } from '@/lib/api'
-import { MediaItem } from '@/lib/types'
-import {
-  Upload,
-  Search,
-  Image as ImageIcon,
-  Check,
-  Copy,
-  Plus,
-  RefreshCw,
-  FolderOpen,
-} from 'lucide-react'
-import { Banner } from '@astryxdesign/core/Banner'
+import type { MediaItem } from '@/lib/types'
+import { Copy, Image, Link, Upload } from 'lucide-react'
 import { Button } from '@astryxdesign/core/Button'
 import { Drawer, DrawerHeader } from '@astryxdesign/core/Drawer'
 import { IconButton } from '@astryxdesign/core/IconButton'
-import { Spinner } from '@astryxdesign/core/Spinner'
 import { TextInput } from '@astryxdesign/core/TextInput'
+import { imageDestination } from './editor-actions'
+import { isImageFile, uploadEditorImage } from './image-upload'
 
 interface MediaVaultDrawerProps {
   isOpen: boolean
   onClose: () => void
   blogId?: number
-  onInsertImage: (url: string, alt: string) => void
+  thai?: boolean
+  onInsertImage: (url: string, alt: string, caption?: string) => boolean | void
 }
 
-function formatBytes(bytes: number, decimals = 1) {
-  if (bytes === 0) return '0 B'
-  const k = 1024
-  const dm = decimals < 0 ? 0 : decimals
-  const sizes = ['B', 'KB', 'MB', 'GB']
-  const i = Math.floor(Math.log(bytes) / Math.log(k))
-  return `${parseFloat((bytes / Math.pow(k, i)).toFixed(dm))} ${sizes[i]}`
+type Choice =
+  | { type: 'asset'; item: MediaItem }
+  | { type: 'file'; file: File }
+  | { type: 'url' }
+
+export default function MediaVaultDrawer({ isOpen, ...props }: MediaVaultDrawerProps) {
+  if (!isOpen) return null
+  return <ImagePicker {...props} />
 }
 
-function isImage(filename: string) {
-  const ext = filename.substring(filename.lastIndexOf('.')).toLowerCase()
-  return ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.svg', '.ico', '.avif'].includes(ext)
-}
-
-export default function MediaVaultDrawer({
-  isOpen,
-  onClose,
-  blogId,
-  onInsertImage,
-}: MediaVaultDrawerProps) {
+function ImagePicker({ onClose, blogId, thai, onInsertImage }: Omit<MediaVaultDrawerProps, 'isOpen'>) {
   const [items, setItems] = useState<MediaItem[]>([])
-  const [loading, setLoading] = useState(false)
-  const [uploading, setUploading] = useState(false)
-  const [searchQuery, setSearchQuery] = useState('')
-  const [isDragging, setIsDragging] = useState(false)
-  const [copiedId, setCopiedId] = useState<string | null>(null)
+  const [loading, setLoading] = useState(Boolean(blogId))
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [reload, setReload] = useState(0)
+  const [query, setQuery] = useState('')
+  const [choice, setChoice] = useState<Choice>()
+  const [url, setUrl] = useState('')
+  const [alt, setAlt] = useState('')
+  const [caption, setCaption] = useState('')
+  const [decorative, setDecorative] = useState(false)
   const [error, setError] = useState('')
-
-  const fileInputRef = useRef<HTMLInputElement>(null)
-
-  const loadMedia = async () => {
-    if (!blogId) return
-    setLoading(true)
-    setError('')
-    try {
-      const data = await api.media.list(blogId)
-      setItems(data.filter((item) => isImage(item.filename)))
-    } catch (err: any) {
-      setError(err.message || 'Failed to load media items')
-    } finally {
-      setLoading(false)
-    }
-  }
+  const [invalid, setInvalid] = useState<'url' | 'alt'>()
+  const [uploading, setUploading] = useState(false)
+  const [copied, setCopied] = useState('')
+  const fileInput = useRef<HTMLInputElement>(null)
+  const search = useRef<HTMLInputElement>(null)
+  const urlInput = useRef<HTMLInputElement>(null)
+  const altInput = useRef<HTMLInputElement>(null)
+  const alive = useRef(false)
+  const submitting = useRef(false)
+  const uploadedUrl = useRef<string>(undefined)
+  const selectedAsset = useRef<HTMLElement | null>(null)
+  const errorId = useId()
 
   useEffect(() => {
-    if (isOpen && blogId) {
-      loadMedia()
-    }
-  }, [isOpen, blogId])
+    alive.current = true
+    return () => { alive.current = false }
+  }, [])
 
-  const handleUploadFile = async (file: File) => {
+  useEffect(() => {
     if (!blogId) return
-    setUploading(true)
+    const frame = requestAnimationFrame(() => search.current?.focus({ preventScroll: true }))
+    return () => cancelAnimationFrame(frame)
+  }, [blogId])
+
+  useEffect(() => {
+    if (!blogId) return
+    let current = true
+    setLoading(true)
+    setLoadFailed(false)
+    api.media.list(blogId).then(
+      data => { if (current) setItems(data.filter(item => isImageFile(item.filename, item.contentType))) },
+      () => { if (current) setLoadFailed(true) },
+    ).finally(() => { if (current) setLoading(false) })
+    return () => { current = false }
+  }, [blogId, reload])
+
+  useEffect(() => {
+    if (choice) (choice.type === 'url' ? urlInput : altInput).current?.focus()
+  }, [choice])
+
+  const choose = (next: Choice) => {
+    if (submitting.current) return
+    setChoice(next)
+    setUrl('')
+    setAlt('')
+    setCaption('')
+    setDecorative(false)
     setError('')
+    setInvalid(undefined)
+    uploadedUrl.current = undefined
+  }
+
+  const chooseFile = (file?: File) => {
+    if (!file) return
+    if (!isImageFile(file.name, file.type)) {
+      setError(thai ? 'เลือกไฟล์รูปภาพ' : 'Choose an image file.')
+      return
+    }
+    choose({ type: 'file', file })
+  }
+
+  const submit = async () => {
+    if (!choice || submitting.current) return
+    const destination = choice.type === 'url' ? imageDestination(url) : undefined
+    if (choice.type === 'url' && !destination) {
+      setInvalid('url')
+      setError(thai ? 'ใส่ URL รูปที่ขึ้นต้นด้วย https:// หรือ http://' : 'Enter an image URL beginning with https:// or http://.')
+      urlInput.current?.focus()
+      return
+    }
+    if (!decorative && !alt.trim()) {
+      setInvalid('alt')
+      setError(thai ? 'ใส่คำอธิบายรูป หรือระบุว่าเป็นรูปตกแต่ง' : 'Describe the image or mark it as decorative.')
+      altInput.current?.focus()
+      return
+    }
+
+    submitting.current = true
+    setError('')
+    setInvalid(undefined)
     try {
-      const uploaded = await api.media.upload(blogId, file)
-      // Auto-insert newly uploaded file into post!
-      onInsertImage(uploaded.url, file.name)
-      await loadMedia()
-      onClose()
-    } catch (err: any) {
-      setError(err.message || 'Image upload failed')
+      let src = destination
+      if (choice.type === 'asset') src = choice.item.url
+      if (choice.type === 'file') {
+        setUploading(true)
+        uploadedUrl.current ??= await uploadEditorImage(choice.file, blogId)
+        src = uploadedUrl.current
+      }
+      if (!alive.current || !src) return
+      const description = decorative ? '' : alt.trim()
+      const imageCaption = caption.trim()
+      const inserted = imageCaption ? onInsertImage(src, description, imageCaption) : onInsertImage(src, description)
+      if (inserted === false) {
+        setError(thai ? 'แทรกรูปที่ตำแหน่งเดิมไม่ได้' : 'Could not insert the image at the original position.')
+      } else {
+        onClose()
+      }
+    } catch (error) {
+      if (alive.current) setError(error instanceof Error ? error.message : 'Could not upload the image. Try again.')
     } finally {
-      setUploading(false)
+      submitting.current = false
+      if (alive.current) setUploading(false)
     }
   }
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (file) {
-      handleUploadFile(file)
-    }
-    if (fileInputRef.current) {
-      fileInputRef.current.value = ''
-    }
-  }
-
-  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
-    e.preventDefault()
-    setIsDragging(false)
-    const file = e.dataTransfer.files?.[0]
-    if (file) {
-      handleUploadFile(file)
-    }
-  }
-
-  const copyMarkdown = (item: MediaItem) => {
-    const md = `![${item.filename}](${item.url})`
-    navigator.clipboard.writeText(md)
-    setCopiedId(item.filename)
-    setTimeout(() => setCopiedId(null), 2000)
-  }
-
-  const filteredItems = items.filter((item) =>
-    item.filename.toLowerCase().includes(searchQuery.toLowerCase().trim())
-  )
-
-  if (!isOpen) return null
+  const matching = items.filter(item => item.filename.toLowerCase().includes(query.trim().toLowerCase()))
 
   return (
-    <Drawer
-      isOpen={isOpen}
-      onOpenChange={(open) => !open && onClose()}
-      label="Media Vault"
-      side="end"
-      width={448}
-    >
-      <DrawerHeader
-        title="Media Vault"
-        subtitle={`${items.length} assets in library`}
-        onOpenChange={onClose}
-        startContent={
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-zinc-100 text-zinc-800">
-            <FolderOpen className="h-4 w-4" />
-          </div>
-        }
-        endContent={
-          <IconButton
-            label="Refresh Vault"
-            variant="secondary"
-            size="sm"
-            isDisabled={loading}
-            icon={<RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />}
-            onClick={loadMedia}
-          />
-        }
+    <Drawer isOpen onOpenChange={open => { if (!open) onClose() }} label={thai ? 'แทรกรูป' : 'Insert image'} side="end" width={448}>
+      <DrawerHeader title={thai ? 'แทรกรูป' : 'Insert image'} subtitle={blogId ? 'Media Vault' : undefined} onOpenChange={onClose} />
+      <input
+        type="file"
+        ref={fileInput}
+        accept="image/*"
+        hidden
+        onChange={event => {
+          chooseFile(event.target.files?.[0])
+          event.target.value = ''
+        }}
       />
-
-      {/* Quick Dropzone & Upload Banner */}
-      <div className="px-1 pb-4">
-        <input
-          type="file"
-          ref={fileInputRef}
-          accept="image/*"
-          onChange={handleFileChange}
-          className="hidden"
-        />
-        <div
-          onDragOver={(e) => {
-            e.preventDefault()
-            setIsDragging(true)
-          }}
-          onDragLeave={() => setIsDragging(false)}
-          onDrop={handleDrop}
-          onClick={() => fileInputRef.current?.click()}
-          className={`flex flex-col items-center justify-center rounded-element border-2 border-dashed p-4 text-center cursor-pointer transition ${
-            isDragging
-              ? 'border-blue-500 bg-blue-50/60'
-              : 'border-zinc-200 bg-white hover:border-zinc-300 hover:bg-zinc-50'
-          }`}
-        >
-          {uploading ? (
-            <div className="flex items-center gap-2 text-xs font-semibold text-blue-600">
-              <Spinner size="sm" aria-label="Uploading to vault" />
-              <span>Uploading to Vault...</span>
-            </div>
+      {choice ? (
+        <form className="space-y-4" noValidate onSubmit={event => { event.preventDefault(); void submit() }}>
+          {choice.type === 'url' ? (
+            <TextInput
+              ref={urlInput}
+              label={thai ? 'URL รูป' : 'Image URL'}
+              value={url}
+              inputMode="url"
+              isRequired
+              width="100%"
+              placeholder="https://example.com/image.jpg"
+              status={invalid === 'url' ? { type: 'error' } : undefined}
+              aria-describedby={invalid === 'url' ? errorId : undefined}
+              onChange={value => { setUrl(value); setError(''); setInvalid(undefined) }}
+            />
           ) : (
-            <>
-              <Upload className="h-5 w-5 text-zinc-400 mb-1" />
-              <span className="text-xs font-semibold text-zinc-700">
-                Click to upload or drag & drop
-              </span>
-              <span className="text-[10px] text-zinc-400 font-mono mt-0.5">
-                PNG, JPG, WebP, GIF, SVG
-              </span>
-            </>
+            <p className="break-all text-sm text-console-muted">{choice.type === 'asset' ? choice.item.filename : choice.file.name}</p>
+          )}
+          <TextInput
+            ref={altInput}
+            label={thai ? 'คำอธิบายรูป (alt text)' : 'Image description (alt text)'}
+            value={alt}
+            isRequired={!decorative}
+            isDisabled={decorative || uploading}
+            width="100%"
+            status={invalid === 'alt' ? { type: 'error' } : undefined}
+            aria-describedby={invalid === 'alt' ? errorId : undefined}
+            onChange={value => { setAlt(value); setError(''); setInvalid(undefined) }}
+          />
+          <label className="flex items-center gap-2 text-sm text-console-ink">
+            <input type="checkbox" checked={decorative} disabled={uploading} onChange={event => {
+              setDecorative(event.target.checked)
+              setError('')
+              setInvalid(undefined)
+            }} />
+            {thai ? 'รูปตกแต่ง' : 'Decorative image'}
+          </label>
+          <TextInput
+            label={thai ? 'คำบรรยายใต้ภาพ (ไม่บังคับ)' : 'Caption (optional)'}
+            placeholder={thai ? 'เพิ่มรายละเอียดหรือเครดิตภาพ' : 'Add context or an image credit'}
+            width="100%"
+            value={caption}
+            isDisabled={uploading}
+            onChange={setCaption}
+          />
+          {error && <p id={errorId} role="alert" className="text-sm text-console-ink">{error}</p>}
+          {uploading && <p role="status" className="text-sm text-console-muted">{thai ? 'กำลังอัปโหลด…' : 'Uploading image…'}</p>}
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button label={thai ? 'เลือกใหม่' : 'Choose another'} variant="ghost" isDisabled={uploading} onClick={() => {
+              setChoice(undefined)
+              setError('')
+              requestAnimationFrame(() => (selectedAsset.current?.isConnected ? selectedAsset.current : search.current)?.focus())
+            }} />
+            <Button label={thai ? 'แทรกรูป' : 'Insert image'} variant="primary" type="submit" isDisabled={uploading} />
+          </div>
+        </form>
+      ) : (
+        <div
+          className="min-h-0 space-y-4 overflow-y-auto p-1"
+          onDragOver={event => event.preventDefault()}
+          onDrop={event => { event.preventDefault(); chooseFile(event.dataTransfer.files[0]) }}
+        >
+          {blogId && (
+            <TextInput
+              ref={search}
+              type="search"
+              label={thai ? 'ค้นรูปใน Media Vault' : 'Search images in Media Vault'}
+              placeholder={thai ? 'ค้นจากชื่อไฟล์…' : 'Search by filename…'}
+              value={query}
+              onChange={setQuery}
+              hasAutoFocus
+              width="100%"
+            />
+          )}
+          <div className="flex flex-wrap gap-2">
+            <Button label={thai ? 'อัปโหลด' : 'Upload'} variant="secondary" icon={<Upload size={16} aria-hidden="true" />} onClick={() => {
+              selectedAsset.current = document.activeElement as HTMLElement
+              fileInput.current?.click()
+            }} />
+            <Button label={thai ? 'ใช้ URL' : 'Use URL'} variant="ghost" icon={<Link size={16} aria-hidden="true" />} onClick={() => {
+              selectedAsset.current = document.activeElement as HTMLElement
+              choose({ type: 'url' })
+            }} />
+          </div>
+          {error && <p role="alert" className="text-sm text-console-ink">{error}</p>}
+          {blogId && (
+            <section aria-label={thai ? 'รูปในคลัง' : 'Library images'} aria-busy={loading}>
+              {loading ? (
+                <p role="status" className="text-sm text-console-muted">{thai ? 'กำลังโหลดรูป…' : 'Loading images…'}</p>
+              ) : loadFailed ? (
+                <div className="space-y-2">
+                  <p role="alert" className="text-sm text-console-ink">{thai ? 'โหลดรูปในคลังไม่ได้' : 'Could not load the image library.'}</p>
+                  <Button label={thai ? 'ลองอีกครั้ง' : 'Retry'} variant="secondary" size="sm" onClick={() => setReload(value => value + 1)} />
+                </div>
+              ) : matching.length === 0 ? (
+                <p role="status" className="flex items-start gap-2 text-sm text-console-muted">
+                  <Image size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                  {query.trim()
+                    ? (thai ? 'ไม่พบรูปที่ตรงกับคำค้น' : 'No images match your search.')
+                    : (thai ? 'คลังยังไม่มีรูป อัปโหลดรูปเพื่อเริ่มใช้งาน' : 'No images in the library yet. Upload an image to get started.')}
+                </p>
+              ) : (
+                <>
+                  <h3 className="mb-2 text-sm font-medium text-console-ink">
+                    {query.trim() ? (thai ? 'ผลการค้นหา' : 'Search results') : (thai ? 'รูปล่าสุด' : 'Recent images')}
+                  </h3>
+                  <ul className="grid grid-cols-2 gap-3">
+                    {matching.map(item => (
+                      <li key={item.filename} className="min-w-0 overflow-hidden rounded-element border border-console-line">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={item.url} alt="" loading="lazy" className="aspect-[4/3] w-full bg-console-paper object-cover" />
+                        <p className="break-all px-2 pt-2 text-sm text-console-ink">{item.filename}</p>
+                        <div className="flex flex-wrap gap-1 p-2">
+                          <Button label={thai ? 'เลือกรูป' : 'Select'} aria-label={`${thai ? 'เลือก' : 'Select'} ${item.filename}`} size="sm" variant="secondary" onClick={() => {
+                            selectedAsset.current = document.activeElement as HTMLElement
+                            choose({ type: 'asset', item })
+                          }} />
+                          <IconButton label={thai ? 'คัดลอก Markdown' : 'Copy Markdown'} variant="ghost" size="sm" icon={<Copy size={16} aria-hidden="true" />} onClick={async () => {
+                            try {
+                              await navigator.clipboard.writeText(`![${item.filename}](${item.url})`)
+                              if (alive.current) setCopied(item.filename)
+                            } catch {
+                              if (alive.current) setError(thai ? 'คัดลอกไม่ได้' : 'Could not copy the image Markdown.')
+                            }
+                          }} />
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                  <p role="status" className="sr-only">{copied && `${thai ? 'คัดลอกแล้ว' : 'Copied'} ${copied}`}</p>
+                </>
+              )}
+            </section>
           )}
         </div>
-      </div>
-
-      {/* Search Box */}
-      <div className="px-1 pb-2">
-        <TextInput
-          type="search"
-          isLabelHidden
-          label="Search assets"
-          value={searchQuery}
-          onChange={setSearchQuery}
-          placeholder="Search assets by filename..."
-          htmlName="mediaVaultSearch"
-        />
-      </div>
-
-      {error && (
-        <Banner
-          status="error"
-          title={error}
-          container="section"
-        />
       )}
-
-      {/* Asset Grid List */}
-      <div className="flex-1 overflow-y-auto py-4">
-        {loading ? (
-          <div className="flex flex-col items-center justify-center h-48 gap-2 text-zinc-400 text-xs">
-            <Spinner size="md" aria-label="Loading media vault" />
-            <span>Loading media vault...</span>
-          </div>
-        ) : filteredItems.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-48 text-center p-6 text-zinc-400 text-xs">
-            <ImageIcon className="h-8 w-8 stroke-1 text-zinc-300 mb-2" />
-            <p className="font-semibold text-zinc-600">No assets found</p>
-            <p className="text-[11px] text-zinc-400 mt-1">
-              Upload an image above to get started
-            </p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 gap-3">
-            {filteredItems.map((item) => {
-              const isCopied = copiedId === item.filename
-              return (
-                <div
-                  key={item.filename}
-                  className="group relative flex flex-col rounded-element border border-zinc-200 bg-white overflow-hidden shadow-astryx-low hover:border-zinc-300 hover:shadow-astryx-mid transition"
-                >
-                  {/* Image Thumbnail */}
-                  <div className="relative aspect-4/3 w-full bg-zinc-100 overflow-hidden">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={item.url}
-                      alt={item.filename}
-                      className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-                      loading="lazy"
-                    />
-
-                    {/* Hover Overlay Actions */}
-                    <div className="absolute inset-0 bg-zinc-900/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 p-2">
-                      <Button
-                        label="Insert"
-                        size="sm"
-                        icon={<Plus className="h-3 w-3" />}
-                        onClick={() => {
-                          onInsertImage(item.url, item.filename)
-                          onClose()
-                        }}
-                      />
-                      <IconButton
-                        label="Copy Markdown tag"
-                        size="sm"
-                        icon={
-                          isCopied ? (
-                            <Check className="h-3 w-3 text-emerald-400" />
-                          ) : (
-                            <Copy className="h-3 w-3" />
-                          )
-                        }
-                        onClick={() => copyMarkdown(item)}
-                      />
-                    </div>
-                  </div>
-
-                  {/* File Info */}
-                  <div className="p-2.5">
-                    <p className="text-xs font-medium text-zinc-800 truncate" title={item.filename}>
-                      {item.filename}
-                    </p>
-                    <div className="flex items-center justify-between text-[10px] text-zinc-400 font-mono mt-0.5">
-                      <span>{formatBytes(item.sizeBytes)}</span>
-                    </div>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        )}
-      </div>
     </Drawer>
   )
 }

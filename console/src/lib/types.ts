@@ -22,6 +22,7 @@ export interface Blog {
   subdomain: string
   customDomain: string | null
   publicBaseDomain?: string | null
+  memberRole?: BlogRole | null
   title: string
   description: string | null
   defaultLanguage: string
@@ -104,6 +105,31 @@ export interface PostVariant {
   updatedAt: string
   readingTimeMinutes?: number
   wordCount?: number
+  studioDraft?: StudioDraft | null
+  postSettingsVersion?: string | null
+}
+
+export interface StudioVersion {
+  updatedAt: string
+  draftRevision?: string | null
+}
+
+export interface StudioDraftContent {
+  title: string
+  slug: string
+  description: string
+  contentJson: string
+  contentHtml: string
+  postSettings?: UpdatePostBaseInput
+  postSettingsVersion?: string | null
+  scheduledAt?: string | null
+  publishedAt?: string | null
+}
+
+export interface StudioDraft {
+  revision: string
+  savedAt: string
+  content: StudioDraftContent
 }
 
 export interface PostSeriesFields {
@@ -123,6 +149,7 @@ export interface Post extends PostSeriesFields {
   updatedAt: string
   variants: PostVariant[]
   tags: Tag[]
+  createdByUserId?: number | null
 }
 
 export interface PostVariantSummary {
@@ -163,6 +190,7 @@ export interface CreatePostInput extends PostSeriesFields {
   status?: PostStatus
   scheduledAt?: string | null
   publishedAt?: string | null
+  studioDraftKey?: string
 }
 
 export interface UpdatePostBaseInput extends PostSeriesFields {
@@ -182,6 +210,10 @@ export interface UpdateVariantInput {
   status?: PostStatus
   scheduledAt?: string | null
   publishedAt?: string | null
+  studioVersion?: StudioVersion
+  studioAutosave?: boolean
+  postSettings?: UpdatePostBaseInput
+  postSettingsVersion?: string | null
 }
 
 export interface PublicPostListItem {
@@ -391,9 +423,12 @@ export interface PostRevision {
   createdByName?: string | null
   createdAt: string
   wordCount: number
+  studioContent?: StudioDraftContent | null
 }
 
 export interface AiStatus {
+  editorialEnabled?: boolean
+  writingStyleEnabled?: boolean
   configured: boolean
   provider: string
   baseUrl: string

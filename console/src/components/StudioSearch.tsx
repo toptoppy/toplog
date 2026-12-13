@@ -29,7 +29,7 @@ export default function StudioSearch({ blogId, destinations }: { blogId: number;
 
   useEffect(() => {
     const shortcut = (event: globalThis.KeyboardEvent) => {
-      if (event.repeat || event.isComposing || event.altKey || event.shiftKey ||
+      if (event.defaultPrevented || event.repeat || event.isComposing || event.keyCode === 229 || event.altKey || event.shiftKey ||
           !(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k') return
       if (!open && document.querySelector('dialog[open]')) return
       event.preventDefault()
@@ -83,7 +83,7 @@ export default function StudioSearch({ blogId, destinations }: { blogId: number;
         tooltip="Search Studio (⌘K / Ctrl+K)"
         aria-keyshortcuts="Meta+K Control+K"
         variant="ghost"
-        icon={<Search size={16} aria-hidden="true" />}
+        icon={<Search size={16} className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />}
         onClick={() => changeOpen(true)}
       />
       <Dialog isOpen={open} onOpenChange={changeOpen} purpose="info" width={544}>
@@ -117,7 +117,7 @@ export default function StudioSearch({ blogId, destinations }: { blogId: number;
                   <h3 className="px-3 text-xs font-medium text-console-muted">Posts</h3>
                   {posts.map(post => (
                     <Link key={post.id} href={`/blogs/${blogId}/posts/${post.id}?lang=${encodeURIComponent(post.language)}`} className={row} onClick={() => changeOpen(false)}>
-                      <FileText size={16} className="shrink-0 text-console-muted" aria-hidden="true" />
+                      <FileText size={16} strokeWidth={1.5} className="h-4 w-4 shrink-0 text-console-muted" aria-hidden="true" />
                       <span className="min-w-0 flex-1 break-words">{post.title}</span>
                       <span className="shrink-0 text-xs text-console-muted">{post.language.toUpperCase()} · {post.status.toLowerCase()}</span>
                     </Link>

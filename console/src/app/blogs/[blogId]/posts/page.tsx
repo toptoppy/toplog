@@ -9,6 +9,8 @@ import { Blog, PostListItem } from '@/lib/types'
 import { getLanguageOption, SUPPORTED_LANGUAGES } from '@/lib/constants'
 import { isThaiLanguage, thaiBodyCharacterCount } from '@/lib/thai-publishing'
 import BulkActionsBar from '@/components/posts/BulkActionsBar'
+import ScheduledSlugConflictNotice from '@/components/posts/ScheduledSlugConflictNotice'
+import { findScheduledSlugConflicts } from '@/lib/scheduled-slug-conflicts'
 import {
   Plus,
   Trash2,
@@ -50,6 +52,7 @@ export default function PostsListPage() {
   const [selectedIds, setSelectedIds] = useState<number[]>([])
   const [isBatchProcessing, setIsBatchProcessing] = useState(false)
   const [batchMessage, setBatchMessage] = useState<string | null>(null)
+  const [batchResult, setBatchResult] = useState<{ title: string; status: 'success' | 'warning' } | null>(null)
   const [lastSelectedIndex, setLastSelectedIndex] = useState<number | null>(null)
   const selectAllCheckboxRef = useRef<HTMLInputElement>(null)
 
@@ -185,14 +188,12 @@ export default function PostsListPage() {
   const handleBulkStatusChange = async (status: 'PUBLISHED' | 'DRAFT') => {
     setIsBatchProcessing(true)
     setBatchMessage(`Setting ${selectedIds.length} posts to ${status}...`)
+    setBatchResult(null)
     try {
-      const targetPosts = posts.filter(
-        (p) => selectedIds.includes(p.id) && p.variant
-      )
-      await Promise.allSettled(
-        targetPosts.map((p) => {
-          if (!p.variant) return Promise.resolve()
-          return api.posts.updateVariant(blogId, p.id, p.variant.languageCode, {
+      const targetPosts = posts.filter(p => selectedIds.includes(p.id))
+      const outcomes = await Promise.allSettled(targetPosts.map(p => {
+        if (!p.variant) return Promise.reject(new Error('No language variant is available.'))
+        return api.posts.updateVariant(blogId, p.id, p.variant.languageCode, {
             title: p.variant.title,
             slug: p.variant.slug,
             description: p.variant.description || undefined,
@@ -200,9 +201,19 @@ export default function PostsListPage() {
             contentHtml: p.variant.contentHtml,
             status,
           })
-        })
-      )
-      setSelectedIds([])
+      }))
+      const failures = outcomes.flatMap((outcome, index) => outcome.status === 'rejected'
+        ? [{ id: targetPosts[index].id, title: targetPosts[index].variant?.title || 'Untitled post',
+            reason: outcome.reason instanceof Error ? outcome.reason.message : 'The update failed.' }]
+        : [])
+      const succeeded = outcomes.length - failures.length
+      setSelectedIds(failures.map(failure => failure.id))
+      setBatchResult({
+        status: failures.length ? 'warning' : 'success',
+        title: failures.length
+          ? `${status === 'PUBLISHED' ? 'Published' : 'Updated'} ${succeeded} of ${outcomes.length}. Failed: ${failures.map(({ title, reason }) => `${title}: ${reason}`).join(' · ')}`
+          : `${status === 'PUBLISHED' ? 'Published' : 'Updated'} ${succeeded} ${succeeded === 1 ? 'post' : 'posts'}.`,
+      })
       await fetchPosts()
     } catch (err: any) {
       alert(err.message || 'Bulk status update failed')
@@ -337,6 +348,7 @@ export default function PostsListPage() {
     translationStats.total > 0
       ? Math.round((translationStats.fullyTranslated / translationStats.total) * 100)
       : 100
+  const scheduledSlugConflicts = findScheduledSlugConflicts(posts)
 
   return (
     <div className="w-full space-y-6 px-4 py-6 sm:px-8">
@@ -397,6 +409,17 @@ export default function PostsListPage() {
           dismissLabel="Dismiss scheduler message"
         />
       )}
+      {batchResult && (
+        <Banner
+          status={batchResult.status}
+          title={batchResult.title}
+          container="section"
+          isDismissable
+          onDismiss={() => setBatchResult(null)}
+          dismissLabel="Dismiss bulk update result"
+        />
+      )}
+      <ScheduledSlugConflictNotice blogId={blogId} conflicts={scheduledSlugConflicts} />
 
       {/* Bilingual Translation Progress Widget */}
       <Card padding={4} className="flex flex-col justify-between gap-4 text-sm xl:flex-row xl:items-center">

@@ -40,8 +40,11 @@ interface PostSettingsDrawerProps {
   excerptPreview: PostContentPreviewState
   seriesFields?: React.ComponentProps<typeof PostSeriesFields>
   setDescription: (desc: string) => void
+  editorialTools?: React.ReactNode
   handleGenerateSeo: () => void
   generatingSeo: boolean
+  seoProviderNote?: string
+  seoUnavailable?: boolean
   seoSuggestions: {
     titles?: string[]
     metaDescription?: string
@@ -54,6 +57,7 @@ interface PostSettingsDrawerProps {
   isPage: boolean
   setIsPage: (page: boolean) => void
   handleDeletePost: () => void
+  canDelete?: boolean
   onOpenSeoPreview?: () => void
   canonicalUrl?: string
   setCanonicalUrl?: (url: string) => void
@@ -81,8 +85,11 @@ export default function PostSettingsDrawer({
   excerptPreview,
   seriesFields,
   setDescription,
+  editorialTools,
   handleGenerateSeo,
   generatingSeo,
+  seoProviderNote,
+  seoUnavailable = false,
   seoSuggestions,
   onDismissSeoSuggestions,
   setTitle,
@@ -91,6 +98,7 @@ export default function PostSettingsDrawer({
   isPage,
   setIsPage,
   handleDeletePost,
+  canDelete = true,
   onOpenSeoPreview,
   canonicalUrl = '',
   setCanonicalUrl,
@@ -132,6 +140,7 @@ export default function PostSettingsDrawer({
           counterpartTitle={counterpartTitle}
         />
       )}
+      {editorialTools}
 
       {/* SEO & Social Card Preview Trigger */}
       {onOpenSeoPreview && (
@@ -140,16 +149,16 @@ export default function PostSettingsDrawer({
           onClick={onOpenSeoPreview}
           className="w-full flex items-center justify-between p-3 rounded-element border border-neutral-200 bg-neutral-50/80 hover:bg-neutral-100 text-neutral-900 transition group text-left shadow-astryx-low"
         >
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             <div className="flex h-7 w-7 items-center justify-center rounded-inner bg-neutral-900 text-white shadow-astryx-low">
               <Globe className="h-4 w-4" />
             </div>
             <div>
-              <div className="text-xs font-semibold leading-tight">SEO & Social Preview</div>
-              <div className="text-[10px] text-neutral-500">Google, Twitter & Facebook cards</div>
+              <div className="text-sm font-semibold leading-tight">SEO & social preview</div>
+              <div className="text-sm text-neutral-600">Google, Twitter & Facebook cards</div>
             </div>
           </div>
-          <span className="text-[10px] font-semibold text-neutral-700 bg-white border border-neutral-200 px-2 py-0.5 rounded-inner group-hover:bg-neutral-900 group-hover:text-white transition">
+          <span className="rounded-inner border border-neutral-200 bg-white px-2 py-1 text-sm font-semibold text-neutral-700 transition group-hover:bg-neutral-900 group-hover:text-white">
             Preview
           </span>
         </button>
@@ -207,9 +216,9 @@ export default function PostSettingsDrawer({
 
       {/* Meta Description / Excerpt */}
       <div>
-        <div className="flex items-center justify-between mb-1.5">
-          <label className="block text-[11px] font-mono font-medium uppercase tracking-wider text-neutral-500">
-            Meta Description ({activeLang.toUpperCase()})
+        <div className="mb-2 flex items-center justify-between">
+          <label className="block text-sm font-medium text-console-ink">
+            Meta description ({activeLang.toUpperCase()})
           </label>
           <div className="flex items-center gap-2">
             <Button
@@ -217,14 +226,15 @@ export default function PostSettingsDrawer({
               variant="ghost"
               size="sm"
               icon={<Sparkles className="h-3 w-3 text-blue-600" />}
-              isDisabled={generatingSeo}
+              isDisabled={generatingSeo || seoUnavailable}
               onClick={handleGenerateSeo}
             />
-            <span className={`text-[10px] font-mono ${description.length > 160 ? 'text-red-600 font-bold' : 'text-neutral-400'}`}>
+            <span className={`text-sm ${description.length > 160 ? 'text-console-danger font-bold' : 'text-console-muted'}`}>
               {description.length} / 160
             </span>
           </div>
         </div>
+        {seoProviderNote && <p className="mb-2 text-sm text-console-muted">{seoProviderNote}</p>}
         <TextArea
           label={`Meta Description (${activeLang.toUpperCase()})`}
           isLabelHidden
@@ -234,11 +244,11 @@ export default function PostSettingsDrawer({
           placeholder="SEO summary and article excerpt..."
         />
         <div className="mt-2 rounded-element border border-neutral-200 bg-neutral-50 p-3">
-          <div className="flex items-center gap-2 text-xs font-semibold text-neutral-800">
+          <div className="flex items-center gap-2 text-sm font-semibold text-neutral-800">
             <span>Excerpt preview</span>
             <Badge label={manualExcerpt ? 'Manual' : 'Auto'} variant="info" />
           </div>
-          <p className="mt-2 whitespace-pre-wrap break-words text-xs text-neutral-700">{previewText}</p>
+          <p className="mt-2 whitespace-pre-wrap break-words text-sm text-neutral-700">{previewText}</p>
         </div>
       </div>
 
@@ -247,12 +257,12 @@ export default function PostSettingsDrawer({
       {/* Canonical URL Override */}
       {setCanonicalUrl && (
         <div>
-          <label className="block text-[11px] font-mono font-medium uppercase tracking-wider text-neutral-500 mb-1.5 flex items-center justify-between">
+          <label className="mb-2 flex items-center justify-between text-sm font-medium text-console-ink">
             <span className="flex items-center gap-1">
-              <LinkIcon className="h-3 w-3" />
+              <LinkIcon className="h-4 w-4" strokeWidth={1.5} />
               <span>Canonical URL</span>
             </span>
-            <span className="text-[10px] font-mono text-neutral-400">Optional</span>
+            <span className="text-sm font-normal text-console-muted">Optional</span>
           </label>
           <TextInput
             type="url"
@@ -268,10 +278,10 @@ export default function PostSettingsDrawer({
 
       {/* AI SEO Suggestions */}
       {seoSuggestions && (
-        <div className="rounded-element bg-neutral-50 border border-neutral-200 p-3 space-y-2.5">
-          <div className="flex items-center justify-between text-xs font-semibold text-neutral-900">
+        <div className="rounded-element border border-neutral-200 bg-neutral-50 p-3 space-y-2">
+          <div className="flex items-center justify-between text-sm font-semibold text-neutral-900">
             <span className="flex items-center gap-1">
-              <Sparkles className="h-3.5 w-3.5 text-blue-600" /> AI Suggestions
+              <Sparkles className="h-3.5 w-3.5 text-blue-600" /> AI suggestions
             </span>
             <Button
               label="Dismiss"
@@ -281,16 +291,16 @@ export default function PostSettingsDrawer({
             />
           </div>
           {seoSuggestions.metaDescription && (
-            <div className="space-y-1.5">
-              <p className="break-words text-xs text-neutral-700">{seoSuggestions.metaDescription}</p>
+            <div className="space-y-2">
+              <p className="break-words text-sm text-neutral-700">{seoSuggestions.metaDescription}</p>
               <Button label="Use suggested excerpt" variant="secondary" size="sm"
                 onClick={() => setDescription(seoSuggestions.metaDescription ?? '')} />
             </div>
           )}
           {seoSuggestions.titles && seoSuggestions.titles.length > 0 && (
             <div>
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-neutral-600 block mb-1">
-                Alternative Titles (Click to Apply)
+              <span className="mb-1 block text-sm font-semibold text-neutral-600">
+                Alternative titles (click to apply)
               </span>
               <div className="space-y-1">
                 {seoSuggestions.titles.map((altTitle, idx) => (
@@ -298,7 +308,7 @@ export default function PostSettingsDrawer({
                     key={idx}
                     type="button"
                     onClick={() => setTitle(altTitle)}
-                    className="w-full text-left text-xs text-neutral-900 hover:text-blue-900 bg-white hover:bg-neutral-100 border border-neutral-200 hover:border-neutral-300 rounded-inner px-2 py-1 transition truncate block"
+                    className="block w-full truncate rounded-inner border border-neutral-200 bg-white px-2 py-1 text-left text-sm text-neutral-900 transition hover:border-neutral-300 hover:bg-neutral-100 hover:text-blue-900"
                     title={altTitle}
                   >
                     {altTitle}
@@ -309,8 +319,8 @@ export default function PostSettingsDrawer({
           )}
           {seoSuggestions.tags && seoSuggestions.tags.length > 0 && (
             <div>
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-neutral-600 block mb-1">
-                Suggested Tags
+              <span className="mb-1 block text-sm font-semibold text-neutral-600">
+                Suggested tags
               </span>
               <div className="flex flex-wrap gap-1">
                 {seoSuggestions.tags.map((tag, idx) => (
@@ -324,27 +334,27 @@ export default function PostSettingsDrawer({
 
       {/* Publication Date & Scheduling */}
       {setPublishedAt && (
-        <div className="space-y-2 pt-3 border-t border-neutral-100">
-          <label className="block text-[11px] font-mono font-medium uppercase tracking-wider text-neutral-500 flex items-center justify-between">
+          <div className="space-y-2 pt-3 border-t border-neutral-100">
+          <label className="flex items-center justify-between text-sm font-medium text-console-ink">
             <span className="flex items-center gap-1">
-              <Calendar className="h-3 w-3" />
-              <span>Publish Date</span>
+              <Calendar className="h-4 w-4" strokeWidth={1.5} />
+              <span>Publish date</span>
             </span>
-            <span className="text-[10px] font-mono text-neutral-400">
+            <span className="text-sm font-normal text-console-muted">
               {postStatus === 'SCHEDULED' ? 'Scheduled' : 'Backdating'}
             </span>
           </label>
 
           {postStatus === 'SCHEDULED' && scheduledAt ? (
-            <div className="rounded-element bg-neutral-50 border border-neutral-200 p-2 text-xs text-neutral-900">
+            <div className="rounded-element bg-neutral-50 border border-neutral-200 p-2 text-sm text-neutral-900">
               <div className="font-semibold">Scheduled for:</div>
-              <div className="font-mono text-[11px] text-neutral-600 mt-0.5">
+              <div className="mt-1 font-mono text-[11px] text-neutral-600">
                 {new Date(scheduledAt).toLocaleString()}
               </div>
             </div>
           ) : (
             <div>
-              <label className="block text-[11px] font-mono font-medium uppercase tracking-wider text-neutral-500 mb-1.5 sr-only">
+              <label className="sr-only mb-2 block text-[11px] font-mono font-medium uppercase tracking-wider text-neutral-500">
                 Publish date picker
               </label>
               <input
@@ -361,9 +371,9 @@ export default function PostSettingsDrawer({
                     setPublishedAt(null)
                   }
                 }}
-                className="w-full rounded-element border border-neutral-200 px-2.5 py-1.5 text-xs text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900"
+                className="w-full rounded-element border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:border-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900"
               />
-              <p className="text-[10px] text-neutral-400 mt-1">
+              <p className="mt-1 text-sm text-neutral-600">
                 Customize publish date or backdate imported stories.
               </p>
             </div>
@@ -372,38 +382,39 @@ export default function PostSettingsDrawer({
       )}
 
       {/* Visibility & Flags */}
-      <div className="space-y-2.5 pt-3 border-t border-neutral-100">
+      <div className="space-y-2 pt-3 border-t border-neutral-100">
         <div className="flex items-center gap-2">
           <CheckboxInput
-            label="Featured Article"
+            label="Featured article"
             isLabelHidden
             value={isFeatured}
             onChange={(checked) => setIsFeatured(checked)}
             htmlName="isFeatured"
           />
-          <span className="text-xs font-medium text-neutral-700 flex items-center gap-1.5">
-            <Star className="h-3.5 w-3.5 text-amber-500 fill-amber-500" /> Featured Article
+          <span className="flex items-center gap-2 text-sm font-medium text-neutral-700">
+            <Star className="h-4 w-4 fill-amber-500 text-amber-500" strokeWidth={1.5} /> Featured article
           </span>
         </div>
 
         <CheckboxInput
-          label="Static Page (No dates)"
+          label="Static page (no dates)"
           value={isPage}
           onChange={(checked) => setIsPage(checked)}
           htmlName="isPage"
         />
       </div>
 
-      {/* Danger Zone */}
-      <div className="pt-4 border-t border-neutral-100">
-        <Button
-          label="Delete Post"
-          variant="destructive"
-          icon={<Trash2 className="h-3.5 w-3.5" />}
-          width="100%"
-          onClick={handleDeletePost}
-        />
-      </div>
+      {canDelete && (
+        <div className="pt-4 border-t border-neutral-100">
+          <Button
+            label="Delete post"
+            variant="destructive"
+            icon={<Trash2 className="h-3.5 w-3.5" />}
+            width="100%"
+            onClick={handleDeletePost}
+          />
+        </div>
+      )}
     </aside>
   )
 }

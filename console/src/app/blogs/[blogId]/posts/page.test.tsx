@@ -126,6 +126,24 @@ describe('PostsListPage - Translation Progress Tracking', () => {
     vi.mocked(api.posts.list).mockResolvedValue(mockPosts as any)
   })
 
+  it('surfaces legacy scheduled URL conflicts on the Posts page with links to each editor', async () => {
+    vi.mocked(api.posts.list).mockResolvedValue(mockPosts.map(post => {
+      const scheduled = { ...post.variant, status: 'SCHEDULED' as const, slug: 'legacy-shared-url' }
+      return { ...post, variant: scheduled, variants: [scheduled] }
+    }))
+
+    render(<PostsListPage />)
+
+    const notice = await screen.findByRole('region', {
+      name: 'Action needed: scheduled stories have conflicting URLs',
+    })
+    expect(notice).toHaveTextContent('/legacy-shared-url')
+    expect(screen.getByRole('link', { name: 'Full Post English (EN, scheduled)' }))
+      .toHaveAttribute('href', '/blogs/1/posts/101?lang=en')
+    expect(screen.getByRole('link', { name: 'Only English Post (EN, scheduled)' }))
+      .toHaveAttribute('href', '/blogs/1/posts/102?lang=en')
+  })
+
   it('renders translation health statistics widget and progress badges', async () => {
     render(<PostsListPage />)
 

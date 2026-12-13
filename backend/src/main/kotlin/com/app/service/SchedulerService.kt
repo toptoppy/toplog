@@ -8,13 +8,15 @@ import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.lessEq
 import org.slf4j.LoggerFactory
+import java.sql.Connection
 import java.time.Instant
 
 class SchedulerService(
     private val webhookService: WebhookService? = null,
     private val revisionService: RevisionService? = null,
     private val domainService: DomainService? = null,
-    private val pollIntervalMs: Long = 30_000L
+    private val pollIntervalMs: Long = 30_000L,
+    private val postService: PostService? = null
 ) {
     private val logger = LoggerFactory.getLogger(SchedulerService::class.java)
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -58,7 +60,8 @@ class SchedulerService(
             val slug: String,
             val description: String?,
             val contentHtml: String,
-            val contentJson: String
+            val contentJson: String,
+            val updatedAt: Instant
         )
 
         val dueVariants = dbQuery {
@@ -84,7 +87,8 @@ class SchedulerService(
                     slug = row[PostVariants.slug],
                     description = row[PostVariants.description],
                     contentHtml = row[PostVariants.contentHtml],
-                    contentJson = row[PostVariants.contentJson]
+                    contentJson = row[PostVariants.contentJson],
+                    updatedAt = row[PostVariants.updatedAt]
                 )
             }
         }
@@ -93,30 +97,51 @@ class SchedulerService(
 
         logger.info("Found ${dueVariants.size} scheduled posts due for publication" + if (targetBlogId != null) " (blogId=$targetBlogId)" else "")
 
+        var publishedCount = 0
         for (due in dueVariants) {
             try {
-                dbQuery {
-                    PostVariants.update({ PostVariants.id eq due.variantId }) {
+                val published = dbQuery(Connection.TRANSACTION_READ_COMMITTED) {
+                    val post = Posts.selectAll().where { Posts.id eq due.postId }.forUpdate().firstOrNull()
+                    if (post == null) return@dbQuery false
+                    val variant = PostVariants.selectAll().where { PostVariants.id eq due.variantId }
+                        .forUpdate().firstOrNull() ?: return@dbQuery false
+                    val scheduleInstant = variant[PostVariants.scheduledAt]
+                    if (variant[PostVariants.updatedAt] != due.updatedAt ||
+                        variant[PostVariants.status] != PostStatus.SCHEDULED.name ||
+                        scheduleInstant == null || scheduleInstant > now) return@dbQuery false
+                    PublicationSlugPolicy.lockBlog(due.blogId)
+                    PublicationSlugPolicy.validate(
+                        due.blogId, due.postId, due.languageCode, due.title, due.slug, variant,
+                        allowExistingPublicSlug = false
+                    )
+                    // Match Studio's lock order, and skip a schedule changed since the scan.
+                    val changed = PostVariants.update({
+                        (PostVariants.id eq due.variantId) and (PostVariants.updatedAt eq due.updatedAt) and
+                            (PostVariants.status eq PostStatus.SCHEDULED.name) and (PostVariants.scheduledAt lessEq now)
+                    }) {
                         it[status] = PostStatus.PUBLISHED.name
                         it[publishedAt] = now
                         it[scheduledAt] = null
                         it[updatedAt] = now
                     }
-                    Posts.update({ Posts.id eq due.postId }) {
-                        it[updatedAt] = now
+                    if (changed == 1) {
+                        postService?.applyScheduledPostSettings(due.postId, due.blogId, variant, now)
+                        Posts.update({ Posts.id eq due.postId }) { it[updatedAt] = now }
+                        revisionService?.insertRevision(
+                            variantId = due.variantId,
+                            title = due.title,
+                            slug = due.slug,
+                            contentHtml = due.contentHtml,
+                            contentJson = due.contentJson,
+                            description = due.description,
+                            status = PostStatus.PUBLISHED,
+                            userId = null
+                        )
                     }
+                    changed == 1
                 }
-
-                revisionService?.createRevision(
-                    variantId = due.variantId,
-                    title = due.title,
-                    slug = due.slug,
-                    contentHtml = due.contentHtml,
-                    contentJson = due.contentJson,
-                    description = due.description,
-                    status = PostStatus.PUBLISHED,
-                    userId = null
-                )
+                if (!published) continue
+                publishedCount++
 
                 logger.info("Published scheduled post: '${due.title}' (postId=${due.postId}, blogId=${due.blogId})")
 
@@ -140,6 +165,6 @@ class SchedulerService(
             }
         }
 
-        return dueVariants.size
+        return publishedCount
     }
 }

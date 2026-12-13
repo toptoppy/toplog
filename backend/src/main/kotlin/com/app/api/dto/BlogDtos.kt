@@ -1,5 +1,6 @@
 package com.app.api.dto
 
+import com.app.domain.model.BlogRole
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -55,5 +56,6 @@ data class BlogDto(
     val aiModel: String? = null,
     val hasCustomAiKey: Boolean = false,
     val createdAt: String,
-    val publicBaseDomain: String? = null
+    val publicBaseDomain: String? = null,
+    val memberRole: BlogRole? = null
 )

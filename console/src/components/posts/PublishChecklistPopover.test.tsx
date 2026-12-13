@@ -110,11 +110,14 @@ describe('PublishChecklistPopover', () => {
     )
 
     expect(screen.getByText('Thai translation review')).toBeInTheDocument()
+    expect(screen.getByText('Thai translation review')).toHaveClass('text-sm')
+    expect(screen.getByText('Advisory only; publishing is not blocked.')).toHaveClass('text-sm')
     expect(getByShallowText('3 advisory')).toBeInTheDocument()
     expect(screen.getByText(/characters written \(Thai; word count is not estimated\)/)).toBeInTheDocument()
     expect(screen.getByText('Series order 4 is shared by every language variant.')).toBeInTheDocument()
     // The content row is advisory for Thai, so required fields still pass.
     expect(screen.getByText('Ready to publish')).toBeInTheDocument()
+    expect(screen.getByText('Ready to publish').parentElement).toHaveClass('text-sm')
   })
 
   it('reports a clear Thai review when the translation is complete', () => {

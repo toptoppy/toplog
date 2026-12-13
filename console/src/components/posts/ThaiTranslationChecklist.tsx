@@ -104,30 +104,30 @@ export default function ThaiTranslationChecklist({
   const passed = items.filter((item) => item.passed).length
 
   return (
-    <section className="rounded-container border border-neutral-200/90 bg-white p-4 shadow-astryx-low">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-100 pb-2.5">
+    <section className="rounded-container border border-console-line bg-console-panel p-4 shadow-astryx-low">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-console-line pb-3">
         <div>
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-neutral-700">
+          <h2 className="text-sm font-semibold text-console-ink">
             Thai translation checklist
           </h2>
-          <p className="mt-0.5 text-[11px] text-neutral-500">
+          <p className="mt-1 text-sm text-console-muted">
             Advisory only — publishing is never blocked. Review these before the Thai variant goes live.
           </p>
         </div>
         <Badge label={`${passed}/${items.length} ready`} variant={passed === items.length ? 'success' : 'warning'} />
       </div>
 
-      <ul className="mt-2.5 grid gap-x-6 gap-y-1.5 sm:grid-cols-2">
+      <ul className="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-2">
         {items.map((item) => (
-          <li key={item.id} className="flex items-start gap-2 py-0.5">
+          <li key={item.id} className="flex items-start gap-2 py-1">
             {item.passed ? (
-              <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500" aria-hidden="true" />
+              <CheckCircle2 className="mt-1 h-4 w-4 shrink-0 text-emerald-500" aria-hidden="true" />
             ) : (
-              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500" aria-hidden="true" />
+              <AlertCircle className="mt-1 h-4 w-4 shrink-0 text-amber-500" aria-hidden="true" />
             )}
             <div className="min-w-0">
-              <span className="text-[11px] font-medium text-neutral-800">{item.label}</span>
-              <p className="text-[10px] leading-snug text-neutral-500">{item.hint}</p>
+              <span className="text-sm font-medium text-console-ink">{item.label}</span>
+              <p className="text-sm leading-snug text-console-muted">{item.hint}</p>
             </div>
           </li>
         ))}

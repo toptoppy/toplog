@@ -45,6 +45,8 @@ describe('PostSettingsDrawer', () => {
       seoSuggestions={{ metaDescription: 'A suggested description.' }} />)
     expect(screen.getByText('Auto')).toBeInTheDocument()
     expect(screen.getByText('Auto copy from the draft.')).toBeInTheDocument()
+    expect(screen.getByText('AI suggestions').closest('.space-y-2')).not.toBeNull()
+    expect(screen.getByText('A suggested description.').closest('.space-y-2')).toHaveClass('space-y-2')
     expect(screen.getByRole('textbox', { name: 'Meta Description (EN)' })).toHaveValue('  ')
     expect(setDescription).not.toHaveBeenCalled()
 
@@ -58,21 +60,29 @@ describe('PostSettingsDrawer', () => {
     // Heading
     expect(screen.getByRole('heading', { name: 'Post settings' })).toBeInTheDocument()
     expect(screen.getByText('Featured cover image', { exact: true })).toBeInTheDocument()
+    expect(screen.getByText('Featured cover image', { exact: true })).toHaveClass('text-sm', 'font-medium')
+    expect(screen.getByText('Featured article', { selector: 'span' }).parentElement?.parentElement).toHaveClass('space-y-2')
 
     // SEO Preview Button Trigger
-    expect(screen.getByText('SEO & Social Preview')).toBeInTheDocument()
-    const previewBtn = screen.getByText('SEO & Social Preview').closest('button')
+    expect(screen.getByText('SEO & social preview')).toBeInTheDocument()
+    expect(screen.getByText('SEO & social preview')).toHaveClass('text-sm')
+    expect(screen.getByText('Google, Twitter & Facebook cards')).toHaveClass('text-sm')
+    const previewBtn = screen.getByText('SEO & social preview').closest('button')
     expect(previewBtn).toBeInTheDocument()
     if (previewBtn) fireEvent.click(previewBtn)
     expect(defaultProps.onOpenSeoPreview).toHaveBeenCalledTimes(1)
 
     // Character counter for Meta Description
     expect(screen.getByText(`${defaultProps.description.length} / 160`)).toBeInTheDocument()
+    expect(screen.getByText('Meta description (EN)')).toHaveClass('text-sm', 'font-medium')
+    expect(screen.getByText('Meta description (EN)').parentElement).toHaveClass('mb-2')
+    expect(screen.getByText(defaultProps.description, { selector: 'p' })).toHaveClass('text-sm')
 
     // Canonical URL field
     const canonicalInput = screen.getByPlaceholderText('https://original-source.com/post')
     expect(canonicalInput).toBeInTheDocument()
     expect(canonicalInput).toHaveValue('https://original.dev/post')
+    expect(screen.getByText('Canonical URL').closest('label')).toHaveClass('mb-2')
 
     fireEvent.change(canonicalInput, { target: { value: 'https://new-canonical.dev' } })
     // Astryx TextInput calls onChange(value, event) — assert the value arg.
@@ -90,11 +100,13 @@ describe('PostSettingsDrawer', () => {
       />
     )
 
-    expect(screen.getByText('Publish Date')).toBeInTheDocument()
+    expect(screen.getByText('Publish date').closest('label')).toHaveClass('text-sm', 'font-medium')
     expect(screen.getByText('Backdating')).toBeInTheDocument()
 
     const dateInput = screen.getByDisplayValue('2024-05-10T12:00')
     expect(dateInput).toBeInTheDocument()
+    expect(dateInput).toHaveClass('text-sm')
+    expect(screen.getByText('Customize publish date or backdate imported stories.')).toHaveClass('text-sm')
 
     fireEvent.change(dateInput, { target: { value: '2023-01-01T09:00' } })
     // Astryx TextInput calls onChange(value, event) — assert the value arg.

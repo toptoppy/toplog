@@ -111,7 +111,7 @@ fun Route.consoleRoutes(
                                 ?: return@get call.respond(HttpStatusCode.NotFound, "Blog not found")
 
                             with(blogService) {
-                                call.respond(HttpStatusCode.OK, blog.toDto())
+                                call.respond(HttpStatusCode.OK, blog.toDto().copy(memberRole = call.attributes[BlogRoleKey]))
                             }
                         }
 
@@ -131,8 +131,8 @@ fun Route.consoleRoutes(
                         }
 
                         // Modular Sub-Routes
-                        consolePostRoutes(postService, revisionService, aiService, newsletterService, schedulerService, ogImageService, blogService)
-                        consoleAiRoutes(aiService)
+                        consolePostRoutes(postService, revisionService, aiService, newsletterService, schedulerService, ogImageService, blogService, tagService)
+                        consoleAiRoutes(aiService, postService.supportedLanguages)
                         consoleSubscriberAndTagRoutes(newsletterService, tagService)
                         consoleWebhookRoutes(webhookService)
                         consoleMediaAndImportRoutes(storageService, importService, blogService)

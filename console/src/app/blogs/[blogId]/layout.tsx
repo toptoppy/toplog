@@ -129,7 +129,7 @@ export default function BlogLayout({
           onClick={() => setOpenNavigation((open) => !open)}
           className="inline-flex min-h-9 items-center gap-2 rounded-element border border-console-line px-3 text-sm font-medium"
         >
-          <Menu className="h-4 w-4" aria-hidden="true" />
+          <Menu className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
           Menu
         </button>
       </div>
@@ -142,7 +142,7 @@ export default function BlogLayout({
                 href="/blogs"
                 className="flex items-center gap-2 text-sm font-medium text-console-muted hover:text-console-accent"
               >
-                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                <ChevronLeft className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
                 <span>All blogs</span>
               </Link>
             </div>
@@ -165,7 +165,7 @@ export default function BlogLayout({
                       className="mt-1 flex items-center gap-1 text-sm text-console-muted hover:text-console-accent"
                     >
                       <span className="truncate">{blog?.subdomain}</span>
-                      <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <ExternalLink className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
                     </a>
                   )}
                 </div>
@@ -211,7 +211,7 @@ export default function BlogLayout({
           {/* User Profile Footer */}
           <div className="border-t border-console-line p-3">
             <div className="flex items-center justify-between rounded-element p-2">
-              <div className="flex items-center gap-2.5 min-w-0 pr-2">
+              <div className="flex items-center gap-2 min-w-0 pr-2">
                 <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-console-paper text-sm font-medium text-console-ink">
                   {user?.name?.charAt(0).toUpperCase() || 'U'}
                 </div>
@@ -229,7 +229,7 @@ export default function BlogLayout({
                 aria-label="Sign out"
                 className="flex h-9 w-9 items-center justify-center rounded-inner text-console-muted hover:bg-console-paper hover:text-red-700"
               >
-                <LogOut className="h-3.5 w-3.5" />
+                <LogOut className="h-4 w-4" strokeWidth={1.5} />
               </button>
             </div>
           </div>
@@ -248,7 +248,7 @@ export default function BlogLayout({
             >
               Blogs
             </Link>
-            <ChevronRight className="h-3 w-3 shrink-0 text-console-muted" />
+            <ChevronRight className="h-4 w-4 shrink-0 text-console-muted" strokeWidth={1.5} />
             <Link
               href={`/blogs/${blogId}`}
               className="max-w-[10rem] truncate font-medium text-console-muted hover:text-console-ink"
@@ -257,7 +257,7 @@ export default function BlogLayout({
             </Link>
             {activeNavItem && activeNavItem.label !== 'Overview' && (
               <>
-                <ChevronRight className="h-3 w-3 shrink-0 text-console-muted" />
+                <ChevronRight className="h-4 w-4 shrink-0 text-console-muted" strokeWidth={1.5} />
                 <Link
                   href={activeNavItem.href}
                   className={`font-semibold ${
@@ -272,13 +272,13 @@ export default function BlogLayout({
             )}
             {isNewPost && (
               <>
-                <ChevronRight className="h-3 w-3 shrink-0 text-console-muted" />
-                <span className="font-semibold text-console-ink">New Post</span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-console-muted" strokeWidth={1.5} />
+                <span className="font-semibold text-console-ink">New post</span>
               </>
             )}
             {isEditingPost && (
               <>
-                <ChevronRight className="h-3 w-3 shrink-0 text-console-muted" />
+                <ChevronRight className="h-4 w-4 shrink-0 text-console-muted" strokeWidth={1.5} />
                 <span className="font-semibold text-console-ink">Editor</span>
               </>
             )}
@@ -293,10 +293,10 @@ export default function BlogLayout({
                 href={publicUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hidden min-h-9 items-center gap-1.5 rounded-element border border-console-line bg-console-panel px-3 text-sm font-medium text-console-muted transition-colors hover:border-console-accent hover:text-console-ink sm:inline-flex"
+                className="hidden min-h-9 items-center gap-2 rounded-element border border-console-line bg-console-panel px-3 text-sm font-medium text-console-muted transition-colors hover:border-console-accent hover:text-console-ink sm:inline-flex"
               >
-                <span>Visit Site</span>
-                <ExternalLink className="size-4 text-console-muted" />
+                <span>Visit site</span>
+                <ExternalLink className="size-4 text-console-muted" strokeWidth={1.5} />
               </a>
             )}
             {pathname !== `/blogs/${blogId}/posts` && !isNewPost && (
@@ -304,7 +304,7 @@ export default function BlogLayout({
                 href={`/blogs/${blogId}/posts/new`}
                 className="inline-flex min-h-9 items-center gap-2 rounded-element bg-console-accent px-3 text-sm font-semibold text-white transition-colors hover:bg-emerald-900"
               >
-                <Plus className="h-3.5 w-3.5" />
+                <Plus className="h-4 w-4" strokeWidth={1.5} />
                 <span>New post</span>
               </Link>
             )}

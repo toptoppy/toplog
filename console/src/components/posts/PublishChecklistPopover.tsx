@@ -154,7 +154,7 @@ export default function PublishChecklistPopover({
               <div className="min-w-0">
                 <div className="flex flex-wrap items-baseline gap-x-2">
                   <span className="text-sm font-medium text-console-ink">{chk.label}</span>
-                  <span className="text-xs text-console-muted">{chk.required ? 'Required' : 'Optional'}</span>
+                  <span className="text-sm text-console-muted">{chk.required ? 'Required' : 'Optional'}</span>
                 </div>
                 <p className="text-sm leading-snug text-console-muted">{chk.desc}</p>
               </div>
@@ -174,9 +174,9 @@ export default function PublishChecklistPopover({
       </div>
 
       {thai && counterpartLanguageCode && (
-        <div className="mt-3 border-t border-zinc-100 pt-3">
+        <div className="mt-3 border-t border-console-line pt-3">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-600">
+            <span className="text-sm font-semibold text-console-muted">
               Thai translation review
             </span>
             <Badge
@@ -184,7 +184,7 @@ export default function PublishChecklistPopover({
               variant={thaiWarnings.length ? 'warning' : 'success'}
             />
           </div>
-          <p className="mt-1 text-[10px] leading-snug text-zinc-400">
+          <p className="mt-1 text-sm leading-snug text-console-muted">
             Advisory only; publishing is not blocked.
           </p>
           {thaiWarnings.length > 0 && (
@@ -193,26 +193,26 @@ export default function PublishChecklistPopover({
                 <li key={warning.id} className="flex items-start gap-2">
                   <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500" aria-hidden="true" />
                   <div className="min-w-0">
-                    <span className="text-[11px] font-medium text-zinc-800">{warning.label}</span>
-                    <p className="text-[10px] leading-tight text-zinc-500">{warning.desc}</p>
+                    <span className="text-sm font-medium text-console-ink">{warning.label}</span>
+                    <p className="text-sm leading-tight text-console-muted">{warning.desc}</p>
                   </div>
                 </li>
               ))}
             </ul>
           )}
-          <p className="mt-2 text-[10px] leading-snug text-zinc-400">
+          <p className="mt-2 text-sm leading-snug text-console-muted">
             {seriesOrderNote(seriesOrder)}
           </p>
         </div>
       )}
 
       {counterpartIsThai && (
-        <p className="mt-3 border-t border-zinc-100 pt-3 text-[10px] leading-snug text-zinc-500">
+        <p className="mt-3 border-t border-console-line pt-3 text-sm leading-snug text-console-muted">
           A Thai variant exists. Switch the editor to TH to run its translation review.
         </p>
       )}
 
-      <div className="mt-3 pt-3 border-t border-zinc-100 flex items-center justify-between text-[11px] text-zinc-400 font-mono">
+      <div className="mt-3 flex items-center justify-between border-t border-console-line pt-3 text-sm text-console-muted">
         <span>{allRequiredPassed ? 'Ready to publish' : 'Required fields missing'}</span>
       </div>
     </Card>

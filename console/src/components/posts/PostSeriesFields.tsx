@@ -41,16 +41,16 @@ export default function PostSeriesFields({ blogId, postId, value, onChange }: Po
     : checked.duplicate === null ? 'Could not check for a duplicate series order.' : '')
 
   return (
-    <section className="space-y-2.5" aria-labelledby="post-series-heading">
-      <h4 id="post-series-heading" className="text-xs font-semibold">Series</h4>
-      <p className="text-xs text-neutral-600">Optional. Change these settings for all languages of this post.</p>
+    <section className="space-y-2" aria-labelledby="post-series-heading">
+      <h4 id="post-series-heading" className="text-sm font-semibold text-console-ink">Series</h4>
+      <p className="text-sm text-console-muted">Optional. Change these settings for all languages of this post.</p>
       <TextInput label="Series URL slug" value={value.slug} placeholder="beyond-the-code"
         onChange={(slug) => onChange({ ...value, slug })} />
       <TextInput label="Series title" value={value.title}
         onChange={(title) => onChange({ ...value, title })} />
       <TextInput label="Series order" value={value.order} placeholder="Leave blank to list last"
         onChange={(order) => onChange({ ...value, order })} />
-      <p role="status" className={warning ? 'text-xs text-amber-800' : 'sr-only'}>{warning || ''}</p>
+      <p role="status" className={warning ? 'text-sm text-console-warning' : 'sr-only'}>{warning || ''}</p>
       {(value.slug || value.title || value.order) && (
         <Button label="Clear series fields" variant="ghost" size="sm" onClick={() => onChange(seriesFormFromPost())} />
       )}

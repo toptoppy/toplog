@@ -183,9 +183,7 @@ sequenceDiagram
     Author->>Studio: Edits title, content, or metadata
     Author->>Studio: Clicks "Save Draft" or "Publish"
     Studio->>API: PUT /api/console/blogs/:id/posts/:id/variants/:lang
-    API->>DB: Updates POST_VARIANTS row
-    API->>RevService: createRevision(variant, userId)
-    RevService->>DB: INSERT into POST_REVISIONS
+    API->>DB: Lock post; validate public URL claims; update variant and insert snapshot in one transaction
     API-->>Studio: 200 OK (Updated Variant)
 
     Note over Author,Studio: Author inspects past versions
@@ -193,12 +191,16 @@ sequenceDiagram
     Studio->>API: GET /api/console/.../revisions
     API->>DB: SELECT * FROM post_revisions ORDER BY created_at DESC
     API-->>Studio: List of revisions with word counts & timestamps
-    Author->>Studio: Selects snapshot and clicks "Rollback to This Version"
-    Studio->>API: POST /api/console/.../revisions/:revId/restore
-    API->>DB: Overwrites POST_VARIANTS with snapshot data
-    API-->>Studio: 200 OK (Variant restored)
-    Studio->>Author: Editor canvas reloads with restored content
+    Author->>Studio: Selects snapshot and clicks "Restore This Snapshot"
+    Studio->>API: POST /api/console/.../revisions/:revId/studio-restore (StudioVersion body)
+    API->>DB: Save snapshot as a private working copy; archive the displaced copy in History
+    API-->>Studio: 200 OK (Variant with private working copy)
+    Studio->>Author: Editor reloads with restored content; public story is unchanged
 ```
+
+`POST /api/console/.../revisions/:revId/restore` remains the bodyless legacy rollback endpoint for existing clients. It restores the saved variant under the caller's normal author/editor permissions and public-slug validation. Studio uses the separate `studio-restore` endpoint so working-copy recovery cannot silently replace the live article.
+
+Creating a missing language variant uses `POST /api/console/blogs/:id/posts/:id/variants/:lang`; it is create-only and returns `409 Conflict` if another session created that language first. The `PUT` variant endpoint remains an upsert for existing integrations.
 
 ---
 

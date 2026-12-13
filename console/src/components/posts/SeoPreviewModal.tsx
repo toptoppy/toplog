@@ -45,6 +45,8 @@ interface SeoPreviewModalProps {
   setCanonicalUrl: (url: string) => void
   handleGenerateSeo?: () => void
   generatingSeo?: boolean
+  seoProviderNote?: string
+  seoUnavailable?: boolean
 }
 
 export default function SeoPreviewModal({
@@ -70,6 +72,8 @@ export default function SeoPreviewModal({
   setCanonicalUrl,
   handleGenerateSeo,
   generatingSeo = false,
+  seoProviderNote,
+  seoUnavailable = false,
 }: SeoPreviewModalProps) {
   const [activeTab, setActiveTab] = useState<'google' | 'social' | 'meta' | 'checklist'>('google')
   const [deviceView, setDeviceView] = useState<'desktop' | 'mobile'>('desktop')
@@ -236,8 +240,8 @@ export default function SeoPreviewModal({
                       titleStatus === 'optimal'
                         ? 'text-emerald-600'
                         : titleStatus === 'short'
-                        ? 'text-amber-600'
-                        : 'text-red-600'
+                        ? 'text-console-warning'
+                        : 'text-console-danger'
                     }`}
                   >
                     {titleLen} / 60 chars
@@ -272,8 +276,8 @@ export default function SeoPreviewModal({
                       descStatus === 'optimal'
                         ? 'text-emerald-600'
                         : descStatus === 'short'
-                        ? 'text-amber-600'
-                        : 'text-red-600'
+                        ? 'text-console-warning'
+                        : 'text-console-danger'
                     }`}
                   >
                     {descLen} / 160 chars
@@ -465,7 +469,7 @@ export default function SeoPreviewModal({
                 <span className="text-xs font-semibold text-zinc-700">
                   SEO Title ({activeLang.toUpperCase()})
                 </span>
-                <span className={`text-[10px] font-mono ${titleLen > 60 ? 'text-red-600 font-bold' : 'text-zinc-400'}`}>
+                <span className={`text-[10px] font-mono ${titleLen > 60 ? 'text-console-danger font-bold' : 'text-console-muted'}`}>
                   {titleLen} / 60
                 </span>
               </div>
@@ -504,15 +508,16 @@ export default function SeoPreviewModal({
                       variant="ghost"
                       size="sm"
                       icon={<Sparkles className="h-3 w-3" />}
-                      isDisabled={generatingSeo}
+                      isDisabled={generatingSeo || seoUnavailable}
                       onClick={handleGenerateSeo}
                     />
                   )}
-                  <span className={`text-[10px] font-mono ${description.length > 160 ? 'text-red-600 font-bold' : 'text-zinc-400'}`}>
+                  <span className={`text-[10px] font-mono ${description.length > 160 ? 'text-console-danger font-bold' : 'text-console-muted'}`}>
                     {description.length} / 160
                   </span>
                 </div>
               </div>
+              {seoProviderNote && <p className="text-sm text-console-muted">{seoProviderNote}</p>}
               <TextArea
                 label={`Meta Description (${activeLang.toUpperCase()})`}
                 isLabelHidden

@@ -21,6 +21,17 @@ it('loads the saved series and warns about duplicate order without disabling edi
   expect(onChange).toHaveBeenLastCalledWith(seriesFormFromPost())
 })
 
+it('keeps series guidance readable and uses the standard spacing step', () => {
+  render(<PostSeriesFields blogId={3} postId={7} value={seriesFormFromPost()} onChange={vi.fn()} />)
+
+  expect(screen.getByRole('heading', { name: 'Series' })).toHaveClass('text-sm')
+  expect(screen.getByText('Optional. Change these settings for all languages of this post.')).toHaveClass(
+    'text-sm',
+    'text-console-muted',
+  )
+  expect(screen.getByRole('heading', { name: 'Series' }).parentElement).toHaveClass('space-y-2')
+})
+
 it('leaves ordinary posts alone, sends changes, and supports clearing a number or a series', () => {
   const saved = { seriesSlug: 'beyond', seriesTitle: 'Beyond', seriesOrder: 4 }
   expect(changedSeriesFields(seriesFormFromPost())).toEqual({})

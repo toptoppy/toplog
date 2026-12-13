@@ -25,7 +25,10 @@ describe('ThaiTranslationChecklist', () => {
   it('lists every Thai publishing check and reports a complete translation', () => {
     render(<ThaiTranslationChecklist {...completeProps} />)
 
-    expect(screen.getByText('Thai translation checklist')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Thai translation checklist' })).toHaveClass('text-sm')
+    expect(screen.getByText(/Advisory only — publishing is never blocked/)).toHaveClass('text-sm')
+    expect(screen.getByText('Title translated')).toHaveClass('text-sm')
+    expect(screen.getByText('Series order 4 is shared by every language variant.')).toHaveClass('text-sm', 'leading-snug')
     for (const label of [
       'Title translated',
       'Slug set',

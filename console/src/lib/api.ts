@@ -5,6 +5,10 @@ import {
   CreatePostInput,
   Post,
   PostListItem,
+  PostVariant,
+  StudioDraft,
+  StudioDraftContent,
+  StudioVersion,
   Tag,
   CreateTagInput,
   UpdateTagInput,
@@ -57,6 +61,41 @@ export interface PostContentPreview {
   hasTitleHeading: boolean
 }
 
+export interface TranslationPreview {
+  sourceLanguage: string
+  targetLanguage: string
+  sourceVersion: StudioVersion
+  title: string
+  slug: string
+  description?: string | null
+  contentHtml: string
+}
+
+export interface WritingSource {
+  postId: number
+  title: string
+}
+
+export interface WritingObservation {
+  text: string
+  postId: number
+  quote: string
+}
+
+export interface WritingProfile {
+  sourceIds: number[]
+  observations: WritingObservation[]
+  preferences: string
+}
+
+export interface WritingFeedback {
+  strengths: string[]
+  suggestions: { quote: string; advice: string; reason: string }[]
+  usedStyleExamples: boolean
+}
+
+const writingStylePath = (blogId: number, lang: string) => `/api/console/blogs/${blogId}/ai/writing-style/${encodeURIComponent(lang)}`
+
 export function getToken(): string | null {
   if (typeof window === 'undefined') return null
   return localStorage.getItem(TOKEN_KEY)
@@ -71,6 +110,12 @@ export function setToken(token: string) {
 export function clearToken() {
   if (typeof window !== 'undefined') {
     localStorage.removeItem(TOKEN_KEY)
+  }
+}
+
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message)
   }
 }
 
@@ -105,7 +150,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     } catch {
       // Body could not be read
     }
-    throw new Error(errorMsg)
+    throw new ApiError(errorMsg, res.status)
   }
 
   if (res.status === 204) {
@@ -190,19 +235,29 @@ export const api = {
         method: 'PUT',
         body: JSON.stringify(data),
       }),
+    createVariant: (blogId: number, postId: number, lang: string, data: UpdateVariantInput) =>
+      request<PostVariant>(`/api/console/blogs/${blogId}/posts/${postId}/variants/${lang}`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
     updateVariant: (
       blogId: number,
       postId: number,
       lang: string,
       data: UpdateVariantInput
     ) =>
-      request<any>(
+      request<PostVariant>(
         `/api/console/blogs/${blogId}/posts/${postId}/variants/${lang}`,
         {
           method: 'PUT',
           body: JSON.stringify(data),
         }
       ),
+    saveStudioDraft: (blogId: number, postId: number, lang: string, version: StudioVersion, content: StudioDraftContent) =>
+      request<StudioDraft>(`/api/console/blogs/${blogId}/posts/${postId}/variants/${lang}/studio-draft`, {
+        method: 'PUT',
+        body: JSON.stringify({ version, content }),
+      }),
     delete: (blogId: number, postId: number) =>
       request<void>(`/api/console/blogs/${blogId}/posts/${postId}`, {
         method: 'DELETE',
@@ -272,19 +327,24 @@ export const api = {
     translate: (
       blogId: number,
       postId: number,
-      data: { sourceLanguage: string; targetLanguage: string }
+      data: { sourceLanguage: string; targetLanguage: string; sourceVersion: StudioVersion }
     ) =>
-      request<any>(
+      request<TranslationPreview>(
         `/api/console/blogs/${blogId}/posts/${postId}/ai/translate`,
         {
           method: 'POST',
           body: JSON.stringify(data),
         }
       ),
+    saveTranslation: (blogId: number, postId: number, preview: TranslationPreview) =>
+      request<PostVariant>(`/api/console/blogs/${blogId}/posts/${postId}/ai/translate/apply`, {
+        method: 'POST',
+        body: JSON.stringify(preview),
+      }),
     generateSeo: (
       blogId: number,
       postId: number,
-      data: { languageCode: string }
+      data: { languageCode: string; title?: string; contentHtml?: string }
     ) =>
       request<{ titles: string[]; metaDescription: string; tags: string[] }>(
         `/api/console/blogs/${blogId}/posts/${postId}/ai/seo`,
@@ -293,6 +353,27 @@ export const api = {
           body: JSON.stringify(data),
         }
       ),
+    suggestTags: (blogId: number, postId: number, draft: Pick<PostContentDraft, 'title' | 'contentHtml' | 'languageCode'>) =>
+      request<{ tagIds: number[]; newTags: string[] }>(`/api/console/blogs/${blogId}/posts/${postId}/ai/tags`, {
+        method: 'POST',
+        body: JSON.stringify(draft),
+      }),
+    writingStyle: (blogId: number, lang: string, signal?: AbortSignal) =>
+      request<{ profile: WritingProfile | null; articles: WritingSource[] }>(writingStylePath(blogId, lang), { signal }),
+    proposeWritingProfile: (blogId: number, lang: string, postIds: number[]) =>
+      request<WritingProfile>(`${writingStylePath(blogId, lang)}/generate`, {
+        method: 'POST',
+        body: JSON.stringify({ postIds }),
+      }),
+    saveWritingProfile: (blogId: number, lang: string, profile: WritingProfile) =>
+      request<void>(writingStylePath(blogId, lang), { method: 'PUT', body: JSON.stringify(profile) }),
+    clearWritingProfile: (blogId: number, lang: string) =>
+      request<void>(writingStylePath(blogId, lang), { method: 'DELETE' }),
+    reviewWriting: (blogId: number, lang: string, title: string, html: string) =>
+      request<WritingFeedback>(`${writingStylePath(blogId, lang)}/review`, {
+        method: 'POST',
+        body: JSON.stringify({ title, html }),
+      }),
   },
 
   webhooks: {
@@ -431,11 +512,12 @@ export const api = {
       request<PostRevision[]>(
         `/api/console/blogs/${blogId}/posts/${postId}/variants/${languageCode}/revisions`
       ),
-    restore: (blogId: number, postId: number, languageCode: string, revisionId: number) =>
-      request<any>(
-        `/api/console/blogs/${blogId}/posts/${postId}/variants/${languageCode}/revisions/${revisionId}/restore`,
+    restore: (blogId: number, postId: number, languageCode: string, revisionId: number, version: StudioVersion) =>
+      request<PostVariant>(
+        `/api/console/blogs/${blogId}/posts/${postId}/variants/${languageCode}/revisions/${revisionId}/studio-restore`,
         {
           method: 'POST',
+          body: JSON.stringify(version),
         }
       ),
   },

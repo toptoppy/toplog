@@ -3,6 +3,10 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import AiTranslateModal from './AiTranslateModal'
 
+vi.mock('@/components/editor/TipTapEditor', () => ({
+  default: ({ content }: { content: string }) => <div>{content}</div>,
+}))
+
 /**
  * Matches the shallowest element whose full textContent equals `text`
  * (or matches, when `text` is a RegExp). Astryx components (Badge,
@@ -46,6 +50,17 @@ describe('AiTranslateModal', () => {
     expect(screen.getByText('AI Auto-Translate')).toBeInTheDocument()
     expect(screen.getByText(/Translate from/i)).toBeInTheDocument()
     expect(screen.getAllByText(/English \(EN\)/i).length).toBeGreaterThanOrEqual(1)
+    expect(screen.getByRole('group', { name: 'Select target language' })).toBeInTheDocument()
+    expect(screen.getByText('Select target language')).toHaveClass('text-sm', 'font-medium')
+    expect(screen.getByText(/receives the saved source text/, { selector: 'p' }).parentElement).toHaveClass(
+      'text-sm',
+      'space-y-2',
+    )
+    expect(screen.getByText(/Save the translation as a draft/, { selector: 'p' }).parentElement).toHaveClass(
+      'text-sm',
+      'space-y-2',
+    )
+    expect(screen.getByText('Source')).toHaveClass('text-sm')
     // Status is a Badge whose label may be split across nested spans
     expect(getByShallowText(/OpenAI: gpt-4o-mini/i)).toBeInTheDocument()
   })
@@ -107,5 +122,26 @@ describe('AiTranslateModal', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Cancel/i }))
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('reviews a Thai-to-English translation and saves only on explicit confirmation', () => {
+    const onSavePreview = vi.fn()
+    const onChangePreview = vi.fn()
+    const preview = {
+      sourceLanguage: 'th',
+      targetLanguage: 'en',
+      sourceVersion: { updatedAt: '2026-12-12T00:00:00Z', draftRevision: 'v1' },
+      title: 'A translated title',
+      slug: 'a-translated-title',
+      contentHtml: '<p>Translated text</p>',
+    }
+    render(<AiTranslateModal {...defaultProps} activeLang="th" targetAiLang="en"
+      preview={preview} onSavePreview={onSavePreview} onChangePreview={onChangePreview} />)
+    expect(screen.getByText('Thai → English')).toBeInTheDocument()
+    expect(onSavePreview).not.toHaveBeenCalled()
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'A reviewed title' } })
+    expect(onChangePreview).toHaveBeenCalledWith({ ...preview, title: 'A reviewed title' })
+    fireEvent.click(screen.getByRole('button', { name: 'Save as draft' }))
+    expect(onSavePreview).toHaveBeenCalledOnce()
   })
 })

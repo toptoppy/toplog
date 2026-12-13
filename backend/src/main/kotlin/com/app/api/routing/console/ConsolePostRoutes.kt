@@ -1,6 +1,8 @@
 package com.app.api.routing.console
 
 import com.app.api.dto.*
+import com.app.api.routing.BlogRoleKey
+import com.app.domain.model.BlogRole
 import com.app.domain.model.PostStatus
 import com.app.infrastructure.security.UserPrincipal
 import com.app.service.AiService
@@ -11,11 +13,21 @@ import com.app.service.PostService
 import com.app.service.PostContent
 import com.app.service.RevisionService
 import com.app.service.SchedulerService
+import com.app.service.StudioConflictException
+import com.app.service.TagService
 import io.ktor.http.*
 import io.ktor.server.auth.*
 import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
+import io.ktor.server.application.ApplicationCall
+
+private fun ApplicationCall.authorId(): Long? =
+    if (attributes[BlogRoleKey] == BlogRole.AUTHOR) principal<UserPrincipal>()!!.userId else null
+
+internal fun ApplicationCall.requireEditor() {
+    if (authorId() != null) throw IllegalAccessException("This action requires an editor.")
+}
 
 fun Route.consolePostRoutes(
     postService: PostService,
@@ -24,7 +36,8 @@ fun Route.consolePostRoutes(
     newsletterService: NewsletterService,
     schedulerService: SchedulerService,
     ogImageService: OgImageService,
-    blogService: BlogService
+    blogService: BlogService,
+    tagService: TagService
 ) {
     route("/posts") {
         post("/content-preview") {
@@ -34,6 +47,7 @@ fun Route.consolePostRoutes(
         }
 
         post("/scheduler/run") {
+            call.requireEditor()
             val blogId = call.parameters["blogId"]!!.toLong()
             val count = schedulerService.publishDuePosts(blogId)
             call.respond(HttpStatusCode.OK, SchedulerRunResponse(publishedCount = count, message = "Checked and published $count due posts"))
@@ -53,7 +67,8 @@ fun Route.consolePostRoutes(
         post {
             val blogId = call.parameters["blogId"]!!.toLong()
             val request = call.receive<CreatePostRequest>()
-            val post = postService.createPost(blogId, request)
+            if (request.status != PostStatus.DRAFT) call.requireEditor()
+            val post = postService.createPost(blogId, request, call.principal<UserPrincipal>()!!.userId)
             call.respond(HttpStatusCode.Created, post)
         }
 
@@ -71,7 +86,7 @@ fun Route.consolePostRoutes(
             get {
                 val blogId = call.parameters["blogId"]!!.toLong()
                 val postId = call.parameters["postId"]!!.toLong()
-                val post = postService.getPostById(postId, blogId)
+                val post = postService.getPostById(postId, blogId, includeStudioDrafts = true)
                     ?: return@get call.respond(HttpStatusCode.NotFound, "Post not found")
                 call.respond(HttpStatusCode.OK, post)
             }
@@ -80,11 +95,12 @@ fun Route.consolePostRoutes(
                 val blogId = call.parameters["blogId"]!!.toLong()
                 val postId = call.parameters["postId"]!!.toLong()
                 val request = call.receive<UpdatePostRequest>()
-                val post = postService.updatePostBase(postId, blogId, request)
+                val post = postService.updatePostBase(postId, blogId, request, call.authorId())
                 call.respond(HttpStatusCode.OK, post)
             }
 
             delete {
+                call.requireEditor()
                 val blogId = call.parameters["blogId"]!!.toLong()
                 val postId = call.parameters["postId"]!!.toLong()
                 val deleted = postService.deletePost(postId, blogId)
@@ -98,7 +114,7 @@ fun Route.consolePostRoutes(
             post("/duplicate") {
                 val blogId = call.parameters["blogId"]!!.toLong()
                 val postId = call.parameters["postId"]!!.toLong()
-                val duplicated = postService.duplicatePost(postId, blogId)
+                val duplicated = postService.duplicatePost(postId, blogId, call.principal<UserPrincipal>()!!.userId, call.authorId())
                 call.respond(HttpStatusCode.Created, duplicated)
             }
 
@@ -108,8 +124,28 @@ fun Route.consolePostRoutes(
                 val postId = call.parameters["postId"]!!.toLong()
                 val lang = call.parameters["languageCode"]!!
                 val request = call.receive<UpdateVariantRequest>()
-                val variant = postService.saveVariant(postId, blogId, lang, request, principal.userId)
+                val variant = postService.saveVariant(postId, blogId, lang, request, principal.userId, authorId = call.authorId())
                 call.respond(HttpStatusCode.OK, variant)
+            }
+
+            post("/variants/{languageCode}") {
+                val principal = call.principal<UserPrincipal>()!!
+                val blogId = call.parameters["blogId"]!!.toLong()
+                val postId = call.parameters["postId"]!!.toLong()
+                val lang = call.parameters["languageCode"]!!
+                val request = call.receive<UpdateVariantRequest>()
+                val variant = postService.saveVariant(
+                    postId, blogId, lang, request, principal.userId, authorId = call.authorId(), createOnly = true
+                )
+                call.respond(HttpStatusCode.Created, variant)
+            }
+
+            put("/variants/{languageCode}/studio-draft") {
+                val blogId = call.parameters["blogId"]!!.toLong()
+                val postId = call.parameters["postId"]!!.toLong()
+                val languageCode = call.parameters["languageCode"]!!
+                val request = call.receive<StudioDraftRequest>()
+                call.respond(postService.saveStudioDraft(postId, blogId, languageCode, request, call.authorId()))
             }
 
             // --- REAL-TIME SOCIAL OG IMAGE CARD PREVIEW ---
@@ -133,9 +169,10 @@ fun Route.consolePostRoutes(
 
             // --- REVISIONS ---
             get("/variants/{languageCode}/revisions") {
+                val blogId = call.parameters["blogId"]!!.toLong()
                 val postId = call.parameters["postId"]!!.toLong()
                 val lang = call.parameters["languageCode"]!!
-                val variant = postService.getVariantByLanguage(postId, lang)
+                val variant = postService.getPostById(postId, blogId)?.variants?.find { it.languageCode == lang }
                     ?: return@get call.respond(HttpStatusCode.NotFound, "Variant not found")
                 val revisions = revisionService.listRevisions(variant.id)
                 call.respond(HttpStatusCode.OK, revisions)
@@ -147,23 +184,46 @@ fun Route.consolePostRoutes(
                 val postId = call.parameters["postId"]!!.toLong()
                 val lang = call.parameters["languageCode"]!!
                 val revisionId = call.parameters["revisionId"]!!.toLong()
-
-                val rev = revisionService.getRevision(revisionId)
+                val currentVariant = postService.getPostById(postId, blogId)?.variants
+                    ?.firstOrNull { it.languageCode == lang }
+                    ?: return@post call.respond(HttpStatusCode.NotFound, "Variant not found")
+                val rev = revisionService.getRevision(revisionId, currentVariant.id)
                     ?: return@post call.respond(HttpStatusCode.NotFound, "Revision not found")
-
+                if (rev.studioContent != null) {
+                    return@post call.respond(
+                        HttpStatusCode.Conflict,
+                        "Studio snapshots must be restored through the studio restore endpoint."
+                    )
+                }
                 val restored = postService.saveVariant(
-                    postId = postId,
-                    blogId = blogId,
-                    languageCode = lang,
-                    request = UpdateVariantRequest(
+                    postId, blogId, lang,
+                    UpdateVariantRequest(
                         title = rev.title,
                         slug = rev.slug,
                         description = rev.description,
                         contentJson = rev.contentJson,
                         contentHtml = rev.contentHtml,
-                        status = rev.status
+                        // Restoring old copy must not silently unpublish a currently live variant.
+                        status = currentVariant.status
                     ),
-                    userId = principal.userId
+                    principal.userId,
+                    authorId = call.authorId()
+                )
+                call.respond(HttpStatusCode.OK, restored)
+            }
+
+            post("/variants/{languageCode}/revisions/{revisionId}/studio-restore") {
+                val blogId = call.parameters["blogId"]!!.toLong()
+                val postId = call.parameters["postId"]!!.toLong()
+                val lang = call.parameters["languageCode"]!!
+                val revisionId = call.parameters["revisionId"]!!.toLong()
+                val currentVariant = postService.getPostById(postId, blogId)?.variants
+                    ?.firstOrNull { it.languageCode == lang }
+                    ?: return@post call.respond(HttpStatusCode.NotFound, "Variant not found")
+                val rev = revisionService.getRevision(revisionId, currentVariant.id)
+                    ?: return@post call.respond(HttpStatusCode.NotFound, "Revision not found")
+                val restored = postService.restoreStudioRevision(
+                    postId, blogId, lang, rev, call.receive<StudioVersion>(), call.principal<UserPrincipal>()!!.userId, call.authorId()
                 )
                 call.respond(HttpStatusCode.OK, restored)
             }
@@ -174,37 +234,47 @@ fun Route.consolePostRoutes(
                 val postId = call.parameters["postId"]!!.toLong()
                 val request = call.receive<TranslatePostAiRequest>()
 
-                val post = postService.getPostById(postId, blogId)
+                val post = postService.getPostById(postId, blogId, includeStudioDrafts = true)
                     ?: return@post call.respond(HttpStatusCode.NotFound, "Post not found")
-
-                val sourceVariant = post.variants.find { it.languageCode == request.sourceLanguage }
+                val sourceLanguage = request.sourceLanguage.trim().lowercase()
+                val targetLanguage = request.targetLanguage.trim().lowercase()
+                require(sourceLanguage != targetLanguage) { "Choose a different target language." }
+                if (post.variants.any { it.languageCode == targetLanguage }) {
+                    throw StudioConflictException("A ${targetLanguage.uppercase()} variant already exists.")
+                }
+                val sourceVariant = post.variants.find { it.languageCode == sourceLanguage }
                     ?: return@post call.respond(
                         HttpStatusCode.BadRequest,
                         "Source language variant '${request.sourceLanguage}' not found"
                     )
 
+                val draft = sourceVariant.studioDraft?.content
+                val version = StudioVersion(sourceVariant.updatedAt, sourceVariant.studioDraft?.revision)
+                if (request.sourceVersion != null && request.sourceVersion != version) {
+                    throw StudioConflictException("The source draft changed. Reload it before translating.")
+                }
                 val translation = aiService.translate(
-                    sourceTitle = sourceVariant.title,
-                    sourceDescription = sourceVariant.description,
-                    sourceContentHtml = sourceVariant.contentHtml,
-                    targetLang = request.targetLanguage,
+                    sourceTitle = draft?.title ?: sourceVariant.title,
+                    sourceDescription = draft?.description ?: sourceVariant.description,
+                    sourceContentHtml = draft?.contentHtml ?: sourceVariant.contentHtml,
+                    targetLang = targetLanguage,
                     blogId = blogId
                 )
-
-                val savedVariant = postService.saveVariant(
-                    postId = postId,
-                    blogId = blogId,
-                    languageCode = request.targetLanguage,
-                    request = UpdateVariantRequest(
-                        title = translation.title,
-                        slug = translation.slug,
-                        description = translation.description,
-                        contentHtml = translation.contentHtml,
-                        contentJson = "{}"
+                call.respond(
+                    TranslationPreviewDto(
+                        sourceLanguage, targetLanguage, version,
+                        translation.title, translation.slug, translation.description, translation.contentHtml
                     )
                 )
+            }
 
-                call.respond(HttpStatusCode.OK, savedVariant)
+            post("/ai/translate/apply") {
+                val blogId = call.parameters["blogId"]!!.toLong()
+                val postId = call.parameters["postId"]!!.toLong()
+                val principal = call.principal<UserPrincipal>()!!
+                call.respond(HttpStatusCode.Created, postService.saveAiTranslation(
+                    postId, blogId, call.receive(), principal.userId, call.authorId()
+                ))
             }
 
             // AI SEO & Title Optimizer
@@ -213,7 +283,7 @@ fun Route.consolePostRoutes(
                 val postId = call.parameters["postId"]!!.toLong()
                 val request = call.receive<GenerateSeoAiRequest>()
 
-                val post = postService.getPostById(postId, blogId)
+                val post = postService.getPostById(postId, blogId, includeStudioDrafts = true)
                     ?: return@post call.respond(HttpStatusCode.NotFound, "Post not found")
 
                 val variant = post.variants.find { it.languageCode == request.languageCode }
@@ -223,8 +293,8 @@ fun Route.consolePostRoutes(
                     )
 
                 val seo = aiService.generateSeo(
-                    title = variant.title,
-                    contentHtml = variant.contentHtml,
+                    title = request.title ?: variant.studioDraft?.content?.title ?: variant.title,
+                    contentHtml = request.contentHtml ?: variant.studioDraft?.content?.contentHtml ?: variant.contentHtml,
                     lang = request.languageCode,
                     blogId = blogId
                 )
@@ -239,8 +309,24 @@ fun Route.consolePostRoutes(
                 )
             }
 
+            post("/ai/tags") {
+                val blogId = call.parameters["blogId"]!!.toLong()
+                val postId = call.parameters["postId"]!!.toLong()
+                val request = call.receive<GenerateSeoAiRequest>()
+                val post = postService.getPostById(postId, blogId, includeStudioDrafts = true)
+                    ?: throw NoSuchElementException("Post not found")
+                val variant = post.variants.find { it.languageCode == request.languageCode }
+                    ?: throw NoSuchElementException("Language variant not found")
+                call.respond(aiService.suggestTags(
+                    request.title ?: variant.studioDraft?.content?.title ?: variant.title,
+                    request.contentHtml ?: variant.studioDraft?.content?.contentHtml ?: variant.contentHtml,
+                    variant.languageCode, blogId, tagService.listTags(blogId)
+                ))
+            }
+
             // Newsletter dispatch for this post
             post("/send-newsletter") {
+                call.requireEditor()
                 val blogId = call.parameters["blogId"]!!.toLong()
                 val postId = call.parameters["postId"]!!.toLong()
                 val request = try {
