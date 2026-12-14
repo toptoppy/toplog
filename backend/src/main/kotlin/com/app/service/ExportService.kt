@@ -112,6 +112,9 @@ class ExportService(
                     mdBuilder.append("language: \"${v.languageCode}\"\n")
                     mdBuilder.append("status: \"${v.status}\"\n")
                     mdBuilder.append("published_at: ${if (v.publishedAt != null) "\"${v.publishedAt}\"" else "null"}\n")
+                    if (v.subtitle != null) {
+                        mdBuilder.append("subtitle: ${json.encodeToString(v.subtitle)}\n")
+                    }
                     if (v.description != null) {
                         mdBuilder.append("description: \"${escape(v.description)}\"\n")
                     }

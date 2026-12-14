@@ -19,6 +19,13 @@ export function studioVersion(variant: PostVariant): StudioVersion {
   return { updatedAt: variant.updatedAt, draftRevision: variant.studioDraft?.revision ?? null }
 }
 
+export function studioSubtitle(
+  draftContent: Pick<StudioDraftContent, 'subtitle'> | null | undefined,
+  variantSubtitle?: string | null,
+) {
+  return draftContent ? draftContent.subtitle ?? '' : variantSubtitle ?? ''
+}
+
 export function sameStudioVersion(first: StudioVersion, second: StudioVersion) {
   return first.updatedAt === second.updatedAt && (first.draftRevision ?? null) === (second.draftRevision ?? null)
 }

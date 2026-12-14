@@ -1,9 +1,16 @@
 package com.app
 
+import com.app.api.dto.ScheduledPostSettingsSnapshot
+import com.app.api.dto.StudioDraftContent
+import com.app.api.dto.StudioDraftDto
+import com.app.api.dto.UpdatePostRequest
 import com.app.domain.model.*
 import com.app.service.RevisionService
 import com.app.service.SchedulerService
+import com.app.service.PostService
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.transactions.transaction
 import org.junit.jupiter.api.BeforeAll
@@ -29,6 +36,8 @@ class SchedulerTest {
                     Users,
                     Blogs,
                     Posts,
+                    Tags,
+                    PostTags,
                     PostVariants,
                     PostRevisions
                 )
@@ -215,6 +224,178 @@ class SchedulerTest {
                 .where { PostVariants.id inList variantIds }
                 .map { it[PostVariants.status] }
             assertEquals(listOf(PostStatus.SCHEDULED.name, PostStatus.SCHEDULED.name), statuses)
+        }
+    }
+
+    @Test
+    fun scheduledSettingsVersionConflictLeavesStoryAndSharedSettingsUnchanged() = runBlocking {
+        val now = Instant.now()
+        val dueTime = now.minus(15, ChronoUnit.MINUTES)
+        val reviewedSettings = UpdatePostRequest(featuredImageUrl = "https://images.example.test/reviewed.jpg")
+        val originalCover = "https://images.example.test/original.jpg"
+        var blogId = 0L
+        var postId = 0L
+        var variantId = 0L
+
+        transaction {
+            val userId = Users.insert {
+                it[email] = "stale-schedule-settings@toppy.dev"
+                it[passwordHash] = "hash"
+                it[name] = "Stale Schedule Tester"
+                it[role] = UserRole.ADMIN.name
+            } get Users.id
+            blogId = (Blogs.insert {
+                it[ownerId] = userId
+                it[subdomain] = "stale-schedule-settings"
+                it[title] = "Stale Schedule Settings"
+            } get Blogs.id).value
+            postId = (Posts.insert {
+                it[Posts.blogId] = blogId
+                it[Posts.featuredImageUrl] = originalCover
+                it[Posts.updatedAt] = now
+            } get Posts.id).value
+            variantId = (PostVariants.insert {
+                it[PostVariants.postId] = postId
+                it[PostVariants.languageCode] = "th"
+                it[PostVariants.slug] = "stale-settings-schedule"
+                it[PostVariants.title] = "Scheduled story"
+                it[PostVariants.contentJson] = "{}"
+                it[PostVariants.contentHtml] = "<p>Scheduled story</p>"
+                it[PostVariants.status] = PostStatus.SCHEDULED.name
+                it[PostVariants.scheduledAt] = dueTime
+                it[PostVariants.scheduledPostSettings] = Json.encodeToString(
+                    ScheduledPostSettingsSnapshot(
+                        settings = reviewedSettings,
+                        version = now.toString()
+                    )
+                )
+                it[PostVariants.studioDraft] = Json.encodeToString(
+                    StudioDraftDto(
+                        revision = "reviewed-revision",
+                        savedAt = now.toString(),
+                        content = StudioDraftContent(
+                            title = "Scheduled story",
+                            slug = "stale-settings-schedule",
+                            description = "",
+                            contentJson = "{}",
+                            contentHtml = "<p>Scheduled story</p>",
+                            postSettings = reviewedSettings
+                        )
+                    )
+                )
+            } get PostVariants.id).value
+
+            // A different editor changed shared settings after the schedule was reviewed.
+            Posts.update({ Posts.id eq postId }) {
+                it[Posts.featuredImageUrl] = "https://images.example.test/concurrent.jpg"
+                it[Posts.updatedAt] = now.plusSeconds(1)
+            }
+        }
+
+        val revisions = RevisionService()
+        val postService = PostService(revisionService = revisions)
+        assertEquals(
+            true,
+            postService.getPostById(postId, blogId, includeStudioDrafts = true)
+                ?.variants?.single()?.requiresScheduleReview
+        )
+        val scheduler = SchedulerService(
+            postService = postService,
+            revisionService = revisions,
+            pollIntervalMs = 60_000L
+        )
+
+        assertEquals(0, scheduler.publishDuePosts(blogId))
+        transaction {
+            val variant = PostVariants.selectAll().where { PostVariants.id eq variantId }.first()
+            val post = Posts.selectAll().where { Posts.id eq postId }.first()
+            assertEquals(PostStatus.SCHEDULED.name, variant[PostVariants.status])
+            assertNull(variant[PostVariants.publishedAt])
+            assertEquals(dueTime.truncatedTo(ChronoUnit.MILLIS), variant[PostVariants.scheduledAt]?.truncatedTo(ChronoUnit.MILLIS))
+            assertEquals("https://images.example.test/concurrent.jpg", post[Posts.featuredImageUrl])
+            assertEquals(0L, PostRevisions.selectAll().where {
+                PostRevisions.postVariantId eq variantId
+            }.count())
+        }
+    }
+
+    @Test
+    fun legacyScheduleWithAutosavedSettingsWaitsForEditorReview() = runBlocking {
+        val now = Instant.now()
+        val dueTime = now.minus(15, ChronoUnit.MINUTES)
+        val originalCover = "https://images.example.test/original.jpg"
+        val autosavedSettings = UpdatePostRequest(featuredImageUrl = "https://images.example.test/autosaved.jpg")
+        var blogId = 0L
+        var postId = 0L
+        var variantId = 0L
+
+        transaction {
+            val userId = Users.insert {
+                it[email] = "legacy-settings-snapshot@toppy.dev"
+                it[passwordHash] = "hash"
+                it[name] = "Legacy Settings Tester"
+                it[role] = UserRole.ADMIN.name
+            } get Users.id
+            blogId = (Blogs.insert {
+                it[ownerId] = userId
+                it[subdomain] = "legacy-settings-snapshot"
+                it[title] = "Legacy Settings Snapshot"
+            } get Blogs.id).value
+            postId = (Posts.insert {
+                it[Posts.blogId] = blogId
+                it[Posts.featuredImageUrl] = originalCover
+                it[Posts.updatedAt] = now
+            } get Posts.id).value
+            variantId = (PostVariants.insert {
+                it[PostVariants.postId] = postId
+                it[PostVariants.languageCode] = "en"
+                it[PostVariants.slug] = "legacy-settings-schedule"
+                it[PostVariants.title] = "Legacy scheduled story"
+                it[PostVariants.contentJson] = "{}"
+                it[PostVariants.contentHtml] = "<p>Legacy scheduled story</p>"
+                it[PostVariants.status] = PostStatus.SCHEDULED.name
+                it[PostVariants.scheduledAt] = dueTime
+                it[PostVariants.studioDraft] = Json.encodeToString(
+                    StudioDraftDto(
+                        revision = "later-autosave",
+                        savedAt = now.toString(),
+                        content = StudioDraftContent(
+                            title = "Legacy scheduled story",
+                            slug = "legacy-settings-schedule",
+                            description = "",
+                            contentJson = "{}",
+                            contentHtml = "<p>Legacy scheduled story</p>",
+                            postSettings = autosavedSettings
+                        )
+                    )
+                )
+            } get PostVariants.id).value
+        }
+
+        val revisions = RevisionService()
+        val postService = PostService(revisionService = revisions)
+        assertEquals(
+            true,
+            postService.getPostById(postId, blogId, includeStudioDrafts = true)
+                ?.variants?.single()?.requiresScheduleReview
+        )
+        val scheduler = SchedulerService(
+            postService = postService,
+            revisionService = revisions,
+            pollIntervalMs = 60_000L
+        )
+
+        assertEquals(0, scheduler.publishDuePosts(blogId))
+        transaction {
+            val variant = PostVariants.selectAll().where { PostVariants.id eq variantId }.first()
+            val post = Posts.selectAll().where { Posts.id eq postId }.first()
+            assertEquals(PostStatus.SCHEDULED.name, variant[PostVariants.status])
+            assertNull(variant[PostVariants.publishedAt])
+            assertEquals(dueTime.truncatedTo(ChronoUnit.MILLIS), variant[PostVariants.scheduledAt]?.truncatedTo(ChronoUnit.MILLIS))
+            assertEquals(originalCover, post[Posts.featuredImageUrl])
+            assertEquals(0L, PostRevisions.selectAll().where {
+                PostRevisions.postVariantId eq variantId
+            }.count())
         }
     }
 }

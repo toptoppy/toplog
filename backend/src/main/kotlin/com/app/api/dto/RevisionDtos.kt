@@ -17,5 +17,6 @@ data class PostRevisionDto(
     val createdByName: String? = null,
     val createdAt: String,
     val wordCount: Int = 0,
-    val studioContent: StudioDraftContent? = null
+    val studioContent: StudioDraftContent? = null,
+    val subtitle: String? = null
 )

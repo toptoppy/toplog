@@ -94,6 +94,8 @@ class AiDraftOutputTest {
         val changedStructure = """<div class="tableWrapper"><table data-toplog-table="imported" style="min-width: 25px;"><colgroup><col style="min-width: 25px;"></colgroup><tbody><tr><td><p>Cell</p></td><td><p>Extra</p></td></tr></tbody></table></div>"""
         val changedTableWidth = """<div class="tableWrapper"><table data-toplog-table="imported" style="min-width: 200px;"><colgroup><col style="min-width: 25px;"></colgroup><tbody><tr><td><p>Cell</p></td></tr></tbody></table></div>"""
         val changedColumnGroup = """<div class="tableWrapper"><table data-toplog-table="imported" style="min-width: 25px;"><colgroup data-purpose="meaningful"><col style="min-width: 25px;"></colgroup><tbody><tr><td><p>Cell</p></td></tr></tbody></table></div>"""
+        val changedWrapperAttribute = """<div class="tableWrapper" data-purpose="meaningful"><table data-toplog-table="imported" style="min-width: 25px;"><colgroup><col style="min-width: 25px;"></colgroup><tbody><tr><td><p>Cell</p></td></tr></tbody></table></div>"""
+        val changedWrapperClass = """<div class="tableWrapper meaningful"><table data-toplog-table="imported" style="min-width: 25px;"><colgroup><col style="min-width: 25px;"></colgroup><tbody><tr><td><p>Cell</p></td></tr></tbody></table></div>"""
 
         assertFailsWith<AiProviderException> {
             translation(changedAttribute).validatedAgainst(source, null)
@@ -106,6 +108,12 @@ class AiDraftOutputTest {
         }
         assertFailsWith<AiProviderException> {
             translation(changedColumnGroup).validatedAgainst(source, null)
+        }
+        assertFailsWith<AiProviderException> {
+            translation(changedWrapperAttribute).validatedAgainst(source, null)
+        }
+        assertFailsWith<AiProviderException> {
+            translation(changedWrapperClass).validatedAgainst(source, null)
         }
     }
 

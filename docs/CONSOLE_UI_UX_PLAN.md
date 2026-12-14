@@ -42,7 +42,7 @@ Reuse the current authenticated TopLog status, test, and save endpoints and the 
 
 - **Posts list:** Emphasize the title and the primary action, then status, language, and date. Give filters clear labels and provide an empty state that distinguishes no posts from no matches.
 - **Editor and preview:** Give the draft a readable line length, start body text at 18px with generous line height, and validate mixed Thai/English wrapping and formatting. Make save state, preview, and publish easy to tell apart. Bring the publish checklist, SEO drawer, and translation dialog onto the same type and spacing scale.
-- Carry the tested components to other console pages in a follow-up pass. Keep public blog templates and `toppy-personal-web` outside the implementation scope.
+- Carry the tested components to other console pages in a follow-up pass. Keep public reader presentation and `toppy-personal-web` outside the implementation scope. Shared theme templates may receive preview-only safety guards, but their normal public output must remain unchanged.
 
 ## Acceptance and rollout
 

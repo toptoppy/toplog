@@ -17,7 +17,10 @@ import ArticlePreview from './ArticlePreview'
 import ImageCaptionDialog from './ImageCaptionDialog'
 import { articleBlocks } from './article-blocks'
 import { prepareArticleHtml } from './article-html'
-import { insertImage, runBlockCommand, selectedArticleImage, setImageCaption, trackSelection, type getSlashQuery, type InsertCommand } from './editor-actions'
+import {
+  insertImage, runBlockCommand, selectedArticleImage, setImageAlignment, setImageCaption, trackSelection,
+  type getSlashQuery, type InsertCommand,
+} from './editor-actions'
 import { isImageFile, uploadEditorImage } from './image-upload'
 import {
   Bold,
@@ -67,10 +70,18 @@ interface TipTapEditorProps {
   onModeChange?: (mode: 'edit' | 'preview') => void
   onUseImageAsCover?: (url: string) => void
   featuredImageUrl?: string | null
+  previewTitle?: string
+  previewSubtitle?: string | null
+  previewSlug?: string
+  previewPostId?: number
+  previewIsFeatured?: boolean
+  previewIsPage?: boolean
+  previewCanonicalUrl?: string | null
+  previewPublishedAt?: string | null
+  previewTagIds?: number[]
   onWordCountChange?: (words: number, minutes: number) => void
   previewDescription?: string
-  previewTags?: string[]
-  previewReadingMinutes?: number
+  onInitialContent?: (html: string, json: string) => void
   preserveSourceMarkup?: boolean
 }
 
@@ -87,10 +98,18 @@ export default function TipTapEditor({
   onModeChange,
   onUseImageAsCover,
   featuredImageUrl,
+  previewTitle = '',
+  previewSubtitle = '',
+  previewSlug = '',
+  previewPostId,
+  previewIsFeatured,
+  previewIsPage,
+  previewCanonicalUrl,
+  previewPublishedAt,
+  previewTagIds,
   onWordCountChange,
   previewDescription,
-  previewTags,
-  previewReadingMinutes,
+  onInitialContent,
   preserveSourceMarkup = false,
 }: TipTapEditorProps) {
   const [uploadingImage, setUploadingImage] = useState(false)
@@ -191,6 +210,7 @@ export default function TipTapEditor({
   const [isImageSelected, setIsImageSelected] = useState(false)
 
   const editorRef = useRef<Editor | null>(null)
+  const initialContentReportedEditor = useRef<Editor | null>(null)
   const overlayTarget = useRef<ReturnType<typeof trackSelection> | null>(null)
   const slashText = useRef<string | undefined>(undefined)
   const pendingUpload = useRef<{ target: ReturnType<typeof trackSelection>; file: File; busy: boolean } | null>(null)
@@ -285,10 +305,8 @@ export default function TipTapEditor({
     },
     onUpdate: ({ editor }) => {
       const rawHtml = editor.getHTML()
-      // Translation review compares source structure on save; preview-only decorations are not edits.
-      const html = preserveSourceMarkup ? rawHtml : prepareArticleHtml(rawHtml).html
       const json = JSON.stringify(editor.getJSON())
-      onChange(html, json)
+      onChange(rawHtml, json)
 
       const text = editor.getText()
       const words = text.trim() ? text.trim().split(/\s+/).length : 0
@@ -310,6 +328,15 @@ export default function TipTapEditor({
       pendingUpload.current = null
     }
   }, [editor])
+
+  useEffect(() => {
+    if (!editor || !onInitialContent || initialContentReportedEditor.current === editor) return
+    initialContentReportedEditor.current = editor
+    onInitialContent(
+      editor.getHTML(),
+      JSON.stringify(editor.getJSON()),
+    )
+  }, [editor, onInitialContent, preserveSourceMarkup])
 
   useEffect(() => {
     if (editor) {
@@ -486,15 +513,16 @@ export default function TipTapEditor({
           }}
           className="z-50 flex items-center gap-0.5 rounded-xl border border-zinc-700/80 bg-zinc-900/95 p-1 text-white shadow-2xl backdrop-blur-md animate-in fade-in zoom-in-95 duration-150 select-none"
         >
-          {editor.isActive('image') && <>
+          {selectedArticleImage(editor) && <>
           <button
             type="button"
             onMouseDown={(e) => {
               e.preventDefault()
-              editor.chain().focus().updateAttributes('image', { class: 'mr-auto text-left' }).run()
+              setImageAlignment(editor, editor.state.selection, 'left')
             }}
             className="rounded p-1.5 hover:bg-zinc-800 transition text-zinc-300 hover:text-white"
             title="Align Left"
+            aria-label="Align Left"
           >
             <AlignLeft className="h-3.5 w-3.5" />
           </button>
@@ -502,10 +530,11 @@ export default function TipTapEditor({
             type="button"
             onMouseDown={(e) => {
               e.preventDefault()
-              editor.chain().focus().updateAttributes('image', { class: 'mx-auto block text-center' }).run()
+              setImageAlignment(editor, editor.state.selection, 'center')
             }}
             className="rounded p-1.5 hover:bg-zinc-800 transition text-zinc-300 hover:text-white"
             title="Align Center"
+            aria-label="Align Center"
           >
             <AlignCenter className="h-3.5 w-3.5" />
           </button>
@@ -513,10 +542,11 @@ export default function TipTapEditor({
             type="button"
             onMouseDown={(e) => {
               e.preventDefault()
-              editor.chain().focus().updateAttributes('image', { class: 'ml-auto text-right' }).run()
+              setImageAlignment(editor, editor.state.selection, 'right')
             }}
             className="rounded p-1.5 hover:bg-zinc-800 transition text-zinc-300 hover:text-white"
             title="Align Right"
+            aria-label="Align Right"
           >
             <AlignRight className="h-3.5 w-3.5" />
           </button>
@@ -1074,9 +1104,24 @@ export default function TipTapEditor({
     onEditCaption={openImageCaption} onUseImageAsCover={onUseImageAsCover} />
 
   const contentRenderer = activeTab === 'preview' ? (
-    <ArticlePreview html={editor.getHTML()} languageCode={languageCode} thai={thai}
-      featuredImageUrl={featuredImageUrl} description={previewDescription}
-      tags={previewTags} readingMinutes={previewReadingMinutes} />
+    <ArticlePreview
+      html={prepareArticleHtml(editor.getHTML()).html}
+      blogId={blogId}
+      languageCode={languageCode}
+      thai={thai}
+      title={previewTitle}
+      subtitle={previewSubtitle}
+      slug={previewSlug}
+      postId={previewPostId}
+      isFeatured={previewIsFeatured}
+      isPage={previewIsPage}
+      featuredImageUrl={featuredImageUrl}
+      description={previewDescription}
+      canonicalUrl={previewCanonicalUrl}
+      publishedAt={previewPublishedAt}
+      tagIds={previewTagIds}
+      publicPostUrl={publicPostUrl}
+    />
   ) : (
     <EditorContent
       editor={editor}

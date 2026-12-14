@@ -218,6 +218,24 @@
   margin: 0 auto;
 }
 
+:is(.tiptap, .editor-preview) img.mr-auto {
+  display: block;
+  margin-left: 0;
+  margin-right: auto;
+}
+
+:is(.tiptap, .editor-preview) img.mx-auto {
+  display: block;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+:is(.tiptap, .editor-preview) img.ml-auto {
+  display: block;
+  margin-left: auto;
+  margin-right: 0;
+}
+
 :is(.tiptap, .editor-preview) figcaption {
   margin-top: 0.5rem;
   color: var(--console-muted);

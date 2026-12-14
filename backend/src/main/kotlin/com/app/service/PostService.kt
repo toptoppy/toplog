@@ -6,6 +6,8 @@ import com.app.domain.model.*
 import com.app.infrastructure.database.DatabaseFactory.dbQuery
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.exceptions.ExposedSQLException
@@ -433,8 +435,22 @@ class PostService(
         val variants = PostVariants.selectAll()
             .where { PostVariants.postId eq postId }
             .map { row ->
+                val studioDraft = row.readStudioDraft()
+                val scheduledSettingsJson = row[PostVariants.scheduledPostSettings]
+                val scheduledSettings = scheduledSettingsJson?.let { json ->
+                    runCatching { Json.decodeFromString<ScheduledPostSettingsSnapshot>(json) }.getOrNull()
+                }
                 val variant = row.toPostVariant().toDto()
-                if (includeStudioDrafts) variant.copy(studioDraft = row.readStudioDraft()) else variant
+                variant.copy(
+                    studioDraft = studioDraft.takeIf { includeStudioDrafts },
+                    requiresScheduleReview = row[PostVariants.status] == PostStatus.SCHEDULED.name && when {
+                        scheduledSettingsJson != null && scheduledSettings == null -> true
+                        scheduledSettings != null ->
+                            scheduledSettings.settings != null &&
+                                scheduledSettings.version != postRow[Posts.updatedAt].toString()
+                        else -> studioDraft?.content?.postSettings != null
+                    }
+                )
             }
 
         val tags = (PostTags innerJoin Tags).selectAll()
@@ -520,6 +536,7 @@ class PostService(
                 it[PostVariants.languageCode] = lang
                 it[PostVariants.slug] = studioSlug(slug, pId.value, lang, request.status, draftKey != null)
                 it[PostVariants.title] = request.title.trim()
+                it[PostVariants.subtitle] = request.subtitle?.trim()?.takeIf { value -> value.isNotEmpty() }
                 it[PostVariants.description] = request.description
                 it[PostVariants.contentJson] = request.contentJson
                 it[PostVariants.contentHtml] = request.contentHtml
@@ -664,14 +681,33 @@ class PostService(
     }.any()
 
     internal fun applyScheduledPostSettings(postId: Long, blogId: Long, variant: ResultRow, now: Instant) {
-        val draft = variant.readStudioDraft() ?: return
-        val settings = draft.content.postSettings ?: return
-        writePostSettings(postId, blogId, settings, now)
-        val withoutAppliedSettings = draft.copy(
-            content = draft.content.copy(postSettings = null, postSettingsVersion = null)
-        )
+        val draft = variant.readStudioDraft()
+        val scheduleSnapshot = variant[PostVariants.scheduledPostSettings]
+            ?.let { Json.decodeFromString<ScheduledPostSettingsSnapshot>(it) }
+        val settings = if (scheduleSnapshot != null) {
+            if (scheduleSnapshot.settings != null) {
+                val currentPostVersion = Posts.selectAll().where {
+                    (Posts.id eq postId) and (Posts.blogId eq blogId)
+                }.firstOrNull()?.get(Posts.updatedAt)?.toString()
+                    ?: throw NoSuchElementException("Post not found")
+                if (currentPostVersion != scheduleSnapshot.version) {
+                    throw StudioConflictException(
+                        "Shared post settings changed after scheduling. Review and reschedule this story before publication."
+                    )
+                }
+            }
+            scheduleSnapshot.settings
+        } else {
+            if (draft?.content?.postSettings != null) {
+                throw StudioConflictException(
+                    "This scheduled story has no reviewed settings snapshot. Review and reschedule it before publication."
+                )
+            }
+            null
+        }
+        settings?.let { writePostSettings(postId, blogId, it, now) }
         PostVariants.update({ PostVariants.id eq variant[PostVariants.id] }) {
-            it[PostVariants.studioDraft] = Json.encodeToString(withoutAppliedSettings)
+            it[PostVariants.scheduledPostSettings] = null
         }
     }
 
@@ -727,12 +763,14 @@ class PostService(
             contentHtml = revision.contentHtml, contentJson = revision.contentJson,
             scheduledAt = pending?.scheduledAt ?: variant.scheduledAt,
             publishedAt = pending?.publishedAt ?: variant.publishedAt,
-            postSettings = pending?.postSettings, postSettingsVersion = pending?.postSettingsVersion
+            postSettings = pending?.postSettings, postSettingsVersion = pending?.postSettingsVersion,
+            subtitle = revision.subtitle
         )
         if (pending != null && pending != content) {
             revisionService?.insertRevision(
                 variant.id, pending.title, pending.slug, pending.contentHtml, pending.contentJson,
-                pending.description, PostStatus.DRAFT, userId, Json.encodeToString(pending)
+                pending.description, PostStatus.DRAFT, userId, Json.encodeToString(pending),
+                subtitle = pending.subtitle
             )
         }
         variant.copy(studioDraft = writeStudioDraft(row, content))
@@ -815,6 +853,16 @@ class PostService(
                 throw StudioConflictException("Shared post settings changed. Review the latest settings before applying your edits.")
             }
             publicSettings?.let { writePostSettings(postId, blogId, it, now) }
+            val previousDraft = existingVariant?.readStudioDraft()?.content
+            val privateSettings = mergePostSettings(previousDraft?.postSettings, request.postSettings)
+            val scheduledSettingsSnapshot = if (request.status == PostStatus.SCHEDULED && keepSettingsPrivate) {
+                Json.encodeToString(
+                    ScheduledPostSettingsSnapshot(
+                        settings = privateSettings,
+                        version = request.postSettingsVersion ?: currentPost[Posts.updatedAt].toString()
+                    )
+                )
+            } else null
 
             if (existingVariant == null) {
                 PostVariants.insert {
@@ -822,6 +870,7 @@ class PostService(
                     it[PostVariants.languageCode] = lang
                     it[PostVariants.slug] = slug
                     it[PostVariants.title] = request.title.trim()
+                    it[PostVariants.subtitle] = request.subtitle?.trim()?.takeIf(String::isNotEmpty)
                     it[PostVariants.description] = request.description
                     it[PostVariants.contentJson] = request.contentJson ?: "{}"
                     it[PostVariants.contentHtml] = request.contentHtml ?: ""
@@ -829,12 +878,16 @@ class PostService(
                     it[PostVariants.status] = st.name
                     it[PostVariants.publishedAt] = if (st == PostStatus.PUBLISHED) (publishedInstant ?: now) else null
                     it[PostVariants.scheduledAt] = if (st == PostStatus.SCHEDULED) scheduledInstant else null
+                    it[PostVariants.scheduledPostSettings] = scheduledSettingsSnapshot
                     it[PostVariants.updatedAt] = now
                 }
             } else {
                 PostVariants.update({ (PostVariants.postId eq postId) and (PostVariants.languageCode eq lang) }) {
                     it[PostVariants.slug] = slug
                     it[PostVariants.title] = request.title.trim()
+                    request.subtitle?.let { subtitle ->
+                        it[PostVariants.subtitle] = subtitle.trim().takeIf(String::isNotEmpty)
+                    }
                     request.description?.let { d -> it[PostVariants.description] = d }
                     request.contentJson?.let { j -> it[PostVariants.contentJson] = j }
                     request.contentHtml?.let { h -> it[PostVariants.contentHtml] = h }
@@ -859,6 +912,12 @@ class PostService(
                         it[PostVariants.publishedAt] = publishedInstant
                     }
                     if (request.studioVersion != null) it[PostVariants.studioDraft] = null
+                    if (request.status == PostStatus.DRAFT || request.status == PostStatus.PUBLISHED ||
+                        (request.status == PostStatus.SCHEDULED && !keepSettingsPrivate)) {
+                        it[PostVariants.scheduledPostSettings] = null
+                    } else if (request.status == PostStatus.SCHEDULED) {
+                        it[PostVariants.scheduledPostSettings] = scheduledSettingsSnapshot
+                    }
                     it[PostVariants.updatedAt] = now
                 }
             }
@@ -867,24 +926,25 @@ class PostService(
                 .first()
             val variant = savedRow.toPostVariant().toDto()
             val privateContent = if (keepSettingsPrivate) {
-                val previousDraft = existingVariant?.readStudioDraft()?.content
                 if (previousDraft != null) {
                     previousDraft.copy(
                         title = request.title.trim(),
                         slug = request.slug.trim().lowercase(),
+                        subtitle = request.subtitle ?: previousDraft.subtitle,
                         description = request.description ?: previousDraft.description,
                         contentJson = request.contentJson ?: previousDraft.contentJson,
                         contentHtml = request.contentHtml ?: previousDraft.contentHtml,
-                        postSettings = mergePostSettings(previousDraft.postSettings, request.postSettings),
+                        postSettings = privateSettings,
                         scheduledAt = null,
                         publishedAt = null,
                         postSettingsVersion = request.postSettingsVersion ?: previousDraft.postSettingsVersion
                     )
-                } else request.postSettings?.let { settings ->
+                } else request.postSettings?.let {
                     StudioDraftContent(
                         variant.title, request.slug.trim().lowercase(), variant.description.orEmpty(),
-                        variant.contentJson, variant.contentHtml, postSettings = settings,
-                        postSettingsVersion = request.postSettingsVersion ?: currentPost[Posts.updatedAt].toString()
+                        variant.contentJson, variant.contentHtml, postSettings = privateSettings,
+                        postSettingsVersion = request.postSettingsVersion ?: currentPost[Posts.updatedAt].toString(),
+                        subtitle = request.subtitle.orEmpty()
                     )
                 }
             } else null
@@ -902,7 +962,8 @@ class PostService(
                 contentJson = saved.contentJson,
                 description = saved.description,
                 status = saved.status,
-                userId = userId
+                userId = userId,
+                subtitle = saved.subtitle
             )
             saved
         }
@@ -918,23 +979,40 @@ class PostService(
     ): PostVariantDto {
         val targetLanguage = preview.targetLanguage.trim().lowercase()
         require(preview.sourceLanguage != targetLanguage) { "Choose a different target language." }
-        require(preview.contentHtml.length <= 240_000) { "The reviewed translation is too large to save." }
         val post = getPostById(postId, blogId, includeStudioDrafts = true) ?: throw NoSuchElementException("Post not found")
+        if (post.variants.any { it.languageCode == targetLanguage }) {
+            throw StudioConflictException("A ${targetLanguage.uppercase()} variant already exists.")
+        }
         val source = post.variants.firstOrNull { it.languageCode == preview.sourceLanguage }
             ?: throw NoSuchElementException("Source language variant not found")
         if (StudioVersion(source.updatedAt, source.studioDraft?.revision) != preview.sourceVersion) {
             throw StudioConflictException("The source draft changed. Generate a new translation.")
         }
-        val validated = AiTranslationResult(preview.title, preview.slug, preview.description, preview.contentHtml)
+        require(preview.contentHtml.length <= 240_000) { "The reviewed translation is too large to save." }
+        val contentJson = preview.contentJson?.takeIf(String::isNotBlank)
+            ?: throw IllegalArgumentException("The reviewed article is still loading. Try saving again.")
+        require(contentJson.length <= 480_000) { "The reviewed article structure is too large to save." }
+        val contentDocument = runCatching { Json.parseToJsonElement(contentJson) }.getOrElse {
+            throw IllegalArgumentException("The reviewed article structure is invalid.")
+        }
+        require(contentDocument is JsonObject && contentDocument["type"] == JsonPrimitive("doc")) {
+            "The reviewed article structure is invalid."
+        }
+        val sourceContent = source.studioDraft?.content
+        val validated = AiTranslationResult(
+            preview.title, preview.slug, preview.description, preview.contentHtml, preview.subtitle
+        )
             .validatedAgainst(
-                source.studioDraft?.content?.contentHtml ?: source.contentHtml,
-                source.studioDraft?.content?.description ?: source.description
+                sourceContent?.contentHtml ?: source.contentHtml,
+                sourceContent?.description ?: source.description
             )
+            .copy(subtitle = preview.subtitle?.trim()?.takeIf(String::isNotEmpty))
         return saveVariant(
             postId, blogId, targetLanguage,
             UpdateVariantRequest(
-                title = validated.title, slug = validated.slug, description = validated.description,
-                contentHtml = validated.contentHtml, status = PostStatus.DRAFT
+                title = validated.title, slug = validated.slug, subtitle = validated.subtitle,
+                description = validated.description,
+                contentHtml = validated.contentHtml, contentJson = contentJson, status = PostStatus.DRAFT
             ),
             userId = userId,
             translation = preview,
@@ -990,6 +1068,7 @@ class PostService(
                     it[PostVariants.languageCode] = v.languageCode
                     it[PostVariants.slug] = newSlug
                     it[PostVariants.title] = "${v.title} (Copy)"
+                    it[PostVariants.subtitle] = v.subtitle
                     it[PostVariants.description] = v.description
                     it[PostVariants.contentJson] = v.contentJson
                     it[PostVariants.contentHtml] = v.contentHtml
@@ -1050,6 +1129,7 @@ class PostService(
         languageCode = this[PostVariants.languageCode],
         slug = this[PostVariants.slug],
         title = this[PostVariants.title],
+        subtitle = this[PostVariants.subtitle],
         description = this[PostVariants.description],
         contentJson = this[PostVariants.contentJson],
         contentHtml = this[PostVariants.contentHtml],
@@ -1067,6 +1147,7 @@ class PostService(
             languageCode = this.languageCode,
             slug = this.slug,
             title = this.title,
+            subtitle = this.subtitle,
             description = this.description,
             contentJson = this.contentJson,
             contentHtml = this.contentHtml,

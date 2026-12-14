@@ -13,7 +13,8 @@ class RevisionService {
 
     internal fun insertRevision(
         variantId: Long, title: String, slug: String, contentHtml: String, contentJson: String,
-        description: String?, status: PostStatus, userId: Long?, studioContent: String? = null
+        description: String?, status: PostStatus, userId: Long?, studioContent: String? = null,
+        subtitle: String? = null
     ): Long =
         PostRevisions.insert {
             it[postVariantId] = variantId
@@ -21,6 +22,7 @@ class RevisionService {
             it[PostRevisions.slug] = slug
             it[PostRevisions.contentHtml] = contentHtml
             it[PostRevisions.contentJson] = contentJson
+            it[PostRevisions.subtitle] = subtitle
             it[PostRevisions.description] = description
             it[PostRevisions.status] = status.name
             it[PostRevisions.studioContent] = studioContent
@@ -33,48 +35,33 @@ class RevisionService {
             .where { PostRevisions.postVariantId eq variantId }
             .orderBy(PostRevisions.createdAt to SortOrder.DESC)
             .limit(30)
-            .map { row ->
-                val html = row[PostRevisions.contentHtml]
-                val wordCount = PostContent.wordCount(html)
-                PostRevisionDto(
-                    id = row[PostRevisions.id].value,
-                    postVariantId = variantId,
-                    title = row[PostRevisions.title],
-                    slug = row[PostRevisions.slug],
-                    contentHtml = html,
-                    contentJson = row[PostRevisions.contentJson],
-                    description = row[PostRevisions.description],
-                    status = PostStatus.valueOf(row[PostRevisions.status]),
-                    createdByUserId = row[PostRevisions.createdByUserId]?.value,
-                    createdByName = row.getOrNull(Users.name),
-                    createdAt = row[PostRevisions.createdAt].toString(),
-                    wordCount = wordCount,
-                    studioContent = row[PostRevisions.studioContent]?.let { Json.decodeFromString<StudioDraftContent>(it) }
-                )
-            }
+            .map { it.toPostRevisionDto(variantId) }
     }
 
     suspend fun getRevision(revisionId: Long, variantId: Long): PostRevisionDto? = dbQuery {
         (PostRevisions leftJoin Users).selectAll()
             .where { (PostRevisions.id eq revisionId) and (PostRevisions.postVariantId eq variantId) }
             .firstOrNull()
-            ?.let { row ->
-                val html = row[PostRevisions.contentHtml]
-                PostRevisionDto(
-                    id = row[PostRevisions.id].value,
-                    postVariantId = row[PostRevisions.postVariantId].value,
-                    title = row[PostRevisions.title],
-                    slug = row[PostRevisions.slug],
-                    contentHtml = html,
-                    contentJson = row[PostRevisions.contentJson],
-                    description = row[PostRevisions.description],
-                    status = PostStatus.valueOf(row[PostRevisions.status]),
-                    createdByUserId = row[PostRevisions.createdByUserId]?.value,
-                    createdByName = row.getOrNull(Users.name),
-                    createdAt = row[PostRevisions.createdAt].toString(),
-                    wordCount = PostContent.wordCount(html),
-                    studioContent = row[PostRevisions.studioContent]?.let { Json.decodeFromString<StudioDraftContent>(it) }
-                )
-            }
+            ?.let { it.toPostRevisionDto(variantId) }
+    }
+
+    private fun ResultRow.toPostRevisionDto(variantId: Long): PostRevisionDto {
+        val html = this[PostRevisions.contentHtml]
+        return PostRevisionDto(
+            id = this[PostRevisions.id].value,
+            postVariantId = variantId,
+            title = this[PostRevisions.title],
+            slug = this[PostRevisions.slug],
+            subtitle = this[PostRevisions.subtitle],
+            contentHtml = html,
+            contentJson = this[PostRevisions.contentJson],
+            description = this[PostRevisions.description],
+            status = PostStatus.valueOf(this[PostRevisions.status]),
+            createdByUserId = this[PostRevisions.createdByUserId]?.value,
+            createdByName = getOrNull(Users.name),
+            createdAt = this[PostRevisions.createdAt].toString(),
+            wordCount = PostContent.wordCount(html),
+            studioContent = this[PostRevisions.studioContent]?.let { Json.decodeFromString<StudioDraftContent>(it) }
+        )
     }
 }

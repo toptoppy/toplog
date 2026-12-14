@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useEffect } from 'react'
+import React, { useEffect, useRef } from 'react'
 import { Sparkles, Check } from 'lucide-react'
 import { AiStatus } from '@/lib/types'
 import type { TranslationPreview } from '@/lib/api'
@@ -26,6 +26,42 @@ interface AiTranslateModalProps {
   onSavePreview?: () => void
   error?: string
   existingLanguages?: string[]
+  source?: {
+    languageCode: string
+    title: string
+    subtitle?: string | null
+    slug?: string
+    description?: string | null
+    contentHtml: string
+  } | null
+}
+
+function escapeHtml(value: string) {
+  return value.replace(/[&<>"']/g, character => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  })[character]!)
+}
+
+function sourceArticleDocument(source: NonNullable<AiTranslateModalProps['source']>) {
+  const lang = escapeHtml(source.languageCode)
+  const subtitle = source.subtitle?.trim()
+    ? `<p class="subtitle">${escapeHtml(source.subtitle)}</p>`
+    : ''
+  const description = source.description?.trim()
+    ? `<p class="description">${escapeHtml(source.description)}</p>`
+    : ''
+  const slug = source.slug?.trim() ? `<p class="slug">/${escapeHtml(source.slug)}</p>` : ''
+  const body = source.contentHtml || '<p>No article body yet.</p>'
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>
+    *{box-sizing:border-box}body{margin:0;padding:1rem;color:#18181b;font:16px/1.65 system-ui,sans-serif;overflow-wrap:anywhere}
+    h1{margin:0 0 .5rem;font-size:1.5rem;line-height:1.25}.subtitle{margin:0 0 .75rem;color:#52525b;font-size:1.1rem}
+    .description{margin:.75rem 0;color:#71717a;font-size:.9rem;font-style:italic}.slug{margin:.5rem 0;color:#71717a;font:12px ui-monospace,monospace;overflow-wrap:anywhere}
+    article img{max-width:100%;height:auto}article pre{max-width:100%;overflow:auto}article table{max-width:100%;border-collapse:collapse}
+  </style></head><body><main><h1>${escapeHtml(source.title || 'Untitled story')}</h1>${subtitle}${slug}${description}<article>${body}</article></main></body></html>`
 }
 
 export default function AiTranslateModal({
@@ -42,7 +78,11 @@ export default function AiTranslateModal({
   onSavePreview,
   error,
   existingLanguages = [],
+  source,
 }: AiTranslateModalProps) {
+  const previewRef = useRef(preview)
+  previewRef.current = preview
+
   // Automatically select the counterpart language if not already set or invalid
   useEffect(() => {
     if (!isOpen) return
@@ -88,24 +128,62 @@ export default function AiTranslateModal({
 
       {error && <p role="alert" className="mt-3 text-sm text-console-danger">{error}</p>}
       {preview ? (
-        <fieldset disabled={translating} className="mt-4 max-h-[60vh] space-y-3 overflow-auto">
-          <legend className="text-sm font-semibold">
-            {activeOption.label} → {getLanguageOption(preview.targetLanguage).label}
-          </legend>
+        <div className="mt-4 max-h-[60vh] space-y-4 overflow-auto">
           <p className="text-sm text-console-muted">
-            Review the translation from the saved source revision. Keep links and code intact; you can make structural edits in the draft after saving.
+            Compare the saved source with the editable translation. Keep links and code intact; structural edits can be made in the draft after saving.
           </p>
-          <TextInput label="Title" value={preview.title}
-            onChange={title => onChangePreview?.({ ...preview, title })} />
-          <TextInput label="URL slug" value={preview.slug}
-            onChange={slug => onChangePreview?.({ ...preview, slug })} />
-          {preview.description != null && <TextArea label="Description" value={preview.description}
-            onChange={description => onChangePreview?.({ ...preview, description })} />}
-          <div inert={translating}>
-            <TipTapEditor embedded preserveSourceMarkup content={preview.contentHtml} languageCode={preview.targetLanguage}
-              onChange={contentHtml => onChangePreview?.({ ...preview, contentHtml })} />
+          <p className="text-xs text-console-muted">
+            Source version used: {preview.sourceVersion.draftRevision
+              ? `private draft revision ${preview.sourceVersion.draftRevision} · variant updated ${preview.sourceVersion.updatedAt}`
+              : `saved variant updated ${preview.sourceVersion.updatedAt}`}
+          </p>
+          <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2">
+            {source ? (
+              <section className="min-w-0 space-y-2" aria-label={`Source article in ${getLanguageOption(source.languageCode).label}`}>
+                <h2 className="text-sm font-semibold">
+                  Saved source · {getLanguageOption(source.languageCode).label}
+                </h2>
+                <iframe
+                  title={`${getLanguageOption(source.languageCode).label} source article`}
+                  sandbox=""
+                  referrerPolicy="no-referrer"
+                  srcDoc={sourceArticleDocument(source)}
+                  className="block h-[min(55vh,640px)] min-h-64 w-full rounded-element border border-console-line bg-white"
+                />
+              </section>
+            ) : (
+              <p role="status" className="text-sm text-console-muted">The saved source is unavailable for comparison.</p>
+            )}
+            <fieldset disabled={translating} className="min-w-0 space-y-3">
+              <legend className="text-sm font-semibold">
+                Editable translation · {getLanguageOption(preview.targetLanguage).label}
+              </legend>
+              <TextInput label="Title" value={preview.title}
+                onChange={title => onChangePreview?.({ ...preview, title })} />
+              <TextArea label="Display subtitle" value={preview.subtitle ?? ''}
+                onChange={subtitle => onChangePreview?.({ ...preview, subtitle })} />
+              <p className="text-xs text-console-muted">
+                Optional text shown beneath the title; separate from the SEO description.
+              </p>
+              <TextInput label="URL slug" value={preview.slug}
+                onChange={slug => onChangePreview?.({ ...preview, slug })} />
+              {preview.description != null && <TextArea label="Description" value={preview.description}
+                onChange={description => onChangePreview?.({ ...preview, description })} />}
+              <div inert={translating}>
+                <TipTapEditor embedded preserveSourceMarkup content={preview.contentHtml} languageCode={preview.targetLanguage}
+                  onInitialContent={(contentHtml, contentJson) => {
+                    const current = previewRef.current
+                    if (current) onChangePreview?.({ ...current, contentHtml, contentJson })
+                  }}
+                  onChange={(contentHtml, contentJson) => {
+                    const current = previewRef.current
+                    if (current) onChangePreview?.({ ...current, contentHtml, contentJson })
+                  }} />
+              </div>
+              {!preview.contentJson && <p role="status" className="text-xs text-console-muted">Preparing editable translation…</p>}
+            </fieldset>
           </div>
-        </fieldset>
+        </div>
       ) : <div className="mt-4 space-y-4">
         <fieldset>
           <legend className="mb-2 block text-sm font-medium text-console-ink">
@@ -171,7 +249,7 @@ export default function AiTranslateModal({
         {preview ? <Button
           label={translating ? 'Saving translation…' : 'Save as draft'}
           variant="primary"
-          isDisabled={translating || !preview.title.trim() || !preview.slug.trim()}
+          isDisabled={translating || !preview.title.trim() || !preview.slug.trim() || !preview.contentJson}
           onClick={onSavePreview}
         /> : <Button
           label={translating ? `Translating into ${targetOption.label}...` : `Translate to ${targetOption.label}`}

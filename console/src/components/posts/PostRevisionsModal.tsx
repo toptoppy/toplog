@@ -184,6 +184,7 @@ export default function PostRevisionsModal({
                       label={`Snapshot #${selectedRevision.id}`}
                       title={selectedRevision.studioContent?.title ?? selectedRevision.title}
                       slug={selectedRevision.studioContent?.slug ?? selectedRevision.slug}
+                      subtitle={selectedRevision.studioContent?.subtitle ?? selectedRevision.subtitle ?? ''}
                       description={selectedRevision.studioContent?.description ?? selectedRevision.description}
                       html={selectedRevision.studioContent?.contentHtml ?? selectedRevision.contentHtml}
                       languageCode={activeLang}
@@ -192,6 +193,7 @@ export default function PostRevisionsModal({
                       label="Current draft"
                       title={currentDraft.title}
                       slug={currentDraft.slug}
+                      subtitle={currentDraft.subtitle ?? ''}
                       description={currentDraft.description}
                       html={currentDraft.contentHtml}
                       languageCode={activeLang}
@@ -210,13 +212,17 @@ export default function PostRevisionsModal({
                   </div>
                 )}
 
+                {(selectedRevision.studioContent?.subtitle ?? selectedRevision.subtitle) && (
+                  <p lang={activeLang} className="mb-3 text-sm font-medium text-neutral-700">
+                    {selectedRevision.studioContent?.subtitle ?? selectedRevision.subtitle}
+                  </p>
+                )}
+
                 {previewTab === 'preview' ? (
                   <div className="rounded-element border border-neutral-200/80 bg-white p-6 shadow-astryx-low">
-                    <div
-                      className="prose prose-zinc max-w-none text-neutral-900 text-sm leading-relaxed"
-                      dangerouslySetInnerHTML={{
-                        __html: selectedRevision.contentHtml || '<p class="text-neutral-400 italic">Snapshot body is empty.</p>',
-                      }}
+                    <RevisionHtmlPreview
+                      label={`Snapshot #${selectedRevision.id}`}
+                      html={selectedRevision.contentHtml}
                     />
                   </div>
                 ) : (
@@ -266,10 +272,11 @@ export default function PostRevisionsModal({
   )
 }
 
-function RevisionContent({ label, title, slug, description, html, languageCode }: {
+function RevisionContent({ label, title, slug, subtitle, description, html, languageCode }: {
   label: string
   title: string
   slug: string
+  subtitle?: string | null
   description?: string | null
   html: string
   languageCode: string
@@ -278,10 +285,47 @@ function RevisionContent({ label, title, slug, description, html, languageCode }
     <section className="min-w-0 rounded-element border border-neutral-200 bg-white p-3" aria-label={label}>
       <h4 className="font-semibold">{label}</h4>
       <p lang={languageCode} className="mt-2 break-words font-medium">{title || 'Untitled story'}</p>
+      {subtitle && <p lang={languageCode} className="mt-1 break-words text-sm text-neutral-600">{subtitle}</p>}
       <p className="break-all text-xs text-neutral-500">/{slug}</p>
       {description && <p className="mt-2 text-sm text-neutral-600">{description}</p>}
-      <div className="prose prose-zinc mt-3 max-w-none break-words text-sm"
-        dangerouslySetInnerHTML={{ __html: html || '<p>Draft body is empty.</p>' }} />
+      <div className="mt-3">
+        <RevisionHtmlPreview label={label} html={html} languageCode={languageCode} />
+      </div>
     </section>
+  )
+}
+
+function RevisionHtmlPreview({ label, html, languageCode = 'en' }: {
+  label: string
+  html: string
+  languageCode?: string
+}) {
+  const escapedLanguageCode = languageCode.replace(/[&"<>]/g, character => ({
+    '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;',
+  })[character]!)
+  const srcDoc = `<!doctype html>
+<html lang="${escapedLanguageCode}">
+<head>
+  <meta charset="utf-8">
+  <meta name="referrer" content="no-referrer">
+  <style>
+    body { color: #18181b; font: 14px/1.6 system-ui, sans-serif; overflow-wrap: anywhere; }
+    img, video, iframe { max-width: 100%; }
+    pre { overflow-x: auto; white-space: pre-wrap; }
+    table { border-collapse: collapse; max-width: 100%; }
+    td, th { border: 1px solid #d4d4d8; padding: 0.35rem 0.5rem; }
+  </style>
+</head>
+<body>${html || '<p>Content is empty.</p>'}</body>
+</html>`
+
+  return (
+    <iframe
+      title={`${label} content preview`}
+      sandbox=""
+      referrerPolicy="no-referrer"
+      srcDoc={srcDoc}
+      className="block min-h-64 w-full border-0 bg-white"
+    />
   )
 }

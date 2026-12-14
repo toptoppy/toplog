@@ -12,7 +12,11 @@ private val tableCellBlockElements = setOf(
     "hr", "ol", "p", "pre", "table", "ul"
 )
 
-internal fun AiTranslationResult.validatedAgainst(sourceHtml: String, sourceDescription: String?): AiTranslationResult {
+internal fun AiTranslationResult.validatedAgainst(
+    sourceHtml: String,
+    sourceDescription: String?,
+    sourceSubtitle: String? = null
+): AiTranslationResult {
     val cleanTitle = title.trim()
     val cleanSlug = slug.trim()
     if (!validAiLabel(cleanTitle, 255) || cleanSlug.length > 255 || !translationSlug.matches(cleanSlug)) {
@@ -21,6 +25,10 @@ internal fun AiTranslationResult.validatedAgainst(sourceHtml: String, sourceDesc
     val cleanDescription = description?.trim()
     if (!sourceDescription.isNullOrBlank() && cleanDescription.isNullOrBlank()) {
         throw AiProviderException("The AI translation omitted the description. Try generating it again.")
+    }
+    val cleanSubtitle = subtitle?.trim()
+    if (!sourceSubtitle.isNullOrBlank() && cleanSubtitle.isNullOrBlank()) {
+        throw AiProviderException("The AI translation omitted the display subtitle. Try generating it again.")
     }
 
     val source = parseArticle(sourceHtml)
@@ -35,6 +43,7 @@ internal fun AiTranslationResult.validatedAgainst(sourceHtml: String, sourceDesc
     return copy(
         title = cleanTitle,
         slug = cleanSlug,
+        subtitle = cleanSubtitle.takeUnless { sourceSubtitle.isNullOrBlank() },
         description = cleanDescription.takeUnless { sourceDescription.isNullOrBlank() },
         contentHtml = normalizeImportedTableCells(translated).html()
     )
@@ -63,7 +72,9 @@ private fun withoutSyntaxHighlighting(article: Element): Element {
 private fun normalizeEditorMarkup(article: Element, stripTrailingEditorParagraph: Boolean = false): Element {
     val comparable = normalizeImportedTableCells(withoutSyntaxHighlighting(article))
     for (wrapper in comparable.select("div.tableWrapper")) {
-        if (wrapper.childrenSize() == 1 && wrapper.child(0).tagName() == "table") {
+        val isDefaultEditorWrapper =
+            wrapper.attributes().asList().all { it.key == "class" } && wrapper.attr("class") == "tableWrapper"
+        if (isDefaultEditorWrapper && wrapper.childrenSize() == 1 && wrapper.child(0).tagName() == "table") {
             wrapper.unwrap()
         }
     }

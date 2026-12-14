@@ -35,7 +35,7 @@ vi.mock('@/components/editor/TipTapEditor', () => ({
 
 const initialVariant: PostVariant = {
   id: 4, postId: 17, languageCode: 'en', title: 'A draft', slug: 'draft-17-en',
-  description: '', contentHtml: '', contentJson: '{}', status: 'DRAFT',
+  subtitle: null, description: '', contentHtml: '', contentJson: '{}', status: 'DRAFT',
   updatedAt: '2026-12-12T12:00:00Z', publishedAt: null, scheduledAt: null,
 }
 
@@ -92,6 +92,141 @@ describe('New Post publication recovery', () => {
     expect(readLocalDraft(newPostDraftStorageKey(1, 5))).toBeNull()
     expect(mocks.push).toHaveBeenCalledWith('/blogs/1/posts/17?lang=en')
     expect(mocks.updateVariant).toHaveBeenCalledTimes(2)
+  })
+
+  it('saves the optional display subtitle as story content, separate from the SEO description', async () => {
+    mocks.create.mockImplementationOnce(async (_blogId, draft) => ({
+      id: 17,
+      updatedAt: 'base',
+      variants: [{
+        ...initialVariant,
+        title: draft.title,
+        subtitle: draft.subtitle ?? null,
+        description: draft.description ?? null,
+        contentHtml: draft.contentHtml,
+        contentJson: draft.contentJson,
+      }],
+      tags: [],
+    }))
+    render(<NewPostPage />)
+
+    fireEvent.change(await screen.findByLabelText('Story title'), { target: { value: 'A story' } })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Display subtitle' }), {
+      target: { value: 'A distinct display subtitle' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save Draft' }))
+
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith('/blogs/1/posts/17?lang=en'))
+    expect(mocks.create).toHaveBeenCalledWith(1, expect.objectContaining({
+      title: 'A story',
+      subtitle: 'A distinct display subtitle',
+      description: '',
+    }))
+    expect(mocks.updateVariant).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['  Padded display subtitle  ', 'Padded display subtitle'],
+    [' \n\t ', null],
+  ] as const)('accepts a server-normalized subtitle on first create (%j)', async (subtitle, savedSubtitle) => {
+    mocks.create.mockResolvedValueOnce({
+      id: 17,
+      updatedAt: 'base',
+      variants: [{
+        ...initialVariant,
+        title: 'A story',
+        subtitle: savedSubtitle,
+      }],
+      tags: [],
+    })
+    render(<NewPostPage />)
+
+    fireEvent.change(await screen.findByLabelText('Story title'), { target: { value: 'A story' } })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Display subtitle' }), { target: { value: subtitle } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save Draft' }))
+
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith('/blogs/1/posts/17?lang=en'))
+    expect(mocks.create).toHaveBeenCalledWith(1, expect.objectContaining({ subtitle }))
+    expect(screen.queryByText('The account draft differs from this browser’s copy. Compare versions before saving.'))
+      .not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['  Padded display subtitle  ', 'Padded display subtitle'],
+    [' \n\t ', null],
+  ] as const)('accepts a server-normalized subtitle when retrying an ambiguous create (%j)', async (subtitle, savedSubtitle) => {
+    mocks.create.mockRejectedValueOnce(new Error('Connection dropped after creating the draft'))
+      .mockResolvedValueOnce({
+        id: 17,
+        updatedAt: 'base',
+        variants: [{
+          ...initialVariant,
+          title: 'A story',
+          subtitle: savedSubtitle,
+        }],
+        tags: [],
+      })
+    render(<NewPostPage />)
+
+    fireEvent.change(await screen.findByLabelText('Story title'), { target: { value: 'A story' } })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Display subtitle' }), { target: { value: subtitle } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save Draft' }))
+    expect(await screen.findByText('Connection dropped after creating the draft')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save Draft' }))
+
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith('/blogs/1/posts/17?lang=en'))
+    expect(mocks.create).toHaveBeenCalledTimes(2)
+    expect(mocks.create).toHaveBeenNthCalledWith(2, 1, expect.objectContaining({ subtitle }))
+    expect(screen.queryByText('The account draft differs from this browser’s copy. Compare versions before saving.'))
+      .not.toBeInTheDocument()
+  })
+
+  it('blocks replay when the remote private draft intentionally cleared its subtitle', async () => {
+    mocks.create.mockRejectedValueOnce(new Error('Connection dropped after creating the draft'))
+      .mockImplementationOnce(async (_blogId, original) => ({
+        id: 17,
+        updatedAt: 'base',
+        variants: [{
+          ...initialVariant,
+          title: original.title,
+          slug: original.slug,
+          subtitle: original.subtitle,
+          description: original.description,
+          contentHtml: original.contentHtml,
+          contentJson: original.contentJson,
+          studioDraft: {
+            revision: 'remote-revision',
+            savedAt: '2026-12-12T12:01:00Z',
+            content: { ...original, subtitle: null },
+          },
+        }],
+        tags: [],
+      }))
+    render(<NewPostPage />)
+
+    fireEvent.change(await screen.findByLabelText('Story title'), { target: { value: 'A story' } })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Display subtitle' }), {
+      target: { value: 'Published subtitle' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save Draft' }))
+    expect(await screen.findByText('Connection dropped after creating the draft')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save Draft' }))
+
+    expect(await screen.findByText('The account draft differs from this browser’s copy. Compare versions before saving.'))
+      .toBeInTheDocument()
+    expect(mocks.create).toHaveBeenCalledTimes(2)
+    expect(mocks.updateVariant).not.toHaveBeenCalled()
+    expect(mocks.push).not.toHaveBeenCalled()
+  })
+
+  it('keeps the keyboard shortcuts reference visible and opens it from New Post', async () => {
+    render(<NewPostPage />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Keyboard shortcuts' }))
+
+    expect(await screen.findByRole('heading', { name: 'Keyboard Shortcuts' })).toBeInTheDocument()
   })
 
   it.each([320, 375, 768, 1024])('keeps the New Post editor and actions usable at %i px', async width => {

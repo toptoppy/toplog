@@ -62,8 +62,18 @@ vi.mock('@/components/posts/PublishChecklistPopover', () => ({ default: () => nu
 vi.mock('@/components/posts/PublishStoryDialog', () => ({ default: () => null }))
 vi.mock('@/components/posts/StudioRecoveryDialog', () => ({ default: () => null }))
 vi.mock('@/components/posts/StoryTitle', () => ({
-  default: ({ title, onChange }: { title: string; onChange: (value: string) => void }) => (
-    <input aria-label="Story title" value={title} onChange={event => onChange(event.target.value)} />
+  default: ({
+    title, onChange, subtitle, onSubtitleChange,
+  }: {
+    title: string
+    onChange: (value: string) => void
+    subtitle: string
+    onSubtitleChange: (value: string) => void
+  }) => (
+    <>
+      <input aria-label="Story title" value={title} onChange={event => onChange(event.target.value)} />
+      <input aria-label="Display subtitle" value={subtitle} onChange={event => onSubtitleChange(event.target.value)} />
+    </>
   ),
 }))
 vi.mock('@/components/posts/PostSettingsDrawer', () => ({
@@ -161,6 +171,7 @@ const post = {
 describe('PostStudioPage SEO suggestion freshness', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    localStorage.clear()
     mocks.api.blogs.get.mockResolvedValue(blog)
     mocks.api.posts.get.mockResolvedValue(post)
     mocks.api.ai.status.mockResolvedValue({
@@ -212,5 +223,52 @@ describe('PostStudioPage SEO suggestion freshness', () => {
     await waitFor(() => {
       expect(screen.getByTestId('seo-suggestions')).toHaveTextContent('No suggestions')
     })
+  })
+
+  it('keeps an intentionally empty restored subtitle instead of falling back to the live variant', async () => {
+    mocks.api.posts.get.mockResolvedValue({
+      ...post,
+      variants: [{
+        ...variant,
+        status: 'PUBLISHED',
+        subtitle: 'Current published subtitle',
+        studioDraft: {
+          revision: 'draft-2',
+          savedAt: '2026-12-02T00:00:00Z',
+          content: {
+            title: 'Restored snapshot',
+            slug: 'original-title',
+            subtitle: null,
+            description: 'Restored description',
+            contentHtml: '<p>Restored copy.</p>',
+            contentJson: '{}',
+          },
+        },
+      }],
+    })
+
+    render(<PostStudioPage />)
+
+    expect(await screen.findByRole('textbox', { name: 'Story title' })).toHaveValue('Restored snapshot')
+    expect(screen.getByRole('textbox', { name: 'Display subtitle' })).toHaveValue('')
+    expect(mocks.api.posts.updateVariant).not.toHaveBeenCalled()
+  })
+
+  it('warns when an older scheduled story needs settings review', async () => {
+    mocks.api.posts.get.mockResolvedValue({
+      ...post,
+      variants: [{
+        ...variant,
+        status: 'SCHEDULED',
+        scheduledAt: '2026-12-12T00:00:00Z',
+        requiresScheduleReview: true,
+      }],
+    })
+
+    render(<PostStudioPage />)
+
+    expect(await screen.findByText(
+      'This schedule needs review before it can publish. Review its settings and reschedule it to continue.',
+    )).toBeInTheDocument()
   })
 })

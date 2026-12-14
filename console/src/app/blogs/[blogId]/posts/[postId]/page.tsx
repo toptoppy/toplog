@@ -10,7 +10,8 @@ import { usePostContentPreview } from '@/lib/usePostContentPreview'
 import { parseSeriesOrder, seriesFormFromPost } from '@/lib/post-series'
 import {
   postStudioDraftStorageKey, queueDraftWrite, readLocalDraft, sameStudioVersion, studioPostSettings, studioSettingsDelta,
-  studioSettingsForSave, studioVersion, suggestedStorySlug, workingSlug, writeLocalDraft, type RecoveryDraft,
+  studioSettingsForSave, studioSubtitle, studioVersion, suggestedStorySlug, workingSlug, writeLocalDraft,
+  type RecoveryDraft,
 } from '@/lib/studio-draft'
 import { isThaiLanguage, thaiBodyCharacterCount, writingMetricsLabel } from '@/lib/thai-publishing'
 import { useFocusReturn } from '@/lib/use-focus-return'
@@ -68,7 +69,7 @@ import { Spinner } from '@astryxdesign/core/Spinner'
 type WritingSession = {
   language: string
   version: StudioVersion
-  private: boolean
+  storesEditsPrivately: boolean
   recoveryKey: string
   saved: string
   latest: string
@@ -99,6 +100,7 @@ function PostStudioWriter({ blogId, postId, userId }: { blogId: number; postId: 
   const [activeLang, setActiveLang] = useState<string>('en')
   const [title, setTitle] = useState('')
   const [slug, setSlug] = useState('')
+  const [subtitle, setSubtitle] = useState('')
   const [description, setDescription] = useState('')
   const [contentHtml, setContentHtml] = useState('')
   const [contentJson, setContentJson] = useState('{}')
@@ -125,6 +127,14 @@ function PostStudioWriter({ blogId, postId, userId }: { blogId: number; postId: 
   const [targetAiLang, setTargetAiLang] = useState('')
   const [translating, setTranslating] = useState(false)
   const [translationPreview, setTranslationPreview] = useState<TranslationPreview | null>(null)
+  const [translationSource, setTranslationSource] = useState<{
+    languageCode: string
+    title: string
+    subtitle: string
+    slug: string
+    description: string
+    contentHtml: string
+  } | null>(null)
   const [translationError, setTranslationError] = useState('')
   const [draftTagIds, setDraftTagIds] = useState<number[] | undefined>(undefined)
   const [tagCatalog, setTagCatalog] = useState<Tag[]>([])
@@ -301,6 +311,7 @@ function PostStudioWriter({ blogId, postId, userId }: { blogId: number; postId: 
     const serverContent: StudioDraftContent = {
       title: savedDraft?.content.title ?? variant.title,
       slug: savedDraft?.content.slug ?? workingSlug(variant),
+      subtitle: studioSubtitle(savedDraft?.content, variant.subtitle),
       description: savedDraft?.content.description ?? variant.description ?? '',
       contentHtml: savedDraft?.content.contentHtml ?? variant.contentHtml ?? '',
       contentJson: savedDraft?.content.contentJson ?? variant.contentJson ?? '{}',
@@ -323,7 +334,7 @@ function PostStudioWriter({ blogId, postId, userId }: { blogId: number; postId: 
     writer.current = {
       language: variant.languageCode,
       version,
-      private: Boolean(savedDraft) || variant.status !== 'DRAFT' ||
+      storesEditsPrivately: Boolean(savedDraft) || variant.status !== 'DRAFT' ||
         Boolean(sourcePost?.variants.some(item => item.languageCode !== variant.languageCode && item.status !== 'DRAFT')),
       recoveryKey,
       saved: recoverySettings && settingsVersion !== savedDraft?.content.postSettingsVersion ? '' : JSON.stringify(serverContent),
@@ -335,6 +346,7 @@ function PostStudioWriter({ blogId, postId, userId }: { blogId: number; postId: 
     setActiveLang(variant.languageCode)
     setTitle(working.title)
     setSlug(working.slug)
+    setSubtitle(working.subtitle ?? '')
     setDescription(working.description)
     setContentHtml(working.contentHtml)
     setContentJson(working.contentJson)
@@ -357,7 +369,7 @@ function PostStudioWriter({ blogId, postId, userId }: { blogId: number; postId: 
   }
 
   const draftContent: StudioDraftContent = {
-    title, slug, description, contentHtml, contentJson,
+    title, slug, subtitle, description, contentHtml, contentJson,
     postSettings: {
       isFeatured, isPage, featuredImageUrl, canonicalUrl: canonicalUrl.trim(),
       seriesSlug: series.slug.trim(), seriesTitle: series.title.trim(), seriesOrder: parseSeriesOrder(series.order) ?? null,
@@ -487,6 +499,7 @@ function PostStudioWriter({ blogId, postId, userId }: { blogId: number; postId: 
       `language: "${activeLang}"`,
       `status: "${status}"`,
       `published_at: ${publishedAt ? `"${publishedAt}"` : 'null'}`,
+      subtitle ? `subtitle: "${subtitle.replace(/"/g, '\\"')}"` : null,
       description ? `description: "${description.replace(/"/g, '\\"')}"` : null,
       featuredImageUrl ? `featured_image: "${featuredImageUrl}"` : null,
       `tags: [${postTags}]`,
@@ -524,7 +537,7 @@ function PostStudioWriter({ blogId, postId, userId }: { blogId: number; postId: 
     )
     const payload = { ...content, postSettings, postSettingsVersion: postSettings ? current.settingsVersion : undefined }
     try {
-      if (current.private && !transition) {
+      if (current.storesEditsPrivately && !transition) {
         const draft = await api.posts.saveStudioDraft(blogId, postId, current.language, current.version, payload)
         current.version = { ...current.version, draftRevision: draft.revision }
         setPost(value => value && {
@@ -544,7 +557,7 @@ function PostStudioWriter({ blogId, postId, userId }: { blogId: number; postId: 
           current.settingsBase = { ...current.settingsBase, ...appliedSettings }
           current.settingsVersion = variant.postSettingsVersion ?? current.settingsVersion
         }
-        current.private = Boolean(variant.studioDraft) || variant.status !== 'DRAFT' ||
+        current.storesEditsPrivately = Boolean(variant.studioDraft) || variant.status !== 'DRAFT' ||
           Boolean(post?.variants.some(item => item.languageCode !== current.language && item.status !== 'DRAFT'))
         setPost(value => value && {
           ...value,
@@ -696,7 +709,7 @@ function PostStudioWriter({ blogId, postId, userId }: { blogId: number; postId: 
       if (await persistDraft(current, content, draftSignature, transition) && writer.current === current) {
         setShowPublishReview(false)
         setMessage(transition === 'PUBLISHED' ? 'Story published.' : transition === 'SCHEDULED'
-          ? 'Story scheduled.' : current.private ? 'Saved privately.' : 'Draft saved.')
+          ? 'Story scheduled.' : current.storesEditsPrivately ? 'Saved privately.' : 'Draft saved.')
       }
     } finally {
       explicitSave.current = false
@@ -741,6 +754,8 @@ function PostStudioWriter({ blogId, postId, userId }: { blogId: number; postId: 
     if (!target || !current || translating || explicitSave.current) return
     if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current)
     setTranslationError('')
+    setTranslationPreview(null)
+    setTranslationSource(null)
     setTranslating(true)
     try {
       const saved = await persistDraft(current, draftContent, draftSignature)
@@ -752,7 +767,17 @@ function PostStudioWriter({ blogId, postId, userId }: { blogId: number; postId: 
         targetLanguage: target,
         sourceVersion: current.version,
       })
-      if (writer.current === current) setTranslationPreview(preview)
+      if (writer.current === current) {
+        setTranslationSource({
+          languageCode: current.language,
+          title: draftContent.title,
+          subtitle: draftContent.subtitle ?? '',
+          slug: draftContent.slug,
+          description: draftContent.description,
+          contentHtml: draftContent.contentHtml,
+        })
+        setTranslationPreview(preview)
+      }
     } catch (failure) {
       setTranslationError(failure instanceof Error ? failure.message : 'Could not generate a translation.')
     } finally {
@@ -775,6 +800,7 @@ function PostStudioWriter({ blogId, postId, userId }: { blogId: number; postId: 
       setPost(updatedPost)
       if (writer.current === current) selectVariant(translatedVariant, updatedPost)
       setTranslationPreview(null)
+      setTranslationSource(null)
       setShowAiTranslateModal(false)
       setTargetAiLang('')
       setMessage(`${getLanguageOption(translatedVariant.languageCode).label} translation saved as a draft.`)
@@ -878,6 +904,8 @@ function PostStudioWriter({ blogId, postId, userId }: { blogId: number; postId: 
   }
 
   const suggestedSlug = suggestedStorySlug(title, postId, activeLang)
+  const requiresScheduleReview =
+    post?.variants.find(variant => variant.languageCode === activeLang)?.requiresScheduleReview === true
   const livePostUrl = getPublicUrl(post.variants.find(variant => variant.languageCode === activeLang)?.slug ?? slug)
   const counterpartVariant = post.variants.find((v) => v.languageCode !== activeLang)
   const publishTagNames = (draftTagIds ?? post.tags.map(tag => tag.id))
@@ -907,7 +935,7 @@ function PostStudioWriter({ blogId, postId, userId }: { blogId: number; postId: 
               <Badge
                 label={
                   autoSaveStatus === 'saving' ? 'Saving…' :
-                  autoSaveStatus === 'saved' ? `${writer.current?.private ? 'Saved privately' : 'Saved'} · ${savedTimeAgo || 'just now'}` :
+                  autoSaveStatus === 'saved' ? `${writer.current?.storesEditsPrivately ? 'Saved privately' : 'Saved'} · ${savedTimeAgo || 'just now'}` :
                   autoSaveStatus === 'unsaved' ? 'Unsaved changes' :
                   autoSaveStatus === 'error' ? 'Couldn’t save' : 'No unsaved changes'
                 }
@@ -1119,6 +1147,13 @@ function PostStudioWriter({ blogId, postId, userId }: { blogId: number; postId: 
           endContent={<Button ref={compareTrigger} label="Compare versions" size="sm" variant="secondary" isLoading={checkingRecovery}
             onClick={() => void openRecovery()} />} />
       )}
+      {requiresScheduleReview && (
+        <Banner
+          status="warning"
+          title="This schedule needs review before it can publish. Review its settings and reschedule it to continue."
+          container="section"
+        />
+      )}
       {message && (
         <Banner status="success" title={message} container="section" />
       )}
@@ -1252,7 +1287,8 @@ function PostStudioWriter({ blogId, postId, userId }: { blogId: number; postId: 
             </div>
           )}
           <div className="editor-writing-title mb-4">
-            <StoryTitle title={title} languageCode={activeLang} preview={editorMode === 'preview'} onChange={setTitle} />
+            <StoryTitle title={title} subtitle={subtitle} languageCode={activeLang}
+              preview={editorMode === 'preview'} onChange={setTitle} onSubtitleChange={setSubtitle} />
           </div>
 
           {/* TipTap Rich Editor embedded inside the aligned container */}
@@ -1265,9 +1301,16 @@ function PostStudioWriter({ blogId, postId, userId }: { blogId: number; postId: 
             onModeChange={setEditorMode}
             onUseImageAsCover={url => { setFeaturedImageUrl(url); setMessage('Cover image selected for this draft.') }}
             featuredImageUrl={featuredImageUrl}
+            previewTitle={title}
+            previewSubtitle={subtitle}
+            previewSlug={slug || suggestedSlug}
+            previewPostId={postId}
+            previewIsFeatured={isFeatured}
+            previewIsPage={isPage}
+            previewCanonicalUrl={canonicalUrl}
+            previewPublishedAt={publishedAt}
+            previewTagIds={draftTagIds ?? post?.tags.map(tag => tag.id)}
             previewDescription={description}
-            previewTags={publishTagNames}
-            previewReadingMinutes={readingMinutes}
             blogId={blogId}
             languageCode={activeLang}
             publicPostUrl={getPublicUrl(slug || suggestedSlug)}
@@ -1406,6 +1449,7 @@ function PostStudioWriter({ blogId, postId, userId }: { blogId: number; postId: 
         onClose={() => {
           setShowAiTranslateModal(false)
           setTranslationPreview(null)
+          setTranslationSource(null)
           setTranslationError('')
         }}
         activeLang={activeLang}
@@ -1415,6 +1459,7 @@ function PostStudioWriter({ blogId, postId, userId }: { blogId: number; postId: 
         translating={translating}
         onTranslate={handleAiTranslate}
         preview={translationPreview}
+        source={translationSource}
         onChangePreview={setTranslationPreview}
         onSavePreview={handleSaveTranslation}
         error={translationError}

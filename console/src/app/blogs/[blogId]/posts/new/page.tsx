@@ -3,12 +3,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
-import { ChevronLeft } from 'lucide-react'
+import { ChevronLeft, Command } from 'lucide-react'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
 import { Spinner } from '@astryxdesign/core/Spinner'
 import TipTapEditor from '@/components/editor/TipTapEditor'
+import KeyboardShortcutsModal from '@/components/posts/KeyboardShortcutsModal'
 import PublishStoryDialog from '@/components/posts/PublishStoryDialog'
 import StudioRecoveryDialog from '@/components/posts/StudioRecoveryDialog'
 import StoryTitle from '@/components/posts/StoryTitle'
@@ -18,7 +19,7 @@ import { SUPPORTED_LANGUAGES } from '@/lib/constants'
 import { publicBlogUrl } from '@/lib/public-blog-url'
 import {
   newPostDraftStorageKey, postStudioDraftStorageKey, queueDraftWrite, readLocalDraft, studioPostSettings, studioVersion,
-  suggestedStorySlug, workingSlug, writeLocalDraft, type RecoveryDraft,
+  studioSubtitle, suggestedStorySlug, workingSlug, writeLocalDraft, type RecoveryDraft,
 } from '@/lib/studio-draft'
 import type { Blog, Post, PostStatus, PostVariant, StudioDraftContent, StudioVersion, Tag } from '@/lib/types'
 
@@ -27,7 +28,7 @@ type AccountDraft = { postId: number; version: StudioVersion; postSettingsVersio
 type DraftRecovery = Partial<NewDraft> & { draftKey?: string; account?: AccountDraft; firstSubmission?: NewDraft }
 
 const emptyDraft: NewDraft = {
-  title: '', slug: '', description: '', contentHtml: '', contentJson: '{}', languageCode: 'en',
+  title: '', slug: '', subtitle: '', description: '', contentHtml: '', contentJson: '{}', languageCode: 'en',
   postSettings: { isFeatured: false, isPage: false, tagIds: [] },
 }
 
@@ -58,6 +59,7 @@ function NewPostWriter({ blogId, userId }: { blogId: number; userId: number }) {
   const [handoffFailed, setHandoffFailed] = useState(false)
   const [error, setError] = useState('')
   const [review, setReview] = useState(false)
+  const [showShortcutsModal, setShowShortcutsModal] = useState(false)
   const [replayConflict, setReplayConflict] = useState<{ post: Post; variant: PostVariant } | null>(null)
   const replayBlocked = useRef(false)
   const [showReplayComparison, setShowReplayComparison] = useState(false)
@@ -92,6 +94,7 @@ function NewPostWriter({ blogId, userId }: { blogId: number; userId: number }) {
         ...emptyDraft,
         title: recovery?.title ?? '',
         slug: recovery?.slug ?? '',
+        subtitle: recovery?.subtitle ?? '',
         description: recovery?.description ?? '',
         contentHtml: recovery?.contentHtml ?? '',
         contentJson: recovery?.contentJson ?? '{}',
@@ -147,6 +150,7 @@ function NewPostWriter({ blogId, userId }: { blogId: number; userId: number }) {
     const serverSettings = { ...studioPostSettings(post), ...serverDraft?.postSettings }
     const serverHasOriginal = (serverDraft?.title ?? variant.title) === original.title.trim() &&
       (serverDraft?.slug ?? workingSlug(variant)) === original.slug.trim().toLowerCase() &&
+      studioSubtitle(serverDraft, variant.subtitle).trim() === (original.subtitle ?? '').trim() &&
       (serverDraft?.description ?? variant.description ?? '') === original.description &&
       (serverDraft?.contentHtml ?? variant.contentHtml) === original.contentHtml &&
       (serverDraft?.contentJson ?? variant.contentJson) === original.contentJson &&
@@ -322,6 +326,8 @@ function NewPostWriter({ blogId, userId }: { blogId: number; userId: number }) {
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Button label="Keyboard shortcuts" variant="ghost" icon={<Command size={16} aria-hidden="true" />}
+            onClick={() => setShowShortcutsModal(true)} />
           <Button label={editorMode === 'edit' ? 'Preview' : 'Back to editing'} variant="ghost"
             onClick={() => setEditorMode(editorMode === 'edit' ? 'preview' : 'edit')} />
           <Button label="Save Draft" variant="secondary" isDisabled={busy || handoffFailed || !hasStory || Boolean(replayConflict)} onClick={() => void complete()} />
@@ -355,8 +361,9 @@ function NewPostWriter({ blogId, userId }: { blogId: number; userId: number }) {
       )}
 
       <div className="editor-writing-title" inert={busy}>
-        <StoryTitle title={draft.title} languageCode={draft.languageCode} preview={editorMode === 'preview'}
-          onChange={title => setDraft(value => ({ ...value, title }))} />
+        <StoryTitle title={draft.title} subtitle={draft.subtitle ?? ''} languageCode={draft.languageCode}
+          preview={editorMode === 'preview'} onChange={title => setDraft(value => ({ ...value, title }))}
+          onSubtitleChange={subtitle => setDraft(value => ({ ...value, subtitle }))} />
         {editorMode === 'edit' && (
           <div className="mt-3 flex flex-wrap items-start gap-4 text-sm text-console-muted">
             <label className="flex items-center gap-2">
@@ -391,8 +398,14 @@ function NewPostWriter({ blogId, userId }: { blogId: number; userId: number }) {
           mode={editorMode}
           onModeChange={setEditorMode}
           featuredImageUrl={draft.postSettings?.featuredImageUrl}
+          previewTitle={draft.title}
+          previewSubtitle={draft.subtitle}
+          previewSlug={draft.slug || assumedSlug}
+          previewPostId={account?.postId}
+          previewIsFeatured={draft.postSettings?.isFeatured}
+          previewIsPage={draft.postSettings?.isPage}
+          previewTagIds={draft.postSettings?.tagIds}
           previewDescription={draft.description}
-          previewReadingMinutes={readingMinutes}
           onWordCountChange={(_words, minutes) => setReadingMinutes(minutes)}
           onUseImageAsCover={featuredImageUrl => setDraft(value => ({
             ...value, postSettings: { ...value.postSettings, featuredImageUrl },
@@ -456,6 +469,7 @@ function NewPostWriter({ blogId, userId }: { blogId: number; userId: number }) {
           }}
           onClose={() => { setShowReplayComparison(false); requestAnimationFrame(() => compareTrigger.current?.focus()) }} />
       )}
+      <KeyboardShortcutsModal isOpen={showShortcutsModal} onClose={() => setShowShortcutsModal(false)} />
     </div>
   )
 }

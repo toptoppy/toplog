@@ -7,10 +7,13 @@ import com.app.infrastructure.database.DatabaseFactory
 import com.app.infrastructure.database.DatabaseFactory.dbQuery
 import com.app.service.AiTranslationResult
 import com.app.service.BlogService
+import com.app.service.ExportService
+import com.app.service.ImportService
 import com.app.service.PostService
 import com.app.service.PublicationSlugPolicy
 import com.app.service.RevisionService
 import com.app.service.SchedulerService
+import com.app.service.TagService
 import com.app.service.WritingFeedback
 import com.app.service.WritingFeedbackRequest
 import com.app.service.WritingProfile
@@ -30,6 +33,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -43,11 +47,14 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
+import java.io.ByteArrayInputStream
 import java.net.InetSocketAddress
 import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
+import java.util.zip.ZipInputStream
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -155,6 +162,71 @@ class ApiIntegrationTest {
             TransactionManager.defaultDatabase = previousDatabase
             DatabaseFactory.close()
         }
+    }
+
+    @Test
+    fun fullMarkdownBackupRoundTripsPostSubtitles(@TempDir tempDir: File) = testApplication {
+        application { configureApp(createTestConfig(tempDir), initDb = false, startScheduler = false) }
+        val client = createClient { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+        val token = client.post("/api/auth/register") {
+            contentType(ContentType.Application.Json)
+            setBody(RegisterRequest("subtitle-backup@example.test", "password123", "Subtitle backup"))
+        }.body<AuthResponse>().token
+        val blog = client.post("/api/console/blogs") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(CreateBlogRequest("subtitle-backup", "Subtitle backup"))
+        }.body<BlogDto>()
+        val subtitle = "A \"quoted\" subtitle\nwith another line"
+        client.post("/api/console/blogs/${blog.id}/posts") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(CreatePostRequest(
+                title = "Backup story",
+                slug = "backup-story",
+                subtitle = subtitle,
+                contentHtml = "<p>Backup body</p>",
+                status = PostStatus.PUBLISHED
+            ))
+        }.also { assertEquals(HttpStatusCode.Created, it.status) }
+
+        val postService = PostService()
+        val archive = ExportService(BlogService(), postService).generateExportZip(blog.id)
+        val markdown = ZipInputStream(ByteArrayInputStream(archive)).use { zip ->
+            var entry = zip.nextEntry
+            var result: String? = null
+            while (entry != null) {
+                if (entry.name == "posts/en/backup-story.md") {
+                    result = zip.readBytes().toString(Charsets.UTF_8)
+                    break
+                }
+                entry = zip.nextEntry
+            }
+            requireNotNull(result)
+        }
+        assertTrue(markdown.contains("subtitle: \"A \\\"quoted\\\" subtitle\\nwith another line\""))
+
+        val restoreBlog = client.post("/api/console/blogs") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(CreateBlogRequest("subtitle-backup-restore", "Subtitle backup restore"))
+        }.body<BlogDto>()
+        val imported = ImportService(postService, TagService()).importMarkdownBundle(
+            blogId = restoreBlog.id,
+            inputStream = ByteArrayInputStream(markdown.toByteArray(Charsets.UTF_8)),
+            isZip = false,
+            defaultLanguage = blog.defaultLanguage,
+            fallbackFilename = "backup-story.md"
+        )
+
+        assertTrue(imported.success)
+        assertEquals(1, imported.importedPostsCount)
+        val subtitles = transaction {
+            (Posts innerJoin PostVariants).selectAll()
+                .where { (Posts.blogId eq restoreBlog.id) and (PostVariants.title eq "Backup story") }
+                .map { it[PostVariants.subtitle] }
+        }
+        assertEquals(listOf(subtitle), subtitles)
     }
 
     @Test
@@ -345,7 +417,7 @@ class ApiIntegrationTest {
             "Latest", "shared-url", contentHtml = "<p>Latest</p>", status = PostStatus.PUBLISHED,
             studioVersion = StudioVersion(initial.updatedAt)
         )).body<PostVariantDto>()
-        val historyPath = "$postsPath/${first.id}/variants/en/revisions"
+        val historyPath = "$postsPath/${first.id}/variants/EN/revisions"
         val revision = client.get(historyPath) { bearerAuth(token) }.body<List<PostRevisionDto>>()
             .single { it.title == "Original" }
         val pending = StudioDraftContent("Private work", "private-url", "Private SEO", "{}", "<p>Private work</p>")
@@ -518,7 +590,7 @@ class ApiIntegrationTest {
             studioVersion = StudioVersion(discarded.updatedAt, discarded.studioDraft!!.revision)
         )).status)
         suspend fun reader(path: String) = client.get(path) { header(HttpHeaders.Host, "studio-review.localhost") }.bodyAsText()
-        assertTrue(reader("/thai-story").contains("""<html lang="th">"""))
+        assertTrue(reader("/thai-story").contains("""<html lang="en">"""))
         assertTrue(reader("/").contains("""<html lang="en">"""))
         assertEquals(HttpStatusCode.OK, save(first, UpdateVariantRequest(
             "Latest", "shared-url", contentHtml = "<h2>English section</h2>", status = PostStatus.PUBLISHED,
@@ -530,7 +602,7 @@ class ApiIntegrationTest {
             setBody(UpdateBlogRequest(defaultLanguage = "th"))
         }.status)
         val englishReader = reader("/shared-url")
-        assertTrue(englishReader.contains("""<html lang="en">"""))
+        assertTrue(englishReader.contains("""<html lang="th">"""))
         assertTrue(reader("/").contains("""<html lang="th">"""))
     }
 
@@ -651,6 +723,41 @@ class ApiIntegrationTest {
             ))
         }.body<PostVariantDto>()
         assertEquals(scheduledSettings, scheduled.studioDraft?.content?.postSettings)
+        assertEquals(
+            ScheduledPostSettingsSnapshot(scheduledSettings, post.updatedAt),
+            Json.decodeFromString(
+                transaction {
+                    PostVariants.selectAll().where { PostVariants.id eq scheduled.id }
+                        .first()[PostVariants.scheduledPostSettings]!!
+                }
+            )
+        )
+        val changedWorkingSettings = scheduledSettings.copy(
+            featuredImageUrl = liveCover,
+            tagIds = listOf(oldTag.id),
+            seriesSlug = "later-working-series",
+            seriesTitle = "Later working series",
+            seriesOrder = 3
+        )
+        val scheduledDraft = assertNotNull(scheduled.studioDraft)
+        val autosavedDraft = client.put("$thaiPath/studio-draft") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(StudioDraftRequest(
+                StudioVersion(scheduled.updatedAt, scheduledDraft.revision),
+                scheduledDraft.content.copy(postSettings = changedWorkingSettings)
+            ))
+        }.also { assertEquals(HttpStatusCode.OK, it.status) }.body<StudioDraftDto>()
+        assertEquals(changedWorkingSettings, autosavedDraft.content.postSettings)
+        assertEquals(
+            ScheduledPostSettingsSnapshot(scheduledSettings, post.updatedAt),
+            Json.decodeFromString(
+                transaction {
+                    PostVariants.selectAll().where { PostVariants.id eq scheduled.id }
+                        .first()[PostVariants.scheduledPostSettings]!!
+                }
+            )
+        )
         val beforePublish = client.get("$postsPath/${post.id}") { bearerAuth(token) }.body<PostDto>()
         assertEquals(liveCover, beforePublish.featuredImageUrl)
         assertEquals(listOf(oldTag.id), beforePublish.tags.map { it.id })
@@ -675,7 +782,12 @@ class ApiIntegrationTest {
         assertEquals(2, afterPublish.seriesOrder)
         val publishedThai = afterPublish.variants.single { it.languageCode == "th" }
         assertEquals(PostStatus.PUBLISHED, publishedThai.status)
-        assertNull(publishedThai.studioDraft?.content?.postSettings)
+        assertEquals(autosavedDraft, publishedThai.studioDraft)
+        assertEquals(changedWorkingSettings, publishedThai.studioDraft?.content?.postSettings)
+        assertNull(transaction {
+            PostVariants.selectAll().where { PostVariants.id eq publishedThai.id }
+                .first()[PostVariants.scheduledPostSettings]
+        })
     }
 
     @Test
@@ -702,7 +814,8 @@ class ApiIntegrationTest {
             bearerAuth(token)
             contentType(ContentType.Application.Json)
             setBody(UpdateVariantRequest(
-                "Earlier title", "live-story", contentHtml = "<p>Earlier copy</p>", status = PostStatus.DRAFT
+                "Earlier title", "live-story", subtitle = "Earlier display subtitle",
+                contentHtml = "<p>Earlier copy</p>", status = PostStatus.DRAFT
             ))
         }.body<PostVariantDto>()
         val historyPath = "$variantPath/revisions"
@@ -712,7 +825,8 @@ class ApiIntegrationTest {
             bearerAuth(token)
             contentType(ContentType.Application.Json)
             setBody(UpdateVariantRequest(
-                "Live title", "live-story", contentHtml = "<p>Live copy</p>", status = PostStatus.PUBLISHED,
+                "Live title", "live-story", subtitle = "Live display subtitle",
+                contentHtml = "<p>Live copy</p>", status = PostStatus.PUBLISHED,
                 studioVersion = StudioVersion(savedDraft.updatedAt)
             ))
         }.also { assertEquals(HttpStatusCode.OK, it.status) }
@@ -722,11 +836,121 @@ class ApiIntegrationTest {
         }.body<PostVariantDto>()
 
         assertEquals(PostStatus.PUBLISHED, restored.status)
+        assertEquals("Earlier display subtitle", restored.subtitle)
         assertEquals("<p>Earlier copy</p>", restored.contentHtml)
         assertEquals(
             "<p>Earlier copy</p>",
             client.get("/api/public/posts/live-story?subdomain=${blog.subdomain}")
                 .body<PublicPostDetailDto>().contentHtml
+        )
+
+        val clearedRevisionVariant = client.put(variantPath) {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(UpdateVariantRequest(
+                "Live title", "live-story", subtitle = "", contentHtml = "<p>Live copy</p>",
+                status = PostStatus.PUBLISHED, studioVersion = StudioVersion(restored.updatedAt)
+            ))
+        }.body<PostVariantDto>()
+        assertNull(clearedRevisionVariant.subtitle)
+        val nullSubtitleRevision = client.get(historyPath) { bearerAuth(token) }
+            .body<List<PostRevisionDto>>()
+            .first { it.title == "Live title" && it.subtitle == null }
+        client.put(variantPath) {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(UpdateVariantRequest(
+                "Live title", "live-story", subtitle = "Current display subtitle",
+                contentHtml = "<p>Live copy</p>", status = PostStatus.PUBLISHED,
+                studioVersion = StudioVersion(clearedRevisionVariant.updatedAt)
+            ))
+        }.also { assertEquals(HttpStatusCode.OK, it.status) }
+        val clearedByRestore = client.post("$historyPath/${nullSubtitleRevision.id}/restore") {
+            bearerAuth(token)
+        }.body<PostVariantDto>()
+        assertEquals(PostStatus.PUBLISHED, clearedByRestore.status)
+        assertNull(clearedByRestore.subtitle)
+    }
+
+    @Test
+    fun legacyRevisionRestorePreservesReviewedScheduledSettings(@TempDir tempDir: File) = testApplication {
+        application { configureApp(createTestConfig(tempDir), initDb = false, startScheduler = false) }
+        val client = createClient { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+        val token = client.post("/api/auth/register") {
+            contentType(ContentType.Application.Json)
+            setBody(RegisterRequest("scheduled-restore@example.test", "password123", "Scheduled restore"))
+        }.body<AuthResponse>().token
+        val blog = client.post("/api/console/blogs") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(CreateBlogRequest("scheduled-restore", "Scheduled restore"))
+        }.body<BlogDto>()
+        val postsPath = "/api/console/blogs/${blog.id}/posts"
+        val post = client.post(postsPath) {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(CreatePostRequest(
+                "Live English story", "live-english-story", status = PostStatus.PUBLISHED
+            ))
+        }.body<PostDto>()
+        val thaiPath = "$postsPath/${post.id}/variants/th"
+        val thaiDraft = client.post(thaiPath) {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(UpdateVariantRequest(
+                "Thai story", "thai-story", contentHtml = "<p>Thai draft</p>", status = PostStatus.DRAFT
+            ))
+        }.body<PostVariantDto>()
+        val oldRevision = client.get("$thaiPath/revisions") { bearerAuth(token) }
+            .body<List<PostRevisionDto>>().first { it.status == PostStatus.DRAFT }
+        val currentPost = client.get("$postsPath/${post.id}") { bearerAuth(token) }.body<PostDto>()
+        val scheduledSettings = UpdatePostRequest(featuredImageUrl = "https://images.example.test/reviewed.jpg")
+        val scheduledAt = Instant.now().plusSeconds(3600).toString()
+        val scheduled = client.put(thaiPath) {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(UpdateVariantRequest(
+                "Thai story", "thai-story", contentHtml = "<p>Scheduled copy</p>",
+                status = PostStatus.SCHEDULED, scheduledAt = scheduledAt,
+                studioVersion = StudioVersion(thaiDraft.updatedAt),
+                postSettings = scheduledSettings, postSettingsVersion = currentPost.updatedAt
+            ))
+        }.body<PostVariantDto>()
+        assertEquals(PostStatus.SCHEDULED, scheduled.status)
+        assertEquals(scheduledAt, scheduled.scheduledAt)
+        val scheduledDraft = assertNotNull(scheduled.studioDraft)
+        val changedWorkingSettings = scheduledSettings.copy(
+            featuredImageUrl = "https://images.example.test/unreviewed.jpg"
+        )
+        val savedWorkingDraft = client.put("$thaiPath/studio-draft") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(StudioDraftRequest(
+                StudioVersion(scheduled.updatedAt, scheduledDraft.revision),
+                scheduledDraft.content.copy(postSettings = changedWorkingSettings)
+            ))
+        }.also { assertEquals(HttpStatusCode.OK, it.status) }.body<StudioDraftDto>()
+        assertEquals(changedWorkingSettings, savedWorkingDraft.content.postSettings)
+
+        val reviewedSnapshotBefore = transaction {
+            PostVariants.selectAll().where { PostVariants.id eq scheduled.id }
+                .first()[PostVariants.scheduledPostSettings]!!
+        }
+        val restored = client.post("$thaiPath/revisions/${oldRevision.id}/restore") {
+            bearerAuth(token)
+        }.also { assertEquals(HttpStatusCode.OK, it.status) }.body<PostVariantDto>()
+        val reviewedSnapshotAfter = transaction {
+            PostVariants.selectAll().where { PostVariants.id eq scheduled.id }
+                .first()[PostVariants.scheduledPostSettings]!!
+        }
+
+        assertEquals(PostStatus.SCHEDULED, restored.status)
+        assertEquals(scheduledAt, restored.scheduledAt)
+        assertEquals(changedWorkingSettings, restored.studioDraft?.content?.postSettings)
+        assertEquals(reviewedSnapshotBefore, reviewedSnapshotAfter)
+        assertEquals(
+            ScheduledPostSettingsSnapshot(scheduledSettings, currentPost.updatedAt),
+            Json.decodeFromString(reviewedSnapshotAfter)
         )
     }
 
@@ -930,6 +1154,7 @@ class ApiIntegrationTest {
     @Test
     fun studioAiPreviewsTagsAndPrivateWritingProfiles(@TempDir tempDir: File) = testApplication {
         val reply = AtomicReference("")
+        val pilotBlogIds = mutableSetOf<Long>()
         val provider = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         provider.createContext("/v1/chat/completions") { exchange ->
             exchange.requestBody.use { it.readBytes() }
@@ -945,6 +1170,8 @@ class ApiIntegrationTest {
                     aiApiKey = "fixture-key",
                     aiBaseUrl = "http://127.0.0.1:${provider.address.port}/v1",
                     aiModel = "fixture-model",
+                    aiEditorialEnabled = true,
+                    aiEditorialBlogIds = pilotBlogIds,
                     aiWritingStyleEnabled = true
                 ), initDb = false, startScheduler = false)
             }
@@ -959,17 +1186,40 @@ class ApiIntegrationTest {
                 setBody(CreateBlogRequest(subdomain = name, title = name))
             }.body<BlogDto>()
             val blog = blog("studio-ai")
+            pilotBlogIds += blog.id
             val otherBlog = blog("studio-ai-other")
             val base = "/api/console/blogs/${blog.id}"
-            suspend fun create(title: String, lang: String, html: String, status: PostStatus = PostStatus.DRAFT) =
+            val allowedAiStatus = client.get("$base/ai/status") {
+                bearerAuth(token)
+            }.body<AiStatusDto>()
+            val otherAiStatus = client.get("/api/console/blogs/${otherBlog.id}/ai/status") {
+                bearerAuth(token)
+            }.body<AiStatusDto>()
+            assertTrue(allowedAiStatus.editorialEnabled)
+            assertTrue(allowedAiStatus.writingStyleEnabled)
+            assertFalse(otherAiStatus.editorialEnabled)
+            assertFalse(otherAiStatus.writingStyleEnabled)
+            suspend fun create(
+                title: String,
+                lang: String,
+                html: String,
+                status: PostStatus = PostStatus.DRAFT,
+                subtitle: String? = null
+            ) =
                 client.post("$base/posts") {
                     bearerAuth(token)
                     contentType(ContentType.Application.Json)
-                    setBody(CreatePostRequest(title, title.lowercase().replace(' ', '-'), lang, contentHtml = html, status = status))
+                    setBody(CreatePostRequest(
+                        title, title.lowercase().replace(' ', '-'), lang, contentHtml = html, status = status,
+                        subtitle = subtitle
+                    ))
                 }.body<PostDto>()
             suspend fun getPost(id: Long) = client.get("$base/posts/$id") { bearerAuth(token) }.body<PostDto>()
 
-            val english = create("English story", "en", """<h2>Start here</h2><p><a href="/guide">A practical guide</a></p>""")
+            val english = create(
+                "English story", "en", """<h2>Start here</h2><p><a href="/guide">A practical guide</a></p>""",
+                subtitle = "An English display subtitle"
+            )
             val thai = create("Thai story", "th", """<h2>เริ่มต้น</h2><p><a href="/guide">คู่มือปฏิบัติ</a></p>""")
             suspend fun preview(post: PostDto, from: String, to: String) = client.post("$base/posts/${post.id}/ai/translate") {
                 bearerAuth(token)
@@ -986,13 +1236,22 @@ class ApiIntegrationTest {
             reply.set("""{"title":"Missing markup"}""")
             assertEquals(HttpStatusCode.BadGateway, preview(english, "en", "th").status)
             assertEquals(1, getPost(english.id).variants.size)
-            reply.set(Json.encodeToString(AiTranslationResult("คู่มือ", "thai-draft", contentHtml = thai.variants.single().contentHtml)))
+            reply.set(Json.encodeToString(AiTranslationResult(
+                "คู่มือ", "thai-draft", contentHtml = thai.variants.single().contentHtml, subtitle = "คำบรรยาย"
+            )))
             val englishPreview = preview(english, "en", "th").body<TranslationPreviewDto>()
+            assertEquals("คำบรรยาย", englishPreview.subtitle)
             assertEquals(1, getPost(english.id).variants.size)
             val reviewedHtml = englishPreview.contentHtml.replace("เริ่มต้น", "เริ่มอ่านที่นี่")
-            val applied = apply(english, englishPreview.copy(title = "คู่มือฉบับร่าง", contentHtml = reviewedHtml)).body<PostVariantDto>()
+            val reviewedJson = """{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Reviewed translation"}]}]}"""
+            val applied = apply(
+                english,
+                englishPreview.copy(title = "คู่มือฉบับร่าง", contentHtml = reviewedHtml, contentJson = reviewedJson)
+            ).body<PostVariantDto>()
             assertEquals(PostStatus.DRAFT, applied.status)
             assertEquals("คู่มือฉบับร่าง", applied.title)
+            assertEquals("คำบรรยาย", applied.subtitle)
+            assertEquals(reviewedJson, applied.contentJson)
             assertEquals(reviewedHtml, getPost(english.id).variants.single { it.languageCode == "th" }.contentHtml)
             assertEquals(HttpStatusCode.Conflict, apply(english, englishPreview).status)
 
@@ -1010,7 +1269,47 @@ class ApiIntegrationTest {
             assertEquals(HttpStatusCode.Conflict, apply(thai, thaiPreview).status)
             assertEquals(1, getPost(thai.id).variants.size)
             val refreshedPreview = preview(thai, "th", "en").body<TranslationPreviewDto>()
-            assertEquals("en", apply(thai, refreshedPreview).body<PostVariantDto>().languageCode)
+            assertEquals(
+                "en",
+                apply(thai, refreshedPreview.copy(contentJson = """{"type":"doc","content":[]}"""))
+                    .body<PostVariantDto>().languageCode
+            )
+
+            val subtitleSource = create(
+                "Private subtitle source",
+                "en",
+                """<h2>Source heading</h2><p>Source body.</p>""",
+                status = PostStatus.PUBLISHED,
+                subtitle = "Published subtitle"
+            )
+            val subtitleSourceVariant = subtitleSource.variants.single()
+            val blankSubtitleDraft = client.put(
+                "$base/posts/${subtitleSource.id}/variants/en/studio-draft"
+            ) {
+                bearerAuth(token)
+                contentType(ContentType.Application.Json)
+                setBody(StudioDraftRequest(
+                    StudioVersion(subtitleSourceVariant.updatedAt),
+                    StudioDraftContent(
+                        title = subtitleSourceVariant.title,
+                        slug = subtitleSourceVariant.slug,
+                        description = subtitleSourceVariant.description.orEmpty(),
+                        contentJson = subtitleSourceVariant.contentJson,
+                        contentHtml = subtitleSourceVariant.contentHtml,
+                        subtitle = null
+                    )
+                ))
+            }
+            assertEquals(HttpStatusCode.OK, blankSubtitleDraft.status)
+            reply.set(Json.encodeToString(AiTranslationResult(
+                "บทความที่แปลแล้ว",
+                "private-subtitle-source-th",
+                contentHtml = subtitleSourceVariant.contentHtml,
+                subtitle = "Translated from the published subtitle"
+            )))
+            val blankSubtitlePreviewResponse = preview(subtitleSource, "en", "th")
+            assertEquals(HttpStatusCode.OK, blankSubtitlePreviewResponse.status)
+            assertNull(blankSubtitlePreviewResponse.body<TranslationPreviewDto>().subtitle)
 
             val tag = client.post("$base/tags") {
                 bearerAuth(token)
@@ -1425,6 +1724,11 @@ class ApiIntegrationTest {
             contentType(ContentType.Application.Json)
             setBody(CreateTagRequest(name = "Content fixture", slug = "content-fixture"))
         }.body<TagDto>()
+        val otherTag = client.post("/api/console/blogs/${otherBlog.id}/tags") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(CreateTagRequest(name = "Other tenant", slug = "other-tenant"))
+        }.body<TagDto>()
         suspend fun publish(slug: String, description: String?, content: String): PostDto = client.post(consolePosts) {
             bearerAuth(token)
             contentType(ContentType.Application.Json)
@@ -1482,12 +1786,22 @@ class ApiIntegrationTest {
         val variant = client.put("$consolePosts/${auto.id}/variants/en") {
             bearerAuth(token)
             contentType(ContentType.Application.Json)
-            setBody(UpdateVariantRequest(title = title, slug = "auto", description = manual))
+            setBody(UpdateVariantRequest(title = title, slug = "auto", subtitle = "A separate display subtitle", description = manual))
         }.body<PostVariantDto>()
         val variantDetail = client.get(publicDetail).body<PublicPostDetailDto>()
         assertEquals(variant.updatedAt, variantDetail.modifiedAt)
         assertEquals(manual, variantDetail.description)
+        assertEquals("A separate display subtitle", variant.subtitle)
+        assertFalse("subtitle" in Json.parseToJsonElement(client.get(publicDetail).bodyAsText()).jsonObject)
         assertEquals(published, variantDetail.publishedAt)
+        val publicPostHtml = client.get("/auto") {
+            header(HttpHeaders.Host, "${blog.subdomain}.localhost")
+        }.bodyAsText()
+        assertFalse(publicPostHtml.contains("A separate display subtitle"))
+        val revisions = client.get("$consolePosts/${auto.id}/variants/en/revisions") {
+            bearerAuth(token)
+        }.body<List<PostRevisionDto>>()
+        assertEquals("A separate display subtitle", revisions.first().subtitle)
         assertNull(client.get("/api/public/posts?subdomain=${otherBlog.subdomain}").body<PublicPostsResponseDto>().posts.firstOrNull())
         assertEquals(HttpStatusCode.NotFound, client.get("/api/public/posts/auto?subdomain=${otherBlog.subdomain}").status)
 
@@ -1500,6 +1814,62 @@ class ApiIntegrationTest {
             setBody(draft)
         }.body<PostContentPreviewDto>()
         assertEquals(PostContentPreviewDto(prose, true), preview)
+
+        val renderPreviewPath = "$consolePosts/render-preview"
+        val renderPreviewRequest = PostRenderPreviewRequest(
+            postId = auto.id,
+            title = "Unpublished title",
+            slug = "unpublished-preview",
+            subtitle = "Preview subtitle",
+            description = "Private draft description",
+            contentHtml = "<h2>Preview heading</h2><p>Unpublished body</p>",
+            languageCode = "en",
+            featuredImageUrl = "https://images.example.test/preview.jpg",
+            canonicalUrl = "https://canonical.example.test/story",
+            publishedAt = published,
+            tagIds = listOf(sharedTag.id, otherTag.id, sharedTag.id)
+        )
+        val privateHeadScript = "<script>window.previewHeadLeak = true</script>"
+        val privateFootScript = "<script>window.previewFootLeak = true</script>"
+        val blogWithScripts = client.put("/api/console/blogs/${blog.id}") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(UpdateBlogRequest(codeHead = privateHeadScript, codeFoot = privateFootScript))
+        }.also { assertEquals(HttpStatusCode.OK, it.status) }.body<BlogDto>()
+        assertEquals(privateHeadScript, blogWithScripts.codeHead)
+        assertEquals(privateFootScript, blogWithScripts.codeFoot)
+        val outsiderToken = client.post("/api/auth/register") {
+            contentType(ContentType.Application.Json)
+            setBody(RegisterRequest("preview-outsider@test.example", "password123", "Preview outsider"))
+        }.body<AuthResponse>().token
+        assertEquals(HttpStatusCode.Unauthorized, client.post(renderPreviewPath).status)
+        assertEquals(HttpStatusCode.Forbidden, client.post(renderPreviewPath) {
+            bearerAuth(outsiderToken)
+            contentType(ContentType.Application.Json)
+            setBody(renderPreviewRequest)
+        }.status)
+        val renderedPreview = client.post(renderPreviewPath) {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(renderPreviewRequest)
+        }.body<PostRenderPreviewDto>().html
+        assertTrue(renderedPreview.contains("<title>Unpublished title - ${blog.title}</title>"))
+        assertTrue(renderedPreview.contains("<p class=\"post-subtitle\">Preview subtitle</p>"))
+        assertTrue(renderedPreview.contains("class=\"single-post\""))
+        assertTrue(renderedPreview.contains("<link rel=\"stylesheet\" href=\"/assets/style.css\">"))
+        assertTrue(renderedPreview.contains("Unpublished body"))
+        assertTrue(renderedPreview.contains("href=\"/tag/${sharedTag.slug}\""))
+        assertFalse(renderedPreview.contains("href=\"/tag/${otherTag.slug}\""))
+        assertFalse(renderedPreview.contains("<form id=\"comment-submission-form\""))
+        assertFalse(renderedPreview.contains("previewHeadLeak"))
+        assertFalse(renderedPreview.contains("previewFootLeak"))
+
+        val publicHtml = client.get("/auto") {
+            header(HttpHeaders.Host, "${blog.subdomain}.localhost")
+        }.bodyAsText()
+        assertTrue(publicHtml.contains(privateHeadScript))
+        assertTrue(publicHtml.contains(privateFootScript))
+        assertTrue(publicHtml.contains("<form id=\"comment-submission-form\""))
         assertNull(client.get("$consolePosts/${noProse.id}") { bearerAuth(token) }.body<PostDto>().variants.single().description)
         assertEquals(manual, client.get(publicDetail).body<PublicPostDetailDto>().description)
     }
@@ -1520,7 +1890,7 @@ class ApiIntegrationTest {
             aiApiKey = null,
             aiBaseUrl = "https://openrouter.ai/api/v1",
             aiModel = "google/gemini-2.0-flash-001",
-            aiEditorialEnabled = true
+            aiEditorialEnabled = false
         )
     }
 

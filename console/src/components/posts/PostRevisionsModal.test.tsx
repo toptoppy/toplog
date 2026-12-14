@@ -44,13 +44,31 @@ const props = {
 
 describe('PostRevisionsModal', () => {
   it('uses keyboard-focusable snapshot controls and compares against the current draft', () => {
-    render(<PostRevisionsModal {...props} />)
+    const unsafeHtml = '<p>Current working copy</p><img src=x onerror="alert(document.cookie)">'
+    render(<PostRevisionsModal {...props} currentDraft={{ ...currentDraft, contentHtml: unsafeHtml }} />)
 
     expect(screen.getByRole('button', { name: /Earlier snapshot/ }).tagName).toBe('BUTTON')
     fireEvent.click(screen.getByRole('radio', { name: 'Compare draft' }))
 
-    expect(screen.getByRole('region', { name: 'Snapshot #17' })).toHaveTextContent('Earlier saved copy')
-    expect(screen.getByRole('region', { name: 'Current draft' })).toHaveTextContent('Current working copy')
+    expect(screen.getByRole('region', { name: 'Snapshot #17' })).toHaveTextContent('Snapshot #17')
+    expect(screen.getByRole('region', { name: 'Current draft' })).toHaveTextContent('Current draft')
+    const previews = screen.getAllByTitle(/content preview/)
+    expect(previews).toHaveLength(2)
+    for (const preview of previews) {
+      expect(preview.tagName).toBe('IFRAME')
+      expect(preview).toHaveAttribute('sandbox', '')
+      expect(preview).toHaveAttribute('referrerpolicy', 'no-referrer')
+    }
+    expect(previews[1].getAttribute('srcdoc')).toContain('onerror="alert(document.cookie)"')
+  })
+
+  it('sandboxes HTML shown in the single-snapshot preview too', () => {
+    render(<PostRevisionsModal {...props} />)
+
+    const preview = screen.getByTitle('Snapshot #17 content preview')
+    expect(preview).toHaveAttribute('sandbox', '')
+    expect(preview.getAttribute('srcdoc')).toContain('Earlier saved copy')
+    expect(screen.queryByText('Earlier saved copy')).not.toBeInTheDocument()
   })
 
   it('offers retry on failure and reserves the empty message for successful empty loads', () => {

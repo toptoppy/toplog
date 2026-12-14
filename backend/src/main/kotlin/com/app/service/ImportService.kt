@@ -3,6 +3,8 @@ package com.app.service
 import com.app.api.dto.CreatePostRequest
 import com.app.api.dto.ImportResultDto
 import com.app.domain.model.PostStatus
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
 import org.commonmark.ext.autolink.AutolinkExtension
 import org.commonmark.ext.gfm.tables.TablesExtension
 import org.commonmark.parser.Parser
@@ -228,6 +230,7 @@ class ImportService(
         val baseName = filename.substringAfterLast("/").substringBeforeLast(".")
         var title = ""
         var slug = ""
+        var subtitle: String? = null
         var description: String? = null
         var status = PostStatus.PUBLISHED
         var isPage = false
@@ -247,11 +250,12 @@ class ImportService(
                 val colonIdx = line.indexOf(':')
                 if (colonIdx == -1) continue
                 val key = line.substring(0, colonIdx).trim().lowercase()
-                val value = line.substring(colonIdx + 1).trim().removeSurrounding("\"").removeSurrounding("'")
+                val value = parseFrontmatterString(line.substring(colonIdx + 1).trim())
 
                 when (key) {
                     "title" -> title = value
                     "slug" -> slug = value
+                    "subtitle" -> subtitle = value
                     "description", "excerpt" -> description = value
                     "status" -> if (value.equals("draft", ignoreCase = true)) status = PostStatus.DRAFT
                     "is_page", "page" -> isPage = value.equals("true", ignoreCase = true)
@@ -301,6 +305,7 @@ class ImportService(
                 title = title,
                 slug = uniqueSlug,
                 languageCode = defaultLanguage,
+                subtitle = subtitle,
                 description = description,
                 contentHtml = contentHtml,
                 contentJson = "{}",
@@ -325,6 +330,14 @@ class ImportService(
         return raw.split(Regex("""\r?\n\r?\n"""))
             .filter { it.isNotBlank() }
             .joinToString("\n") { "<p>${it.trim().replace("\n", "<br/>")}</p>" }
+    }
+
+    private fun parseFrontmatterString(value: String): String {
+        if (value.startsWith('"') && value.endsWith('"')) {
+            return runCatching { Json.decodeFromString<String>(value) }
+                .getOrElse { value.removeSurrounding("\"") }
+        }
+        return value.removeSurrounding("'")
     }
 
     private fun getXmlChildText(parent: Element, tagName: String): String {

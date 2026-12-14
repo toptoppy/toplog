@@ -40,6 +40,7 @@ const CaptionedImage = Node.create({
       src: { default: null, rendered: false },
       alt: { default: '', rendered: false },
       caption: { default: '', rendered: false },
+      class: { default: null, rendered: false },
       title: { default: null, rendered: false },
       width: { default: null, rendered: false },
       height: { default: null, rendered: false },
@@ -59,15 +60,16 @@ const CaptionedImage = Node.create({
           width: image.getAttribute('width'),
           height: image.getAttribute('height'),
           caption: caption.textContent ?? '',
+          class: image.getAttribute('class'),
         }
       },
     }]
   },
   renderHTML({ node }) {
-    const { src, alt, caption, title, width, height } = node.attrs
+    const { src, alt, caption, class: imageClass, title, width, height } = node.attrs
     return [
       'figure', { 'data-toplog-figure': '' },
-      ['img', { src, alt, title, width, height }],
+      ['img', { src, alt, class: imageClass, title, width, height }],
       ['figcaption', {}, String(caption)],
     ]
   },
@@ -92,10 +94,27 @@ const HeadingIds = Extension.create({
   },
 })
 
+const ImageAlignment = Extension.create({
+  name: 'imageAlignment',
+  addGlobalAttributes() {
+    return [{
+      types: ['image'],
+      attributes: {
+        class: {
+          default: null,
+          parseHTML: element => element.getAttribute('class'),
+          renderHTML: attributes => attributes.class ? { class: attributes.class } : {},
+        },
+      },
+    }]
+  },
+})
+
 export const articleBlocks = [
   CodeBlock,
   CaptionedImage,
   Callout,
   HeadingIds,
+  ImageAlignment,
   TableKit.configure({ table: { renderWrapper: true } }),
 ]

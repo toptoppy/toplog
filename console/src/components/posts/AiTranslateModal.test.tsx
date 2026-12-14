@@ -133,14 +133,30 @@ describe('AiTranslateModal', () => {
       sourceVersion: { updatedAt: '2026-12-12T00:00:00Z', draftRevision: 'v1' },
       title: 'A translated title',
       slug: 'a-translated-title',
+      subtitle: 'Translated subtitle',
+      contentJson: '{"type":"doc","content":[]}',
       contentHtml: '<p>Translated text</p>',
     }
+    const source = {
+      languageCode: 'th',
+      title: 'เรื่องต้นฉบับ',
+      subtitle: 'คำโปรยต้นฉบับ',
+      slug: 'original-story',
+      description: 'คำอธิบายสำหรับ SEO',
+      contentHtml: '<p>เนื้อหาต้นฉบับ</p>',
+    }
     render(<AiTranslateModal {...defaultProps} activeLang="th" targetAiLang="en"
-      preview={preview} onSavePreview={onSavePreview} onChangePreview={onChangePreview} />)
-    expect(screen.getByText('Thai → English')).toBeInTheDocument()
+      preview={preview} source={source} onSavePreview={onSavePreview} onChangePreview={onChangePreview} />)
+    expect(screen.getByText('Saved source · Thai')).toBeInTheDocument()
+    expect(screen.getByText('Editable translation · English')).toBeInTheDocument()
+    const sourceFrame = screen.getByTitle('Thai source article')
+    expect(sourceFrame).toHaveAttribute('sandbox', '')
+    expect(sourceFrame.getAttribute('srcdoc')).toContain('เนื้อหาต้นฉบับ')
     expect(onSavePreview).not.toHaveBeenCalled()
     fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'A reviewed title' } })
     expect(onChangePreview).toHaveBeenCalledWith({ ...preview, title: 'A reviewed title' })
+    fireEvent.change(screen.getByLabelText('Display subtitle'), { target: { value: 'An edited display subtitle' } })
+    expect(onChangePreview).toHaveBeenCalledWith({ ...preview, subtitle: 'An edited display subtitle' })
     fireEvent.click(screen.getByRole('button', { name: 'Save as draft' }))
     expect(onSavePreview).toHaveBeenCalledOnce()
   })

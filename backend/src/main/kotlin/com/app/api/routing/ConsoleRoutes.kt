@@ -60,6 +60,7 @@ fun Route.consoleRoutes(
     revisionService: RevisionService,
     schedulerService: SchedulerService,
     ogImageService: OgImageService,
+    deliveryService: DeliveryService,
     userService: UserService = UserService()
 ) {
     // 1. Static media uploads endpoint (public)
@@ -131,7 +132,10 @@ fun Route.consoleRoutes(
                         }
 
                         // Modular Sub-Routes
-                        consolePostRoutes(postService, revisionService, aiService, newsletterService, schedulerService, ogImageService, blogService, tagService)
+                        consolePostRoutes(
+                            postService, revisionService, aiService, newsletterService, schedulerService,
+                            ogImageService, blogService, tagService, deliveryService
+                        )
                         consoleAiRoutes(aiService, postService.supportedLanguages)
                         consoleSubscriberAndTagRoutes(newsletterService, tagService)
                         consoleWebhookRoutes(webhookService)

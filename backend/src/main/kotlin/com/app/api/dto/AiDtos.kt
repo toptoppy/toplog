@@ -17,7 +17,9 @@ data class TranslationPreviewDto(
     val title: String,
     val slug: String,
     val description: String? = null,
-    val contentHtml: String
+    val contentHtml: String,
+    val subtitle: String? = null,
+    val contentJson: String? = null
 )
 
 @Serializable

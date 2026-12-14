@@ -7,6 +7,7 @@ import com.app.domain.model.PostStatus
 import com.app.infrastructure.security.UserPrincipal
 import com.app.service.AiService
 import com.app.service.BlogService
+import com.app.service.DeliveryService
 import com.app.service.NewsletterService
 import com.app.service.OgImageService
 import com.app.service.PostService
@@ -25,6 +26,11 @@ import io.ktor.server.application.ApplicationCall
 private fun ApplicationCall.authorId(): Long? =
     if (attributes[BlogRoleKey] == BlogRole.AUTHOR) principal<UserPrincipal>()!!.userId else null
 
+private suspend fun PostService.getBlogScopedVariant(blogId: Long, postId: Long, languageCode: String) =
+    getPostById(postId, blogId)?.variants?.firstOrNull {
+        it.languageCode == languageCode.trim().lowercase()
+    }
+
 internal fun ApplicationCall.requireEditor() {
     if (authorId() != null) throw IllegalAccessException("This action requires an editor.")
 }
@@ -37,13 +43,23 @@ fun Route.consolePostRoutes(
     schedulerService: SchedulerService,
     ogImageService: OgImageService,
     blogService: BlogService,
-    tagService: TagService
+    tagService: TagService,
+    deliveryService: DeliveryService
 ) {
     route("/posts") {
         post("/content-preview") {
             val draft = call.receive<PostContentPreviewRequest>()
             val preview = PostContent.preview(draft.title, draft.description, draft.contentHtml, draft.languageCode)
             call.respond(PostContentPreviewDto(preview.excerpt, preview.hasTitleHeading))
+        }
+
+        post("/render-preview") {
+            val blogId = call.parameters["blogId"]!!.toLong()
+            val blog = blogService.getBlogById(blogId)
+                ?: return@post call.respond(HttpStatusCode.NotFound, "Blog not found")
+            val draft = call.receive<PostRenderPreviewRequest>()
+            val rendered = deliveryService.renderPostPreview(blog, draft)
+            call.respond(PostRenderPreviewDto(rendered.content))
         }
 
         post("/scheduler/run") {
@@ -172,7 +188,7 @@ fun Route.consolePostRoutes(
                 val blogId = call.parameters["blogId"]!!.toLong()
                 val postId = call.parameters["postId"]!!.toLong()
                 val lang = call.parameters["languageCode"]!!
-                val variant = postService.getPostById(postId, blogId)?.variants?.find { it.languageCode == lang }
+                val variant = postService.getBlogScopedVariant(blogId, postId, lang)
                     ?: return@get call.respond(HttpStatusCode.NotFound, "Variant not found")
                 val revisions = revisionService.listRevisions(variant.id)
                 call.respond(HttpStatusCode.OK, revisions)
@@ -184,8 +200,7 @@ fun Route.consolePostRoutes(
                 val postId = call.parameters["postId"]!!.toLong()
                 val lang = call.parameters["languageCode"]!!
                 val revisionId = call.parameters["revisionId"]!!.toLong()
-                val currentVariant = postService.getPostById(postId, blogId)?.variants
-                    ?.firstOrNull { it.languageCode == lang }
+                val currentVariant = postService.getBlogScopedVariant(blogId, postId, lang)
                     ?: return@post call.respond(HttpStatusCode.NotFound, "Variant not found")
                 val rev = revisionService.getRevision(revisionId, currentVariant.id)
                     ?: return@post call.respond(HttpStatusCode.NotFound, "Revision not found")
@@ -200,11 +215,10 @@ fun Route.consolePostRoutes(
                     UpdateVariantRequest(
                         title = rev.title,
                         slug = rev.slug,
+                        subtitle = rev.subtitle.orEmpty(),
                         description = rev.description,
                         contentJson = rev.contentJson,
-                        contentHtml = rev.contentHtml,
-                        // Restoring old copy must not silently unpublish a currently live variant.
-                        status = currentVariant.status
+                        contentHtml = rev.contentHtml
                     ),
                     principal.userId,
                     authorId = call.authorId()
@@ -217,8 +231,7 @@ fun Route.consolePostRoutes(
                 val postId = call.parameters["postId"]!!.toLong()
                 val lang = call.parameters["languageCode"]!!
                 val revisionId = call.parameters["revisionId"]!!.toLong()
-                val currentVariant = postService.getPostById(postId, blogId)?.variants
-                    ?.firstOrNull { it.languageCode == lang }
+                val currentVariant = postService.getBlogScopedVariant(blogId, postId, lang)
                     ?: return@post call.respond(HttpStatusCode.NotFound, "Variant not found")
                 val rev = revisionService.getRevision(revisionId, currentVariant.id)
                     ?: return@post call.respond(HttpStatusCode.NotFound, "Revision not found")
@@ -258,12 +271,14 @@ fun Route.consolePostRoutes(
                     sourceDescription = draft?.description ?: sourceVariant.description,
                     sourceContentHtml = draft?.contentHtml ?: sourceVariant.contentHtml,
                     targetLang = targetLanguage,
-                    blogId = blogId
+                    blogId = blogId,
+                    sourceSubtitle = draft?.let { it.subtitle.orEmpty() } ?: sourceVariant.subtitle
                 )
                 call.respond(
                     TranslationPreviewDto(
                         sourceLanguage, targetLanguage, version,
-                        translation.title, translation.slug, translation.description, translation.contentHtml
+                        translation.title, translation.slug, translation.description, translation.contentHtml,
+                        translation.subtitle
                     )
                 )
             }

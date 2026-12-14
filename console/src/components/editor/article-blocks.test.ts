@@ -6,7 +6,9 @@ import Image from '@tiptap/extension-image'
 import Link from '@tiptap/extension-link'
 import { articleBlocks } from './article-blocks'
 import { prepareArticleHtml } from './article-html'
-import { getSlashQuery, insertImage, runBlockCommand, setImageCaption } from './editor-actions'
+import {
+  getSlashQuery, insertImage, runBlockCommand, setImageAlignment, setImageCaption,
+} from './editor-actions'
 
 const editors: Editor[] = []
 
@@ -91,6 +93,35 @@ it('saves table and callout blocks and preserves readable contents links across 
   ])
   const reopened = open(result.html)
   expect(prepareArticleHtml(reopened.getHTML()).headings).toEqual(result.headings)
+})
+
+it.each([
+  ['left', 'mr-auto text-left'],
+  ['center', 'mx-auto block text-center'],
+  ['right', 'ml-auto text-right'],
+] as const)('preserves %s image alignment when adding a caption and reopening the figure', (alignment, className) => {
+  const editor = open('<p><img src="/uploads/photo.jpg" alt="A lake"></p>')
+  let imagePosition = -1
+  editor.state.doc.descendants((node, pos) => {
+    if (node.type.name === 'image') imagePosition = pos
+  })
+  const selection = NodeSelection.create(editor.state.doc, imagePosition)
+  expect(selection.node.type.name).toBe('image')
+
+  expect(setImageAlignment(editor, selection, alignment)).toBe(true)
+  expect(editor.state.selection).toBeInstanceOf(NodeSelection)
+  expect(setImageCaption(editor, editor.state.selection, 'Photo credit')).toBe(true)
+
+  const saved = editor.getHTML()
+  expect(saved).toContain(`class="${className}"`)
+  expect(prepareArticleHtml(saved).html).toContain(`class="${className}"`)
+  const reopened = open(saved)
+  let restoredFigureClass: string | null = null
+  reopened.state.doc.descendants(node => {
+    if (node.type.name === 'captionedImage') restoredFigureClass = node.attrs.class
+  })
+  expect(restoredFigureClass).toBe(className)
+  expect(reopened.getHTML()).toContain(`class="${className}"`)
 })
 
 it('edits prose in a translation review while preserving imported table structure and formatting on reopen', () => {

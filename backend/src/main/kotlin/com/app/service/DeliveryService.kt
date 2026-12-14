@@ -1,9 +1,11 @@
 package com.app.service
 
+import com.app.api.dto.PostRenderPreviewRequest
 import com.app.domain.model.*
 import com.app.infrastructure.database.DatabaseFactory.dbQuery
 import com.app.infrastructure.theme.PebbleRenderer
 import org.jetbrains.exposed.sql.*
+import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.*
@@ -83,7 +85,12 @@ class DeliveryService(
         return RenderedView(html)
     }
 
-    suspend fun renderPost(blog: Blog, slug: String, baseUrl: String? = null): RenderedView? {
+    suspend fun renderPost(
+        blog: Blog,
+        slug: String,
+        languageCode: String = blog.defaultLanguage,
+        baseUrl: String? = null
+    ): RenderedView? {
         val cleanSlug = slug.trim().lowercase()
 
         val postData = dbQuery {
@@ -112,7 +119,6 @@ class DeliveryService(
                     "id" to postId,
                     "title" to row[PostVariants.title],
                     "slug" to row[PostVariants.slug],
-                    "languageCode" to row[PostVariants.languageCode],
                     "description" to row[PostVariants.description],
                     "contentHtml" to row[PostVariants.contentHtml],
                     "isFeatured" to row[Posts.isFeatured],
@@ -127,7 +133,6 @@ class DeliveryService(
         } ?: return null
 
         val postId = postData.first["id"] as Long
-        val languageCode = postData.first["languageCode"] as String
         val comments = commentService?.listApprovedCommentsForPost(blog.id, postId) ?: emptyList()
 
         val content = postData.first["contentHtml"] as? String ?: ""
@@ -192,6 +197,61 @@ class DeliveryService(
 
         val html = pebbleRenderer.render("themes/${blog.themeName}/post.pebble", context)
         return RenderedView(html)
+    }
+
+    suspend fun renderPostPreview(blog: Blog, draft: PostRenderPreviewRequest): RenderedView {
+        val selectedTagIds = draft.tagIds.distinct()
+        val tagsById = if (selectedTagIds.isEmpty()) {
+            emptyMap()
+        } else {
+            dbQuery {
+                Tags.selectAll()
+                    .where { (Tags.blogId eq blog.id) and (Tags.id inList selectedTagIds) }
+                    .associate { row ->
+                        row[Tags.id].value to mapOf(
+                            "name" to row[Tags.name],
+                            "slug" to row[Tags.slug],
+                            "color" to row[Tags.color]
+                        )
+                    }
+            }
+        }
+        val tags = selectedTagIds.mapNotNull(tagsById::get)
+        val publishedAt = draft.publishedAt?.let { runCatching { Instant.parse(it) }.getOrNull() }
+        val content = draft.contentHtml
+        val wordCount = PostContent.wordCount(content)
+        val postId = draft.postId ?: 0L
+        val post = mapOf(
+            "id" to postId,
+            "title" to draft.title,
+            "subtitle" to draft.subtitle,
+            "slug" to draft.slug,
+            "languageCode" to draft.languageCode,
+            "description" to draft.description,
+            "contentHtml" to content,
+            "isFeatured" to draft.isFeatured,
+            "isPage" to draft.isPage,
+            "featuredImageUrl" to draft.featuredImageUrl,
+            "canonicalUrl" to draft.canonicalUrl,
+            "publishedAt" to publishedAt?.let { isoFormatter.format(it) },
+            "publishedAtFormatted" to publishedAt?.let { dateFormatter.format(it) }
+        )
+        val context = mapOf(
+            "blog" to blogToContext(blog),
+            "post" to post,
+            "postId" to postId,
+            "comments" to emptyList<Any>(),
+            "relatedPosts" to emptyList<Any>(),
+            "alternateLanguages" to emptyList<Any>(),
+            "readingTimeMinutes" to PostContent.readingTimeMinutes(wordCount),
+            "wordCount" to wordCount,
+            "tags" to tags,
+            "language" to draft.languageCode,
+            "baseUrl" to "",
+            "currentYear" to Calendar.getInstance().get(Calendar.YEAR),
+            "previewMode" to true
+        )
+        return RenderedView(pebbleRenderer.render("themes/${blog.themeName}/post.pebble", context))
     }
 
     suspend fun renderTag(blog: Blog, tagSlug: String, languageCode: String = blog.defaultLanguage, baseUrl: String? = null): RenderedView? {

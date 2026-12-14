@@ -142,3 +142,30 @@ export function setImageCaption(editor: Editor, selection: Selection, caption: s
   if (!caption) return chain.updateAttributes('image', { alt: attrs.alt }).run()
   return chain.insertContent({ type: 'captionedImage', attrs }).run()
 }
+
+export function setImageAlignment(
+  editor: Editor,
+  selection: Selection,
+  alignment: 'left' | 'center' | 'right',
+) {
+  const image = selectedArticleImage(editor, selection)
+  if (!image) return false
+  const classes = {
+    left: 'mr-auto text-left',
+    center: 'mx-auto block text-center',
+    right: 'ml-auto text-right',
+  } as const
+  const position = selection.from
+  return editor.chain()
+    .command(({ tr }) => {
+      closeHistory(tr)
+      tr.setSelection(selection)
+      return true
+    })
+    .updateAttributes(image.type.name, { class: classes[alignment] })
+    .command(({ tr }) => {
+      tr.setSelection(NodeSelection.create(tr.doc, position))
+      return true
+    })
+    .run()
+}

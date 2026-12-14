@@ -101,7 +101,8 @@ data class PostVariant(
     val status: PostStatus,
     val publishedAt: Instant?,
     val scheduledAt: Instant? = null,
-    val updatedAt: Instant
+    val updatedAt: Instant,
+    val subtitle: String? = null
 )
 
 data class Tag(

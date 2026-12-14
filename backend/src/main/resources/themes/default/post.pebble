@@ -7,6 +7,9 @@
 <article class="single-post">
     <header class="post-header">
         <h1>{{ post.title }}</h1>
+        {% if previewMode and post.subtitle %}
+            <p class="post-subtitle">{{ post.subtitle }}</p>
+        {% endif %}
         <div class="post-meta">
             <time datetime="{{ post.publishedAt }}">Published on {{ post.publishedAtFormatted }}</time>
             <span class="reading-time">&bull; {{ readingTimeMinutes }} min read</span>
@@ -160,32 +163,34 @@
             </div>
         {% endif %}
 
-        <details class="comment-disclosure">
-        <summary>Leave a comment</summary>
-        <form id="comment-submission-form" class="comment-form">
-            <input type="hidden" id="comment-post-id" value="{{ postId }}">
-            <input type="text" id="comment-honeypot" style="display:none;" tabindex="-1" autocomplete="off">
+        {% if not previewMode %}
+            <details class="comment-disclosure">
+            <summary>Leave a comment</summary>
+            <form id="comment-submission-form" class="comment-form">
+                <input type="hidden" id="comment-post-id" value="{{ postId }}">
+                <input type="text" id="comment-honeypot" style="display:none;" tabindex="-1" autocomplete="off">
 
-            <div class="form-grid">
-                <div>
-                    <label for="comment-author-name">Name</label>
-                    <input type="text" id="comment-author-name" class="comment-input" autocomplete="name" required>
+                <div class="form-grid">
+                    <div>
+                        <label for="comment-author-name">Name</label>
+                        <input type="text" id="comment-author-name" class="comment-input" autocomplete="name" required>
+                    </div>
+                    <div>
+                        <label for="comment-author-email">Email <span>(optional, kept private)</span></label>
+                        <input type="email" id="comment-author-email" class="comment-input" autocomplete="email">
+                    </div>
                 </div>
+
                 <div>
-                    <label for="comment-author-email">Email <span>(optional, kept private)</span></label>
-                    <input type="email" id="comment-author-email" class="comment-input" autocomplete="email">
+                    <label for="comment-content">Comment</label>
+                    <textarea id="comment-content" class="comment-textarea" rows="3" required></textarea>
                 </div>
-            </div>
 
-            <div>
-                <label for="comment-content">Comment</label>
-                <textarea id="comment-content" class="comment-textarea" rows="3" required></textarea>
-            </div>
-
-            <button type="submit" id="comment-submit-btn" class="comment-btn">Post comment</button>
-            <div id="comment-form-status" class="comment-msg" role="status"></div>
-        </form>
-        </details>
+                <button type="submit" id="comment-submit-btn" class="comment-btn">Post comment</button>
+                <div id="comment-form-status" class="comment-msg" role="status"></div>
+            </form>
+            </details>
+        {% endif %}
     </section>
 
     <footer class="post-footer">

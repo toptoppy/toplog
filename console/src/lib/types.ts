@@ -96,6 +96,7 @@ export interface PostVariant {
   languageCode: string
   slug: string
   title: string
+  subtitle?: string | null
   description: string | null
   contentJson: string
   contentHtml: string
@@ -107,6 +108,7 @@ export interface PostVariant {
   wordCount?: number
   studioDraft?: StudioDraft | null
   postSettingsVersion?: string | null
+  requiresScheduleReview?: boolean
 }
 
 export interface StudioVersion {
@@ -117,6 +119,7 @@ export interface StudioVersion {
 export interface StudioDraftContent {
   title: string
   slug: string
+  subtitle?: string | null
   description: string
   contentJson: string
   contentHtml: string
@@ -180,6 +183,7 @@ export interface CreatePostInput extends PostSeriesFields {
   title: string
   slug: string
   languageCode?: string
+  subtitle?: string | null
   description?: string
   contentJson?: string
   contentHtml?: string
@@ -204,6 +208,7 @@ export interface UpdatePostBaseInput extends PostSeriesFields {
 export interface UpdateVariantInput {
   title: string
   slug: string
+  subtitle?: string | null
   description?: string
   contentJson?: string
   contentHtml?: string
@@ -220,6 +225,7 @@ export interface PublicPostListItem {
   id: number
   slug: string
   title: string
+  subtitle?: string | null
   description: string | null
   isFeatured: boolean
   isPage: boolean
@@ -415,6 +421,7 @@ export interface PostRevision {
   postVariantId: number
   title: string
   slug: string
+  subtitle?: string | null
   contentHtml: string
   contentJson: string
   description: string | null

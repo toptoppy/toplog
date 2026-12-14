@@ -183,6 +183,7 @@ fun Application.configureApp(config: AppConfig, initDb: Boolean = true, startSch
             revisionService,
             schedulerService,
             ogImageService,
+            deliveryService,
             userService
         )
         deliveryRoutes(

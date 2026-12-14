@@ -61,12 +61,34 @@ export interface PostContentPreview {
   hasTitleHeading: boolean
 }
 
+export interface PostRenderPreviewDraft {
+  postId?: number
+  title: string
+  slug: string
+  subtitle?: string | null
+  description?: string | null
+  contentHtml: string
+  languageCode: string
+  isFeatured?: boolean
+  isPage?: boolean
+  featuredImageUrl?: string | null
+  canonicalUrl?: string | null
+  publishedAt?: string | null
+  tagIds?: number[]
+}
+
+export interface PostRenderPreview {
+  html: string
+}
+
 export interface TranslationPreview {
   sourceLanguage: string
   targetLanguage: string
   sourceVersion: StudioVersion
   title: string
   slug: string
+  contentJson?: string | null
+  subtitle?: string | null
   description?: string | null
   contentHtml: string
 }
@@ -208,6 +230,12 @@ export const api = {
     },
     previewContent: (blogId: number, draft: PostContentDraft, signal: AbortSignal) =>
       request<PostContentPreview>(`/api/console/blogs/${blogId}/posts/content-preview`, {
+        method: 'POST',
+        body: JSON.stringify(draft),
+        signal,
+      }),
+    renderPreview: (blogId: number, draft: PostRenderPreviewDraft, signal: AbortSignal) =>
+      request<PostRenderPreview>(`/api/console/blogs/${blogId}/posts/render-preview`, {
         method: 'POST',
         body: JSON.stringify(draft),
         signal,

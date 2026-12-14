@@ -1,65 +1,103 @@
 'use client'
 
-import { useMemo, useRef } from 'react'
-import { prepareArticleHtml } from './article-html'
+import { useMemo } from 'react'
+import { usePostRenderPreview } from '@/lib/usePostRenderPreview'
 
-export default function ArticlePreview({ html, languageCode, thai, featuredImageUrl, description, tags = [], readingMinutes = 1 }: {
+function publicOrigin(publicPostUrl?: string) {
+  if (!publicPostUrl) return undefined
+  try {
+    return new URL(publicPostUrl).origin
+  } catch {
+    return undefined
+  }
+}
+
+export default function ArticlePreview({
+  html,
+  blogId,
+  languageCode,
+  thai,
+  featuredImageUrl,
+  subtitle,
+  description,
+  title,
+  slug,
+  postId,
+  isFeatured,
+  isPage,
+  canonicalUrl,
+  publishedAt,
+  tagIds,
+  publicPostUrl,
+}: {
   html: string
+  blogId?: number
   languageCode: string
   thai: boolean
   featuredImageUrl?: string | null
+  subtitle?: string | null
   description?: string
-  tags?: string[]
-  readingMinutes?: number
+  title: string
+  slug: string
+  postId?: number
+  isFeatured?: boolean
+  isPage?: boolean
+  canonicalUrl?: string | null
+  publishedAt?: string | null
+  tagIds?: number[]
+  publicPostUrl?: string
 }) {
-  const preview = useRef<HTMLDivElement>(null)
-  const article = useMemo(() => prepareArticleHtml(html), [html])
-  const title = thai ? 'สารบัญ' : 'Table of contents'
+  const baseUrl = publicOrigin(publicPostUrl)
+  const preview = usePostRenderPreview(blogId, {
+    postId,
+    title,
+    slug,
+    subtitle,
+    description,
+    contentHtml: html,
+    languageCode,
+    isFeatured,
+    isPage,
+    featuredImageUrl,
+    canonicalUrl,
+    publishedAt,
+    tagIds,
+  })
+  const srcDoc = useMemo(() => {
+    if (preview.status !== 'ready') return ''
+    if (!baseUrl || !/<head(?:\s[^>]*)?>/i.test(preview.data.html)) return preview.data.html
+    const escapedBaseUrl = baseUrl
+      .replace(/&/g, '&amp;')
+      .replace(/"/g, '&quot;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+    return preview.data.html.replace(
+      /<head(?:\s[^>]*)?>/i,
+      match => `${match}<base href="${escapedBaseUrl}/">`,
+    )
+  }, [preview, baseUrl])
 
   return (
-    <div className="editor-preview prose text-console-ink" lang={languageCode}>
-      {featuredImageUrl && (
-        <figure className="mb-6">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="block max-h-[480px] w-full rounded-[12px] border border-console-line object-cover" src={featuredImageUrl} alt="" />
-        </figure>
+    <div className="editor-preview text-console-ink" lang={languageCode} aria-busy={preview.status === 'checking'}>
+      {preview.status === 'checking' && (
+        <p className="p-6 text-sm text-console-muted" role="status">
+          {thai ? 'กำลังสร้างตัวอย่างตามธีมของบล็อก…' : 'Rendering the blog theme preview…'}
+        </p>
       )}
-      {(description || tags.length > 0 || readingMinutes > 0) && (
-        <header className="mb-6 border-b border-console-line pb-4 text-sm text-console-muted" aria-label={thai ? 'รายละเอียดบทความ' : 'Article details'}>
-          {description && <p className="mb-2 text-base leading-relaxed text-console-ink">{description}</p>}
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span>{thai ? `อ่านประมาณ ${readingMinutes} นาที` : `${readingMinutes} min read`}</span>
-            {tags.length > 0 && <span aria-hidden="true">·</span>}
-            {tags.map(tag => <span key={tag} className="rounded-full bg-console-paper px-2 py-1">{tag}</span>)}
-          </div>
-        </header>
+      {preview.status === 'unavailable' && (
+        <p className="p-6 text-sm text-console-muted" role="status">
+          {thai ? 'ไม่สามารถสร้างตัวอย่างได้ ลองอีกครั้งในภายหลัง' : 'The article preview is unavailable. Try again shortly.'}
+        </p>
       )}
-      {article.headings.length >= 2 && (
-        <nav aria-label={title} className="article-contents">
-          <details open>
-            <summary>{title}</summary>
-            <ul>
-              {article.headings.map(heading => (
-                <li key={heading.id} className={heading.nested ? 'article-contents-nested' : undefined}>
-                  <a href={`#${encodeURIComponent(heading.id)}`} onClick={event => {
-                    const target = preview.current?.querySelector<HTMLElement>(`#${CSS.escape(heading.id)}`)
-                    if (!target) return
-                    event.preventDefault()
-                    target.tabIndex = -1
-                    target.focus()
-                  }}>{heading.label}</a>
-                </li>
-              ))}
-            </ul>
-          </details>
-        </nav>
+      {preview.status === 'ready' && (
+        <iframe
+          title={thai ? 'ตัวอย่างบทความตามธีมบล็อก' : 'Article preview using the blog theme'}
+          sandbox=""
+          referrerPolicy="no-referrer"
+          srcDoc={srcDoc}
+          className="block h-[min(75vh,900px)] min-h-[560px] w-full border-0 bg-white"
+        />
       )}
-      <div
-        ref={preview}
-        dangerouslySetInnerHTML={{
-          __html: article.html || `<p class="text-console-muted">${thai ? 'ยังไม่มีเนื้อหาให้ดูตัวอย่าง' : 'No content to preview.'}</p>`,
-        }}
-      />
     </div>
   )
 }

@@ -11,6 +11,7 @@ const generatedPreview: TranslationPreview = {
   sourceVersion: { updatedAt: '2026-12-12T00:00:00Z', draftRevision: 'source-v1' },
   title: 'Generated translation',
   slug: 'generated-translation',
+  subtitle: 'Translated display subtitle',
   contentHtml: '<p>Generated paragraph</p><table><tbody><tr><td colspan="2"><a href="/table-source"><strong>Cell copy</strong></a></td></tr></tbody></table>',
 }
 
@@ -54,6 +55,7 @@ function TranslationReviewFlow() {
               targetLanguage: appliedVariant.languageCode,
               title: appliedVariant.title,
               slug: appliedVariant.slug,
+              subtitle: appliedVariant.subtitle,
               description: appliedVariant.description,
               contentHtml: appliedVariant.contentHtml,
             })
@@ -79,6 +81,14 @@ function TranslationReviewFlow() {
           }).then(setPreview)
         }}
         preview={preview}
+        source={{
+          languageCode: 'en',
+          title: 'Original source title',
+          subtitle: 'Original source subtitle',
+          slug: 'original-source',
+          description: 'Original source description',
+          contentHtml: '<p>Original source paragraph</p>',
+        }}
         onChangePreview={setPreview}
         onSavePreview={async () => {
           if (!preview) return
@@ -111,8 +121,9 @@ describe('AiTranslateModal editor integration', () => {
           languageCode: submitted.targetLanguage,
           slug: submitted.slug,
           title: submitted.title,
+          subtitle: submitted.subtitle ?? null,
           description: submitted.description ?? null,
-          contentJson: '{}',
+          contentJson: submitted.contentJson ?? '{}',
           contentHtml: submitted.contentHtml,
           status: 'DRAFT',
           publishedAt: null,
@@ -127,8 +138,12 @@ describe('AiTranslateModal editor integration', () => {
     render(<TranslationReviewFlow />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Translate to Thai' }))
+    const sourceFrame = await screen.findByTitle('English source article')
+    expect(sourceFrame.getAttribute('srcdoc')).toContain('Original source paragraph')
+    expect(screen.getByText(/Source version used: private draft revision source-v1/)).toBeInTheDocument()
     const editor = await screen.findByRole('textbox', { name: 'เนื้อหาบทความ' })
     await waitFor(() => expect(editor.querySelector('table')).not.toBeNull())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save as draft' })).toBeEnabled())
 
     const paragraph = editor.querySelector('p')
     expect(paragraph).not.toBeNull()
@@ -144,6 +159,7 @@ describe('AiTranslateModal editor integration', () => {
     expect(submitted.contentHtml).toContain('colspan="2"')
     expect(submitted.contentHtml).toContain('href="/table-source"')
     expect(submitted.contentHtml).toContain('<td colspan="2"><p>')
+    expect(JSON.parse(submitted.contentJson ?? '{}')).toMatchObject({ type: 'doc' })
 
     fireEvent.click(await screen.findByRole('button', { name: 'Reopen applied translation' }))
     const reopenedEditor = await screen.findByRole('textbox', { name: 'เนื้อหาบทความ' })

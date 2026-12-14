@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { newPostDraftStorageKey, postStudioDraftStorageKey, studioSettingsForSave } from './studio-draft'
+import {
+  newPostDraftStorageKey, postStudioDraftStorageKey, studioSettingsForSave, studioSubtitle,
+} from './studio-draft'
 
 describe('Studio browser draft storage keys', () => {
   it('isolates a new-post recovery copy by blog and signed-in user', () => {
@@ -17,5 +19,11 @@ describe('Studio browser draft storage keys', () => {
     const shared = { featuredImageUrl: 'https://images.example.test/live.jpg', tagIds: [4, 9] }
     expect(studioSettingsForSave(shared, shared, true)).toEqual(shared)
     expect(studioSettingsForSave(shared, shared)).toBeUndefined()
+  })
+
+  it('treats a cleared private subtitle as intentional instead of falling back to the variant', () => {
+    expect(studioSubtitle({ subtitle: null }, 'Published subtitle')).toBe('')
+    expect(studioSubtitle(undefined, 'Published subtitle')).toBe('Published subtitle')
+    expect(studioSubtitle({ subtitle: 'Private subtitle' }, 'Published subtitle')).toBe('Private subtitle')
   })
 })

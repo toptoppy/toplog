@@ -21,7 +21,8 @@ data class CreatePostRequest(
     val seriesSlug: String? = null,
     val seriesTitle: String? = null,
     val seriesOrder: Int? = null,
-    val studioDraftKey: String? = null
+    val studioDraftKey: String? = null,
+    val subtitle: String? = null
 )
 
 @Serializable
@@ -49,7 +50,8 @@ data class UpdateVariantRequest(
     val studioVersion: StudioVersion? = null,
     val postSettings: UpdatePostRequest? = null,
     val postSettingsVersion: String? = null,
-    val studioAutosave: Boolean = false
+    val studioAutosave: Boolean = false,
+    val subtitle: String? = null
 )
 
 @Serializable
@@ -65,7 +67,14 @@ data class StudioDraftContent(
     val postSettings: UpdatePostRequest? = null,
     val scheduledAt: String? = null,
     val publishedAt: String? = null,
-    val postSettingsVersion: String? = null
+    val postSettingsVersion: String? = null,
+    val subtitle: String? = null
+)
+
+@Serializable
+data class ScheduledPostSettingsSnapshot(
+    val settings: UpdatePostRequest?,
+    val version: String
 )
 
 @Serializable
@@ -91,7 +100,9 @@ data class PostVariantDto(
     val readingTimeMinutes: Int = 1,
     val wordCount: Int = 0,
     val studioDraft: StudioDraftDto? = null,
-    val postSettingsVersion: String? = null
+    val postSettingsVersion: String? = null,
+    val requiresScheduleReview: Boolean = false,
+    val subtitle: String? = null
 )
 
 @Serializable
@@ -217,3 +228,23 @@ data class PostContentPreviewDto(
     val excerpt: String?,
     val hasTitleHeading: Boolean
 )
+
+@Serializable
+data class PostRenderPreviewRequest(
+    val postId: Long? = null,
+    val title: String,
+    val slug: String,
+    val description: String? = null,
+    val contentHtml: String,
+    val languageCode: String,
+    val isFeatured: Boolean = false,
+    val isPage: Boolean = false,
+    val featuredImageUrl: String? = null,
+    val canonicalUrl: String? = null,
+    val publishedAt: String? = null,
+    val tagIds: List<Long> = emptyList(),
+    val subtitle: String? = null
+)
+
+@Serializable
+data class PostRenderPreviewDto(val html: String)
