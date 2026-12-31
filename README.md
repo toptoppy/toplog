@@ -118,11 +118,12 @@ Set a strong `DB_PASSWORD` and `JWT_SECRET`, keep PostgreSQL off the public inte
 
 | Document | Audience |
 | --- | --- |
-| [Setup and configuration](docs/SETUP_GUIDE.md) | Local install, environment variables, domains |
-| [Production deployment](docs/DEPLOYMENT.md) | VPS hosting, GHCR images, backups |
-| [Architecture](docs/ARCHITECTURE.md) | Schema, request flow, security model |
-| [Local development](DEV.md) | Run the backend and console on the host |
+| [Setup and configuration](docs/SETUP_GUIDE.md) ([ไทย](docs/SETUP_GUIDE.th.md)) | Local install, environment variables, domains |
+| [Production deployment](docs/DEPLOYMENT.md) ([ไทย](docs/DEPLOYMENT.th.md)) | VPS hosting, GHCR images, backups |
+| [Architecture](docs/ARCHITECTURE.md) ([ไทย](docs/ARCHITECTURE.th.md)) | Schema, request flow, security model |
+| [Local development](DEV.md) ([ไทย](DEV.th.md)) | Run the backend and console on the host |
 | [Cookbook (Thai)](docs/COOKBOOK_TH.md) | Day-to-day operator recipes |
+| [Changelog](CHANGELOG.md) | Release notes |
 
 ## Repository layout
 
@@ -130,15 +131,18 @@ Set a strong `DB_PASSWORD` and `JWT_SECRET`, keep PostgreSQL off the public inte
 toplog/
 ├── backend/                 Kotlin + Ktor API, Flyway migrations, Pebble themes
 ├── console/                 Next.js studio
-├── docs/                    Setup, deployment, architecture, Thai cookbook, screenshots
+├── docs/                    Setup, deployment, architecture, Thai guides, screenshots
 ├── Caddyfile                Reverse proxy and on-demand TLS
 ├── docker-compose.yml       Local stack: database, backend, console, Caddy
 ├── docker-compose.prod.yml  Production stack using GHCR images
 ├── .env.example             Environment template
 ├── README.th.md             Thai README
+├── CHANGELOG.md             Release notes
+├── CODE_OF_CONDUCT.md       Community standards
 ├── SECURITY.md              Vulnerability reporting
 ├── CONTRIBUTING.md          Contribution notes
-└── DEV.md                   Host-native development
+├── DEV.md                   Host-native development
+└── DEV.th.md                Host-native development in Thai
 ```
 
 ## Development
@@ -159,7 +163,7 @@ The JaCoCo HTML report is written to `backend/build/reports/jacoco/test/html/ind
 
 Report vulnerabilities through [GitHub Security Advisories](https://github.com/toptoppy/toplog/security/advisories/new) or as described in [SECURITY.md](SECURITY.md). Do not open a public issue for an unpatched vulnerability.
 
-Contribution notes are in [CONTRIBUTING.md](CONTRIBUTING.md).
+Contribution notes are in [CONTRIBUTING.md](CONTRIBUTING.md). Community standards are in [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 
 ## License
 

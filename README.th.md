@@ -110,7 +110,7 @@ docker compose up -d --build
 - `ghcr.io/toptoppy/toplog-backend`
 - `ghcr.io/toptoppy/toplog-console`
 
-ใช้ [`docker-compose.prod.yml`](docker-compose.prod.yml) และทำตาม [คู่มือขึ้นเซิร์ฟเวอร์จริง](docs/DEPLOYMENT.md) สำหรับ DNS, TLS, ความลับ และการอัปเกรด
+ใช้ [`docker-compose.prod.yml`](docker-compose.prod.yml) และทำตาม [คู่มือขึ้นเซิร์ฟเวอร์จริง](docs/DEPLOYMENT.th.md) สำหรับ DNS, TLS, ความลับ และการอัปเกรด
 
 ตั้ง `DB_PASSWORD` และ `JWT_SECRET` ให้เดายาก อย่าเปิด PostgreSQL สู่อินเทอร์เน็ตสาธารณะ และเปลี่ยนบัญชีผู้ดูแลที่ระบบสร้างให้อัตโนมัติตั้งแต่ครั้งแรกที่เข้าใช้
 
@@ -118,13 +118,12 @@ docker compose up -d --build
 
 | เอกสาร | สำหรับใคร |
 | --- | --- |
-| [ติดตั้งและตั้งค่า](docs/SETUP_GUIDE.md) | ติดตั้งบนเครื่อง ตัวแปรสภาพแวดล้อม และโดเมน |
-| [ขึ้นเซิร์ฟเวอร์จริง](docs/DEPLOYMENT.md) | โฮสต์บน VPS อิมเมจ GHCR และการสำรองข้อมูล |
-| [สถาปัตยกรรม](docs/ARCHITECTURE.md) | สคีมา ลำดับคำขอ และโมเดลความปลอดภัย |
-| [พัฒนาบนเครื่อง](DEV.md) | รันแบ็กเอนด์และคอนโซลบนเครื่องโดยตรง |
+| [ติดตั้งและตั้งค่า](docs/SETUP_GUIDE.th.md) | ติดตั้งบนเครื่อง ตัวแปรสภาพแวดล้อม และโดเมน |
+| [ขึ้นเซิร์ฟเวอร์จริง](docs/DEPLOYMENT.th.md) | โฮสต์บน VPS อิมเมจ GHCR และการสำรองข้อมูล |
+| [สถาปัตยกรรม](docs/ARCHITECTURE.th.md) | สคีมา ลำดับคำขอ และโมเดลความปลอดภัย |
+| [พัฒนาบนเครื่อง](DEV.th.md) | รันแบ็กเอนด์และคอนโซลบนเครื่องโดยตรง |
 | [Cookbook ภาษาไทย](docs/COOKBOOK_TH.md) | สูตรใช้งานประจำวันสำหรับผู้ดูแล |
-
-เอกสารในตารางนี้ ยกเว้น Cookbook ยังเป็นภาษาอังกฤษ
+| [บันทึกการเปลี่ยนแปลง](CHANGELOG.md) | บันทึกรีลีส |
 
 ## โครงสร้างรีโพ
 
@@ -132,21 +131,24 @@ docker compose up -d --build
 toplog/
 ├── backend/                 API Kotlin + Ktor, Flyway migrations, ธีม Pebble
 ├── console/                 สตูดิโอ Next.js
-├── docs/                    คู่มือติดตั้ง ขึ้นเซิร์ฟเวอร์ สถาปัตยกรรม Cookbook ภาษาไทย และภาพหน้าจอ
+├── docs/                    คู่มือติดตั้ง ขึ้นเซิร์ฟเวอร์ สถาปัตยกรรม ฉบับไทย และภาพหน้าจอ
 ├── Caddyfile                reverse proxy และ TLS แบบ on-demand
 ├── docker-compose.yml       ชุดท้องถิ่น: ฐานข้อมูล แบ็กเอนด์ คอนโซล และ Caddy
 ├── docker-compose.prod.yml  ชุดขึ้นเซิร์ฟเวอร์จริงที่ใช้อิมเมจจาก GHCR
 ├── .env.example             แม่แบบตัวแปรสภาพแวดล้อม
 ├── README.md                README ภาษาอังกฤษ
 ├── README.th.md             README ภาษาไทย
+├── CHANGELOG.md             บันทึกรีลีส
+├── CODE_OF_CONDUCT.md       มาตรฐานชุมชน
 ├── SECURITY.md              การรายงานช่องโหว่
 ├── CONTRIBUTING.md          แนวทางร่วมพัฒนา
-└── DEV.md                   พัฒนาบนเครื่องโดยตรง
+├── DEV.md                   พัฒนาบนเครื่องโดยตรง
+└── DEV.th.md                พัฒนาบนเครื่องโดยตรง ฉบับภาษาไทย
 ```
 
 ## การพัฒนา
 
-การพัฒนาบนเครื่องต้องมี JDK 21, Node.js 22 และ Docker สำหรับ PostgreSQL ขั้นตอนเต็มอยู่ใน [DEV.md](DEV.md)
+การพัฒนาบนเครื่องต้องมี JDK 21, Node.js 22 และ Docker สำหรับ PostgreSQL ขั้นตอนเต็มอยู่ใน [DEV.th.md](DEV.th.md)
 
 ```bash
 # ทดสอบแบ็กเอนด์และสร้างรายงาน JaCoCo
@@ -162,7 +164,7 @@ cd console && npm test
 
 รายงานช่องโหว่ผ่าน [GitHub Security Advisories](https://github.com/toptoppy/toplog/security/advisories/new) หรือทำตาม [SECURITY.md](SECURITY.md) อย่าเปิด issue สาธารณะสำหรับช่องโหว่ที่ยังไม่ได้แก้
 
-แนวทางร่วมพัฒนาอยู่ใน [CONTRIBUTING.md](CONTRIBUTING.md)
+แนวทางร่วมพัฒนาอยู่ใน [CONTRIBUTING.md](CONTRIBUTING.md) มาตรฐานชุมชนอยู่ใน [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
 
 ## สัญญาอนุญาต
 

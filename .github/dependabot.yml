@@ -21,6 +21,22 @@ updates:
       - dependency-name: "io.ktor:*"
         versions:
           - "[3.2.0,)"
+      # Kotlin 2.2+ needs a compiler review. 2.5.0 fails compileKotlin in AiService.
+      - dependency-name: "org.jetbrains.kotlin*"
+        versions:
+          - "[2.2.0,)"
+      - dependency-name: "org.jetbrains.kotlin.jvm"
+        versions:
+          - "[2.2.0,)"
+      - dependency-name: "org.jetbrains.kotlin.plugin.serialization"
+        versions:
+          - "[2.2.0,)"
+      - dependency-name: "jvm"
+        versions:
+          - "[2.2.0,)"
+      - dependency-name: "plugin.serialization"
+        versions:
+          - "[2.2.0,)"
 
   - package-ecosystem: npm
     directory: /console
