@@ -62,7 +62,7 @@ dependencies {
     implementation("io.ktor:ktor-client-content-negotiation:$ktorVersion")
 
     // Logging
-    implementation("ch.qos.logback:logback-classic:1.5.16")
+    implementation("ch.qos.logback:logback-classic:1.6.10")
 
     // Testing
     testImplementation("io.ktor:ktor-server-test-host:$ktorVersion")
