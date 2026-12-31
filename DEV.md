@@ -1,6 +1,6 @@
 # Local Development Guide
 
-This guide details how to develop on the blogging platform directly on your host machine without running the entire application stack in Docker.
+This guide details how to develop on TopLog directly on your host machine without running the entire application stack in Docker.
 
 ---
 

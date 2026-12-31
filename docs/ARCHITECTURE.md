@@ -1,6 +1,6 @@
-# Multi-Tenant Blogging Platform Architecture & Technical Deep Dive
+# TopLog Architecture & Technical Deep Dive
 
-This document details the internal architecture, design decisions, data flow, and subsystems of the blogging platform.
+This document details the internal architecture, design decisions, data flow, and subsystems of TopLog.
 
 ---
 

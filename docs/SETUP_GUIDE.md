@@ -1,4 +1,4 @@
-# Multi-Tenant Blogging Platform Setup & Deployment Guide
+# TopLog Setup & Deployment Guide
 
 This guide walks you through setting up, configuring, and operating **TopLog**, a self-hosted multi-tenant publishing platform with a **Kotlin (Ktor)** delivery backend and a **Next.js 15 (App Router)** studio.
 

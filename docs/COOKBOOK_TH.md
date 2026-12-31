@@ -406,37 +406,56 @@ npm test
 
 ## Recipe 13: แนวทางปฏิบัติการนำขึ้นเซิร์ฟเวอร์จริง
 
+คู่มือฉบับเต็มอยู่ที่ [DEPLOYMENT.md](DEPLOYMENT.md) สูตรนี้สรุปขั้นตอนผลิตจริงด้วยอิมเมจ GHCR ของแท็ก `v1.8.2`
+
 ### 1. เตรียมความพร้อมเซิร์ฟเวอร์ (Ubuntu / Debian VPS)
 1. ติดตั้ง Docker Engine และ Docker Compose v2
 2. กำหนดค่า Firewall (UFW):
    ```bash
    ufw allow 80/tcp
    ufw allow 443/tcp
+   ufw allow 443/udp
    ufw allow 22/tcp
    ufw enable
    ```
 
-### 2. ปรับแต่งไฟล์สภาพแวดล้อมสำหรับการใช้งานจริง
-สร้างไฟล์ `.env.app` บนเซิร์ฟเวอร์จริง:
+### 2. ดาวน์โหลดไฟล์จากแท็กรีลีส
+```bash
+mkdir -p /opt/toplog && cd /opt/toplog
+curl -sSL https://raw.githubusercontent.com/toptoppy/toplog/v1.8.2/docker-compose.prod.yml -o docker-compose.yml
+curl -sSL https://raw.githubusercontent.com/toptoppy/toplog/v1.8.2/Caddyfile -o Caddyfile
+```
+
+### 3. ปรับแต่งไฟล์สภาพแวดล้อมสำหรับการใช้งานจริง
+สร้างไฟล์ `.env` บนเซิร์ฟเวอร์จริง เพราะ `docker-compose.prod.yml` อ่านค่าจากไฟล์นี้:
 ```ini
 BASE_DOMAIN=yourdomain.com
 CONSOLE_DOMAIN=console.yourdomain.com
 
-DB_USER=postgres
+DB_USER=toplog_admin
 DB_PASSWORD=<GENERATE_STRONG_RANDOM_PASSWORD>
-DB_NAME=toplogdb
+DB_NAME=toplog
 
 JWT_SECRET=<GENERATE_SECURE_64_CHAR_HEX_STRING>
-STORAGE_UPLOADS_DIR=/app/uploads
+JWT_ISSUER=toplog-backend
+JWT_AUDIENCE=toplog-console
+
+TOPLOG_VERSION=1.8.2
 
 # ระบุ OpenRouter หรือ OpenAI API Key สำหรับความสามารถด้าน AI
-OPENROUTER_API_KEY=sk-or-v1-...
+OPENROUTER_API_KEY=
 ```
 
-### 3. รัน Production Stack
+สร้างรหัสผ่านและ JWT secret ด้วย `openssl rand -hex 32`
+
+### 4. ดึงอิมเมจและรัน Production Stack
 ```bash
-docker compose -f docker-compose.prod.yml up -d --build
+docker compose pull
+docker compose up -d
+docker compose ps
 ```
+
+คอนเทนเนอร์ทั้ง 4 ตัว (`toplog-caddy`, `toplog-console`, `toplog-backend`, `toplog-postgres`) ต้องขึ้นสถานะ `Up`
 
 ---
 
