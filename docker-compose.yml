@@ -61,8 +61,8 @@ services:
       DATABASE_USER: ${DB_USER:-postgres}
       DATABASE_PASSWORD: ${DB_PASSWORD:-supersecurepassword123}
       JWT_SECRET: ${JWT_SECRET:-super-secret-jwt-key-replace-with-a-random-32-char-string-in-prod}
-      JWT_ISSUER: ${JWT_ISSUER:-blogs-backend}
-      JWT_AUDIENCE: ${JWT_AUDIENCE:-blogs-console}
+      JWT_ISSUER: ${JWT_ISSUER:-toplog-backend}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-toplog-console}
       STORAGE_UPLOADS_DIR: /app/uploads
       APP_BASE_DOMAIN: ${BASE_DOMAIN:-localhost}
     volumes:

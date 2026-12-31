@@ -95,8 +95,8 @@ DB_NAME=blogdb
 
 # Security & JSON Web Tokens (JWT)
 JWT_SECRET=super-secret-jwt-key-replace-with-a-random-32-char-string-in-prod
-JWT_ISSUER=blogs-backend
-JWT_AUDIENCE=blogs-console
+JWT_ISSUER=toplog-backend
+JWT_AUDIENCE=toplog-console
 
 # File Upload Storage Directory
 STORAGE_UPLOADS_DIR=/app/uploads

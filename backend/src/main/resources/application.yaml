@@ -14,8 +14,8 @@ database:
 
 jwt:
   secret: ${JWT_SECRET:-super-secret-key-change-me-in-production-min-32-chars}
-  issuer: ${JWT_ISSUER:-blogs-backend}
-  audience: ${JWT_AUDIENCE:-blogs-console}
+  issuer: ${JWT_ISSUER:-toplog-backend}
+  audience: ${JWT_AUDIENCE:-toplog-console}
   realm: ${JWT_REALM:-Blogs}
   expirationMs: 86400000 # 24 hours
 

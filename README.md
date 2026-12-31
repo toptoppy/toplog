@@ -17,6 +17,10 @@ Thai operator guide: [docs/COOKBOOK_TH.md](docs/COOKBOOK_TH.md)
 
 ![Public blog homepage](docs/screenshots/blog-home.png)
 
+![Studio dashboard](docs/screenshots/studio-dashboard.png)
+
+![Studio editor](docs/screenshots/studio-editor.png)
+
 ![Studio sign-in](docs/screenshots/console-login.png)
 
 ---

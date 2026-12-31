@@ -17,6 +17,10 @@
 
 ![หน้าแรกของบล็อกสาธารณะ](docs/screenshots/blog-home.png)
 
+![แดชบอร์ดของสตูดิโอ](docs/screenshots/studio-dashboard.png)
+
+![ตัวแก้ไขบทความของสตูดิโอ](docs/screenshots/studio-editor.png)
+
 ![หน้าเข้าสู่ระบบของสตูดิโอ](docs/screenshots/console-login.png)
 
 ---

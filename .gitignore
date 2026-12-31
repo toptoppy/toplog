@@ -50,3 +50,4 @@ data.ms/
 
 # TypeScript incremental build cache
 console/tsconfig.tsbuildinfo
+console/pnpm-lock.yaml
