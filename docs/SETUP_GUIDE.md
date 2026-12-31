@@ -53,12 +53,12 @@ docker compose up -d --build
 docker compose ps
 ```
 
-All 4 services should report `Up` and `healthy`:
+All 4 services should report `Up`. `toplog-postgres` and `toplog-console` should also report `healthy`:
 ```text
 NAME            SERVICE    STATUS                   PORTS
-toplog-backend    backend    Up (healthy)             0.0.0.0:8080->8080/tcp
+toplog-backend    backend    Up                       0.0.0.0:8080->8080/tcp
 toplog-caddy      caddy      Up                       0.0.0.0:80->80/tcp, 0.0.0.0:443->443/tcp
-toplog-console    console    Up                       0.0.0.0:3000->3000/tcp
+toplog-console    console    Up (healthy)             0.0.0.0:3000->3000/tcp
 toplog-postgres   db         Up (healthy)             0.0.0.0:5432->5432/tcp
 ```
 

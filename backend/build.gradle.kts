@@ -6,7 +6,7 @@ plugins {
 }
 
 group = "com.app"
-version = "1.8.1"
+version = "1.8.2"
 
 application {
     mainClass.set("com.app.ApplicationKt")

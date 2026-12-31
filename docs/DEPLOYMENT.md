@@ -1,6 +1,6 @@
 # TopLog Production Deployment Guide
 
-A step-by-step production deployment manual for hosting **TopLog** on any cloud VPS (DigitalOcean, Hetzner, AWS EC2, Linode, Vultr) with prebuilt GitHub Container Registry (GHCR) images, wildcard DNS, and automated On-Demand Let's Encrypt SSL.
+A step-by-step production deployment manual for hosting **TopLog** on any cloud VPS (DigitalOcean, Hetzner, AWS EC2, Linode, Vultr) with prebuilt GitHub Container Registry (GHCR) images, wildcard DNS, automatic HTTPS for platform hosts, and on-demand TLS for registered custom domains.
 
 ---
 
@@ -14,8 +14,8 @@ A step-by-step production deployment manual for hosting **TopLog** on any cloud 
              ▼                       ▼
    ┌──────────────────────────────────────────────┐
    │                  Caddy Proxy                 │
-   │   - Wildcard SSL (*.yourdomain.com)          │
-   │   - On-Demand Client Custom Domains SSL      │
+   │   - Automatic HTTPS for console and blogs    │
+   │   - On-demand TLS for custom domains         │
    │   - Zstandard & Gzip Compression             │
    └───────────────┬──────────────┬───────────────┘
                    │              │
@@ -39,7 +39,7 @@ A step-by-step production deployment manual for hosting **TopLog** on any cloud 
 
 ## 1. Server Prerequisites
 
-* **Hardware**: Minimum 1 vCPU, 1 GB RAM (2 GB recommended).
+* **Hardware**: Minimum 1 vCPU and 2 GB RAM (4 GB recommended). Compose memory limits add up to about 1.7 GB before the host OS.
 * **OS**: Ubuntu 22.04 LTS, Ubuntu 24.04 LTS, or Debian 12.
 * **Firewall / Ports**:
   * `80/tcp` (HTTP - required for ACME HTTP-01 challenge)
@@ -70,7 +70,8 @@ Configure the following DNS records at your DNS provider (Cloudflare, Route53, N
 ### Client Custom Domain Setup
 When a tenant points their custom domain (e.g. `blog.acme.com`) to TopLog:
 * They create a **CNAME** pointing `blog.acme.com` $\rightarrow$ `yourdomain.com` (or an **A** record pointing to `<SERVER_IP>`).
-* Caddy's `on_demand_tls` queries TopLog backend (`/api/internal/check-domain`) and issues an SSL certificate automatically within 2 seconds.
+* Caddy issues certificates for `console.yourdomain.com`, `yourdomain.com`, and tenant subdomains with automatic HTTPS.
+* For a custom domain, Caddy's `on_demand_tls` queries TopLog backend (`/api/internal/check-domain`) and issues a certificate only after the backend confirms the domain is registered.
 
 ---
 
@@ -82,9 +83,11 @@ mkdir -p /opt/toplog && cd /opt/toplog
 ```
 
 ### Step 2: Download Configuration Files
+Download the files from the release tag you intend to run:
+
 ```bash
-curl -sSL https://raw.githubusercontent.com/toptoppy/toplog/main/docker-compose.prod.yml -o docker-compose.yml
-curl -sSL https://raw.githubusercontent.com/toptoppy/toplog/main/Caddyfile -o Caddyfile
+curl -sSL https://raw.githubusercontent.com/toptoppy/toplog/v1.8.2/docker-compose.prod.yml -o docker-compose.yml
+curl -sSL https://raw.githubusercontent.com/toptoppy/toplog/v1.8.2/Caddyfile -o Caddyfile
 ```
 
 ### Step 3: Configure Environment Variables
@@ -110,7 +113,7 @@ JWT_ISSUER=toplog-backend
 JWT_AUDIENCE=toplog-console
 
 # Image tag. Use a released version, not latest.
-TOPLOG_VERSION=1.8.1
+TOPLOG_VERSION=1.8.2
 
 # System-Wide AI Fallback (Optional - can also be configured per-blog in UI)
 OPENROUTER_API_KEY=
@@ -130,7 +133,7 @@ docker compose up -d
 ```bash
 docker compose ps
 ```
-All four containers (`toplog-caddy`, `toplog-console`, `toplog-backend`, `toplog-postgres`) will report `healthy` and `Up`.
+All four containers (`toplog-caddy`, `toplog-console`, `toplog-backend`, `toplog-postgres`) should report `Up`. `toplog-postgres` and `toplog-console` should also report `healthy`.
 
 ---
 
@@ -151,20 +154,22 @@ All four containers (`toplog-caddy`, `toplog-console`, `toplog-backend`, `toplog
 ## 5. Maintenance & Upgrades
 
 ### Updating to the Latest Release
-TopLog publishes `linux/amd64` Docker images on every release tag to GitHub Container Registry (`ghcr.io/toptoppy/toplog-*`). Pin `TOPLOG_VERSION` to a released tag such as `1.8.1` instead of `latest`.
+TopLog publishes `linux/amd64` Docker images on every release tag to GitHub Container Registry (`ghcr.io/toptoppy/toplog-*`). Pin `TOPLOG_VERSION` to a released tag such as `1.8.2`.
 
 To update:
 ```bash
 cd /opt/toplog
-# Set TOPLOG_VERSION in .env to the release you want, for example 1.8.1
+# Download docker-compose.prod.yml and Caddyfile from the new release tag
+# Set TOPLOG_VERSION in .env to the release you want, for example 1.8.2
 docker compose pull
 docker compose up -d
 ```
 Flyway database migrations will automatically run on startup.
 
 ### Automated Database Backups
-Create a daily backup cron job:
+Create the backup directory, then add a daily cron job:
 ```bash
+mkdir -p /opt/toplog/backups
 sudo crontab -e
 ```
 Add the following line to back up the database every day at 3:00 AM:

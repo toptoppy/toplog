@@ -32,7 +32,7 @@ jobs:
         run: ./gradlew compileKotlin test --no-daemon
 
   frontend-security:
-    name: Frontend Dependency Audit & Build
+    name: Frontend Dependency Audit, Tests & Build
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -52,6 +52,10 @@ jobs:
       - name: Run Dependency Security Audit
         working-directory: console
         run: npm audit --audit-level=high
+
+      - name: Run Console Tests
+        working-directory: console
+        run: npm test
 
       - name: Verify Production Build
         working-directory: console
