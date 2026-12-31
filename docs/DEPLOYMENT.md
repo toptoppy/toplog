@@ -86,8 +86,8 @@ mkdir -p /opt/toplog && cd /opt/toplog
 Download the files from the release tag you intend to run:
 
 ```bash
-curl -sSL https://raw.githubusercontent.com/toptoppy/toplog/v1.8.2/docker-compose.prod.yml -o docker-compose.yml
-curl -sSL https://raw.githubusercontent.com/toptoppy/toplog/v1.8.2/Caddyfile -o Caddyfile
+curl -sSL https://raw.githubusercontent.com/toptoppy/toplog/v1.8.3/docker-compose.prod.yml -o docker-compose.yml
+curl -sSL https://raw.githubusercontent.com/toptoppy/toplog/v1.8.3/Caddyfile -o Caddyfile
 ```
 
 ### Step 3: Configure Environment Variables
@@ -113,7 +113,7 @@ JWT_ISSUER=toplog-backend
 JWT_AUDIENCE=toplog-console
 
 # Image tag. Use a released version, not latest.
-TOPLOG_VERSION=1.8.2
+TOPLOG_VERSION=1.8.3
 
 # System-Wide AI Fallback (Optional - can also be configured per-blog in UI)
 OPENROUTER_API_KEY=
@@ -154,13 +154,13 @@ All four containers (`toplog-caddy`, `toplog-console`, `toplog-backend`, `toplog
 ## 5. Maintenance & Upgrades
 
 ### Updating to the Latest Release
-TopLog publishes `linux/amd64` Docker images on every release tag to GitHub Container Registry (`ghcr.io/toptoppy/toplog-*`). Pin `TOPLOG_VERSION` to a released tag such as `1.8.2`.
+TopLog publishes `linux/amd64` Docker images on every release tag to GitHub Container Registry (`ghcr.io/toptoppy/toplog-*`). Pin `TOPLOG_VERSION` to a released tag such as `1.8.3`.
 
 To update:
 ```bash
 cd /opt/toplog
 # Download docker-compose.prod.yml and Caddyfile from the new release tag
-# Set TOPLOG_VERSION in .env to the release you want, for example 1.8.2
+# Set TOPLOG_VERSION in .env to the release you want, for example 1.8.3
 docker compose pull
 docker compose up -d
 ```

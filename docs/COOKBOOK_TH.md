@@ -1,6 +1,6 @@
 # TopLog Cookbook: คู่มือการใช้งานและแก้ปัญหาฉบับลงมือปฏิบัติจริง (ภาษาไทย)
 
-ยินดีต้อนรับสู่ **TopLog Cookbook** เอกสารคู่มือภาคปฏิบัติที่รวบรวม "สูตรและวิธีการทำงาน" (Recipes) ตั้งแต่ระดับเริ่มต้นไปจนถึงระดับสูง สำหรับผู้ดูแลระบบ (DevOps/Admin), นักพัฒนา (Developer) และนักเขียน (Author/Editor) บนแพลตฟอร์ม **TopLog (`v1.8.2`)**
+ยินดีต้อนรับสู่ **TopLog Cookbook** เอกสารคู่มือภาคปฏิบัติที่รวบรวม "สูตรและวิธีการทำงาน" (Recipes) ตั้งแต่ระดับเริ่มต้นไปจนถึงระดับสูง สำหรับผู้ดูแลระบบ (DevOps/Admin), นักพัฒนา (Developer) และนักเขียน (Author/Editor) บนแพลตฟอร์ม **TopLog (`v1.8.3`)**
 
 ---
 
@@ -406,7 +406,7 @@ npm test
 
 ## Recipe 13: แนวทางปฏิบัติการนำขึ้นเซิร์ฟเวอร์จริง
 
-คู่มือฉบับเต็มอยู่ที่ [DEPLOYMENT.md](DEPLOYMENT.md) สูตรนี้สรุปขั้นตอนผลิตจริงด้วยอิมเมจ GHCR ของแท็ก `v1.8.2`
+คู่มือฉบับเต็มอยู่ที่ [DEPLOYMENT.th.md](DEPLOYMENT.th.md) สูตรนี้สรุปขั้นตอนผลิตจริงด้วยอิมเมจ GHCR ของแท็ก `v1.8.3`
 
 ### 1. เตรียมความพร้อมเซิร์ฟเวอร์ (Ubuntu / Debian VPS)
 1. ติดตั้ง Docker Engine และ Docker Compose v2
@@ -422,8 +422,8 @@ npm test
 ### 2. ดาวน์โหลดไฟล์จากแท็กรีลีส
 ```bash
 mkdir -p /opt/toplog && cd /opt/toplog
-curl -sSL https://raw.githubusercontent.com/toptoppy/toplog/v1.8.2/docker-compose.prod.yml -o docker-compose.yml
-curl -sSL https://raw.githubusercontent.com/toptoppy/toplog/v1.8.2/Caddyfile -o Caddyfile
+curl -sSL https://raw.githubusercontent.com/toptoppy/toplog/v1.8.3/docker-compose.prod.yml -o docker-compose.yml
+curl -sSL https://raw.githubusercontent.com/toptoppy/toplog/v1.8.3/Caddyfile -o Caddyfile
 ```
 
 ### 3. ปรับแต่งไฟล์สภาพแวดล้อมสำหรับการใช้งานจริง
@@ -440,7 +440,7 @@ JWT_SECRET=<GENERATE_SECURE_64_CHAR_HEX_STRING>
 JWT_ISSUER=toplog-backend
 JWT_AUDIENCE=toplog-console
 
-TOPLOG_VERSION=1.8.2
+TOPLOG_VERSION=1.8.3
 
 # ระบุ OpenRouter หรือ OpenAI API Key สำหรับความสามารถด้าน AI
 OPENROUTER_API_KEY=
@@ -501,4 +501,4 @@ docker compose logs -f caddy
 
 ---
 
-*เอกสารฉบับนี้อัปเดตล่าสุดสำหรับ **TopLog v1.8.2***
+*เอกสารฉบับนี้อัปเดตล่าสุดสำหรับ **TopLog v1.8.3***

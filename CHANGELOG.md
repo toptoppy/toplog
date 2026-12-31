@@ -7,6 +7,8 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.8.3] - 2027-01-01
+
 ### Added
 
 - Thai translations of the setup, deployment, architecture, and local development guides.
@@ -17,8 +19,9 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 - Dependabot groups Gradle, npm, and GitHub Actions updates, and holds Kotlin compiler bumps at 2.1.x.
 - GitHub Actions used by the security and image publish workflows were updated.
-- Console and backend patch and minor dependencies were updated, including java-jwt, logback, and TipTap packages.
+- Console and backend patch and minor dependencies were updated, including java-jwt, logback, TipTap packages, and Kotlin 2.1.21.
 - JWT defaults, production cookbook steps, and public README screenshots were aligned with the current stack.
+- App version, production image defaults, and operator docs were aligned with v1.8.3.
 
 ### Fixed
 
@@ -78,7 +81,8 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 - Initial production release of the self-hosted multi-tenant blog platform.
 
-[Unreleased]: https://github.com/toptoppy/toplog/compare/v1.8.2...HEAD
+[Unreleased]: https://github.com/toptoppy/toplog/compare/v1.8.3...HEAD
+[1.8.3]: https://github.com/toptoppy/toplog/compare/v1.8.2...v1.8.3
 [1.8.2]: https://github.com/toptoppy/toplog/compare/v1.8.1...v1.8.2
 [1.8.1]: https://github.com/toptoppy/toplog/compare/v1.8.0...v1.8.1
 [1.8.0]: https://github.com/toptoppy/toplog/compare/v1.7.1...v1.8.0
