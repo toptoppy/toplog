@@ -4,11 +4,48 @@ updates:
     directory: /backend
     schedule:
       interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      backend-minor-and-patch:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+    ignore:
+      # Major Gradle bumps such as Flyway 13 and JUnit 6 need a separate review.
+      - dependency-name: "*"
+        update-types:
+          - version-update:semver-major
+      # Ktor 3.2+ is built with a newer Kotlin than TopLog's 2.1.10 compiler.
+      - dependency-name: "io.ktor:*"
+        versions:
+          - "[3.2.0,)"
+
   - package-ecosystem: npm
     directory: /console
     schedule:
       interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      console-minor-and-patch:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+    ignore:
+      # Major console bumps such as Tailwind 4, Next 16, and Node types 26 need a migration.
+      - dependency-name: "*"
+        update-types:
+          - version-update:semver-major
+
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      github-actions:
+        patterns:
+          - "*"
