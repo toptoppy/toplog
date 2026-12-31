@@ -18,7 +18,7 @@ repositories {
 
 val ktorVersion = "3.1.1"
 val exposedVersion = "0.58.0"
-val flywayVersion = "10.22.0"
+val flywayVersion = "13.15.0"
 
 dependencies {
     // Ktor Server Core & Netty Engine
