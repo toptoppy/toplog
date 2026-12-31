@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import Link from 'next/link'
 import { FileText, Search } from 'lucide-react'
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog'
@@ -27,7 +27,7 @@ export default function StudioSearch({ blogId, destinations }: { blogId: number;
     setIndex(null)
   }
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const shortcut = (event: globalThis.KeyboardEvent) => {
       if (event.defaultPrevented || event.repeat || event.isComposing || event.keyCode === 229 || event.altKey || event.shiftKey ||
           !(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k') return

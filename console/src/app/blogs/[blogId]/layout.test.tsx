@@ -109,8 +109,13 @@ describe('BlogLayout role-based use cases (admin + editor)', () => {
     renderLayout()
     await screen.findByRole('button', { name: 'Search Studio' })
 
-    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
-    fireEvent.change(await screen.findByRole('searchbox'), { target: { value: 'บันทึก' } })
+    await waitFor(() => {
+      if (!screen.queryByRole('searchbox')) {
+        fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+      }
+      expect(screen.getByRole('searchbox')).toBeInTheDocument()
+    })
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'บันทึก' } })
 
     const result = await screen.findByRole('link', { name: /บันทึกภาคสนาม/ })
     expect(result).toHaveAttribute('href', '/blogs/1/posts/24?lang=th')
