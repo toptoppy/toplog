@@ -1,4 +1,4 @@
-# Blog Studio - Next.js Admin Console
+# TopLog studio - Next.js console
 
 Modern, reactive author console and rich-text editing studio built with **Next.js (App Router)**, **TypeScript**, **TipTap Editor**, and **Tailwind CSS**.
 

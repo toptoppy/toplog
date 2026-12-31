@@ -109,6 +109,9 @@ JWT_SECRET=GENERATE_RANDOM_64_CHARACTER_SECRET_HERE
 JWT_ISSUER=toplog-backend
 JWT_AUDIENCE=toplog-console
 
+# Image tag. Use a released version, not latest.
+TOPLOG_VERSION=1.8.1
+
 # System-Wide AI Fallback (Optional - can also be configured per-blog in UI)
 OPENROUTER_API_KEY=
 AI_MODEL=google/gemini-2.0-flash-001
@@ -148,11 +151,12 @@ All four containers (`toplog-caddy`, `toplog-console`, `toplog-backend`, `toplog
 ## 5. Maintenance & Upgrades
 
 ### Updating to the Latest Release
-TopLog publishes automated multi-arch Docker images on every release tag to GitHub Container Registry (`ghcr.io/toptoppy/toplog-*`).
+TopLog publishes `linux/amd64` Docker images on every release tag to GitHub Container Registry (`ghcr.io/toptoppy/toplog-*`). Pin `TOPLOG_VERSION` to a released tag such as `1.8.1` instead of `latest`.
 
-To update with zero configuration changes:
+To update:
 ```bash
 cd /opt/toplog
+# Set TOPLOG_VERSION in .env to the release you want, for example 1.8.1
 docker compose pull
 docker compose up -d
 ```

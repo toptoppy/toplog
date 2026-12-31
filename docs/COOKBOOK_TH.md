@@ -1,6 +1,6 @@
 # TopLog Cookbook: คู่มือการใช้งานและแก้ปัญหาฉบับลงมือปฏิบัติจริง (ภาษาไทย)
 
-ยินดีต้อนรับสู่ **TopLog Cookbook** เอกสารคู่มือภาคปฏิบัติที่รวบรวม "สูตรและวิธีการทำงาน" (Recipes) ตั้งแต่ระดับเริ่มต้นไปจนถึงระดับสูง สำหรับผู้ดูแลระบบ (DevOps/Admin), นักพัฒนา (Developer) และนักเขียน (Author/Editor) บนแพลตฟอร์ม **TopLog (`v1.2.0`)**
+ยินดีต้อนรับสู่ **TopLog Cookbook** เอกสารคู่มือภาคปฏิบัติที่รวบรวม "สูตรและวิธีการทำงาน" (Recipes) ตั้งแต่ระดับเริ่มต้นไปจนถึงระดับสูง สำหรับผู้ดูแลระบบ (DevOps/Admin), นักพัฒนา (Developer) และนักเขียน (Author/Editor) บนแพลตฟอร์ม **TopLog (`v1.8.1`)**
 
 ---
 
@@ -46,7 +46,7 @@ graph TD
 ```
 
 ### รายละเอียดเซอร์วิสหลัก
-- **Backend (`toplog-backend`)**: พัฒนาด้วย **Kotlin 21 + Ktor 3.1** ใช้เฟรมเวิร์ก Exposed ORM, Flyway Migrations, และ Pebble Template Engine สำหรับเรนเดอร์หน้าเว็บสาธารณะด้วยความเร็วสูง
+- **Backend (`toplog-backend`)**: พัฒนาด้วย **Java 21, Kotlin 2.1 และ Ktor 3.1** ใช้เฟรมเวิร์ก Exposed ORM, Flyway Migrations, และ Pebble Template Engine สำหรับเรนเดอร์หน้าเว็บสาธารณะด้วยความเร็วสูง
 - **Console (`toplog-console`)**: พัฒนาด้วย **Next.js 15 (App Router), React 19, TypeScript และ Tailwind CSS** พร้อมโปรแกรมตัดต่อ TipTap และ UI แบบ Minimalist
 - **Gateway (`toplog-caddy`)**: **Caddy 2 Server** ทำหน้าที่เป็น Reverse Proxy, SSL Termination และออกใบรับรอง Let's Encrypt แบบ On-Demand อัตโนมัติ
 - **Database (`toplog-postgres`)**: **PostgreSQL 18** จัดเก็บข้อมูลแบบแยก Tenant อย่างปลอดภัย
@@ -83,7 +83,6 @@ graph TD
    ```text
    127.0.0.1   console.localhost
    127.0.0.1   tech.localhost
-   127.0.0.1   engineering.localhost
    ```
 
 5. **เข้าใช้งานระบบ:**
@@ -306,7 +305,7 @@ curl -s "https://tech.localhost/api/search?q=system&tag=architecture" | jq .
 
 ## Recipe 9: การเชื่อมต่อโดเมนของตัวเองและระบบออกใบรับรอง SSL อัตโนมัติ
 
-TopLog `v1.2.0` มีระบบ **Auto-DNS Verification** และ **Caddy On-Demand TLS** ช่วยให้คุณผูกโดเมนส่วนตัว (เช่น `blog.mycompany.com`) ได้อย่างปลอดภัย โดยไม่ต้องแก้ไขไฟล์คอนฟิกของเว็บเซิร์ฟเวอร์ด้วยตนเอง
+TopLog มีระบบ **Auto-DNS Verification** และ **Caddy On-Demand TLS** ช่วยให้คุณผูกโดเมนส่วนตัว (เช่น `blog.mycompany.com`) ได้อย่างปลอดภัย โดยไม่ต้องแก้ไขไฟล์คอนฟิกของเว็บเซิร์ฟเวอร์ด้วยตนเอง
 
 ### ขั้นตอนการตั้งค่าโดเมนแบบ Step-by-Step
 
@@ -483,4 +482,4 @@ docker compose logs -f caddy
 
 ---
 
-*เอกสารฉบับนี้อัปเดตล่าสุดสำหรับ **TopLog v1.2.0** สมบูรณ์และพร้อมใช้งาน*
+*เอกสารฉบับนี้อัปเดตล่าสุดสำหรับ **TopLog v1.8.1***

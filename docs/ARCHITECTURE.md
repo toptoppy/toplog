@@ -22,7 +22,7 @@ flowchart TD
 
     subgraph Applications["Application Tier"]
         ConsoleApp["Admin Console (Next.js 15 App Router)<br/>Port 3000"]
-        BackendApp["Core Backend & Delivery (Kotlin 21 + Ktor)<br/>Port 8080"]
+        BackendApp["Core Backend & Delivery (Java 21, Kotlin 2.1, Ktor 3.1)<br/>Port 8080"]
     end
 
     subgraph BackendModules["Ktor Core Subsystems"]
@@ -68,7 +68,7 @@ flowchart TD
 
 | Tier | Technology | Rationale |
 |---|---|---|
-| **Delivery & API** | **Kotlin 21 + Ktor 2.3** | High concurrency with lightweight coroutines, near-instant cold starts, strong typing, low memory footprint (~90MB RAM under load), and high throughput for public blog delivery. |
+| **Delivery & API** | **Java 21, Kotlin 2.1, Ktor 3.1** | High concurrency with lightweight coroutines, near-instant cold starts, strong typing, low memory footprint (~90MB RAM under load), and high throughput for public blog delivery. |
 | **Console Frontend** | **Next.js 15 + React 19** | Fast SSR/client transitions, React Server Components where beneficial, clean App Router architecture, and modern TypeScript support. |
 | **Rich Text Editor** | **TipTap (ProseMirror)** | Headless, extensible, produces clean semantic HTML and structured JSON, supports Markdown shortcuts, custom embeds, code highlights, and tables. |
 | **Template Engine** | **Pebble Templates** | Jinja/Twig-inspired syntax for Java/Kotlin, sandboxed, fast parsing, built-in inheritance (`{% extends %}` and `{% block %}`), easily themeable by web developers. |
@@ -207,7 +207,7 @@ Creating a missing language variant uses `POST /api/console/blogs/:id/posts/:id/
 ### 4.3 Dynamic Open Graph & Social Cards
 
 - **Route**: `GET /api/og/{slug}`
-- **Renderer**: [`OgImageService.kt`](file:///Users/toptoppy/projects/blogs/backend/src/main/kotlin/com/app/service/OgImageService.kt)
+- **Renderer**: [`OgImageService.kt`](../backend/src/main/kotlin/com/app/service/OgImageService.kt)
 - **Format**: SVG (`image/svg+xml`) rendered with:
   - 1200×630 canvas dimensions.
   - Ambient radial background glow using blog accent colors (`blog.accentColor`).
@@ -221,7 +221,7 @@ Creating a missing language variant uses `POST /api/console/blogs/:id/posts/:id/
 ### 4.4 Full Blog Backup & Export Pipeline
 
 - **Route**: `GET /api/console/blogs/{blogId}/export.zip`
-- **Output**: Compressed ZIP archive stream constructed by [`ExportService.kt`](file:///Users/toptoppy/projects/blogs/backend/src/main/kotlin/com/app/service/ExportService.kt):
+- **Output**: Compressed ZIP archive stream constructed by [`ExportService.kt`](../backend/src/main/kotlin/com/app/service/ExportService.kt):
   1. `metadata.json`: Complete serialized blog attributes (theme, typography, accent color, domain configs).
   2. `data/tags.json`: JSON dump of all taxonomy tags.
   3. `data/comments.json`: JSON dump of reader comments including parent/child reply hierarchy.
@@ -244,7 +244,7 @@ Creating a missing language variant uses `POST /api/console/blogs/:id/posts/:id/
 
 ### 4.5 Scheduled Publishing & Webhook Dispatcher
 
-- **Worker**: [`SchedulerService.kt`](file:///Users/toptoppy/projects/blogs/backend/src/main/kotlin/com/app/service/SchedulerService.kt) operates a Kotlin Coroutine loop running every 30 seconds.
+- **Worker**: [`SchedulerService.kt`](../backend/src/main/kotlin/com/app/service/SchedulerService.kt) operates a Kotlin Coroutine loop running every 30 seconds.
 - **Workflow**:
   1. Queries all post variants where `status = 'SCHEDULED'` and `scheduled_at <= NOW()`.
   2. Atomically transitions their status to `'PUBLISHED'` and sets `published_at = NOW()`.

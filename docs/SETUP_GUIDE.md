@@ -1,6 +1,6 @@
 # Multi-Tenant Blogging Platform Setup & Deployment Guide
 
-This guide walks you through setting up, configuring, and operating the blogging platform—a high-performance, multi-tenant publishing platform engineered with a **Kotlin (Ktor)** delivery backend and a modern **Next.js 15 (App Router)** administration console.
+This guide walks you through setting up, configuring, and operating **TopLog**, a self-hosted multi-tenant publishing platform with a **Kotlin (Ktor)** delivery backend and a **Next.js 15 (App Router)** studio.
 
 ---
 
@@ -29,10 +29,10 @@ This guide walks you through setting up, configuring, and operating the blogging
 ## 1. Quickstart (Docker Compose)
 
 The easiest and recommended way to run the platform is using Docker Compose. It orchestrates all four core services:
-- **`blog-postgres`**: PostgreSQL 18 database.
-- **`blog-backend`**: Kotlin 21 + Ktor delivery and API service.
-- **`blog-console`**: Next.js 15 + React 19 administration dashboard.
-- **`blog-caddy`**: Reverse proxy with automatic On-Demand TLS certificate management.
+- **`toplog-postgres`**: PostgreSQL 18 database.
+- **`toplog-backend`**: Java 21, Kotlin 2.1, and Ktor delivery/API service.
+- **`toplog-console`**: Next.js 15 + React 19 studio.
+- **`toplog-caddy`**: Reverse proxy with automatic On-Demand TLS certificate management.
 
 ### Step 1: Configure Environment
 
@@ -56,10 +56,10 @@ docker compose ps
 All 4 services should report `Up` and `healthy`:
 ```text
 NAME            SERVICE    STATUS                   PORTS
-blog-backend    backend    Up (healthy)             0.0.0.0:8080->8080/tcp
-blog-caddy      caddy      Up                       0.0.0.0:80->80/tcp, 0.0.0.0:443->443/tcp
-blog-console    console    Up                       0.0.0.0:3000->3000/tcp
-blog-postgres   db         Up (healthy)             0.0.0.0:5432->5432/tcp
+toplog-backend    backend    Up (healthy)             0.0.0.0:8080->8080/tcp
+toplog-caddy      caddy      Up                       0.0.0.0:80->80/tcp, 0.0.0.0:443->443/tcp
+toplog-console    console    Up                       0.0.0.0:3000->3000/tcp
+toplog-postgres   db         Up (healthy)             0.0.0.0:5432->5432/tcp
 ```
 
 ---
@@ -114,7 +114,7 @@ AI_MODEL=gpt-4o-mini
 
 ## 4. Default Credentials & Initial Access
 
-On first boot, Flyway migrations `V1` through `V8` automatically run and seed initial sample data.
+On first boot, Flyway migrations run automatically and seed initial sample data.
 
 ### Default Admin Account
 - **URL**: [http://console.localhost](http://console.localhost) or [http://localhost:3000/login](http://localhost:3000/login)
@@ -122,7 +122,7 @@ On first boot, Flyway migrations `V1` through `V8` automatically run and seed in
 - **Password**: `password123`
 
 ### Pre-Seeded Sample Blog
-- **Title**: `Tech & Engineering Dispatch`
+- **Title**: `Engineering & Systems`
 - **Subdomain**: `tech`
 - **Sample Post**: [http://tech.localhost](http://tech.localhost)
 
@@ -201,7 +201,7 @@ If you prefer to run services natively on your host machine for development:
 
 ### Prerequisites
 - **JDK 21** (`java -version`)
-- **Node.js 20+** & **npm** (`node -v`)
+- **Node.js 22+** & **npm** (`node -v`)
 - **PostgreSQL 18** running locally on port `5432`
 
 ### 1. Database Setup

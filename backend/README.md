@@ -1,4 +1,4 @@
-# Blogs Delivery Engine & REST API (Kotlin + Ktor)
+# TopLog backend (Kotlin + Ktor)
 
 Modern, high-performance blogging engine and multi-tenant headless CMS built with **Kotlin**, **Ktor 3.x**, and **PostgreSQL**.
 
@@ -9,7 +9,7 @@ Modern, high-performance blogging engine and multi-tenant headless CMS built wit
 - **Dynamic Theming with Pebble**: Twig/Jinja-compatible JVM templating engine with sandboxed execution.
 - **Automatic Custom Domains**: Includes `/api/internal/check-domain` hook for **Caddy On-Demand TLS**.
 - **Auth & Security**: JWT-based session tokens with BCrypt password hashing.
-- **Media Uploads**: Local volume or S3-compatible asset management.
+- **Media Uploads**: Local volume storage for uploaded assets.
 - **Syndication & SEO**: Automatic Atom/RSS feeds (`/feed.atom`), XML sitemaps (`/sitemap.xml`), and OpenGraph metadata.
 
 ---
@@ -25,7 +25,7 @@ Modern, high-performance blogging engine and multi-tenant headless CMS built wit
 
 1. **Start PostgreSQL**:
    ```bash
-   docker run --name blog-postgres -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=blogdb -p 5432:5432 -d postgres:16-alpine
+   docker run --name toplog-postgres -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=blogdb -p 5432:5432 -d postgres:18-alpine
    ```
 
 2. **Run the Application**:

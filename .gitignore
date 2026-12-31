@@ -21,10 +21,18 @@ node_modules/
 
 # Environment Local Secrets
 .env
+.env.app
 .env.local
 .env.production.local
 .env.development.local
 .env.ai.local
+
+# Local planning notes kept off the public tree
+.context/
+design-plans/
+docs/AI_IMPROVEMENT_PLAN.md
+docs/CONSOLE_UI_UX_PLAN.md
+docs/MEDIUM_EDITOR_RESEARCH.md
 
 # Logs & Temporary
 *.log

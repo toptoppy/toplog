@@ -7,7 +7,7 @@ This guide details how to develop on the blogging platform directly on your host
 ## Prerequisites
 
 - **Java Development Kit (JDK) 21** or higher (`java -version`)
-- **Node.js 20+** and **npm** (`node -v`)
+- **Node.js 22+** and **npm** (`node -v`)
 - **Docker** (only needed for running local PostgreSQL)
 
 ---

@@ -49,6 +49,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.io.ByteArrayInputStream
 import java.net.InetSocketAddress
+import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
@@ -917,7 +918,7 @@ class ApiIntegrationTest {
             ))
         }.body<PostVariantDto>()
         assertEquals(PostStatus.SCHEDULED, scheduled.status)
-        assertEquals(scheduledAt, scheduled.scheduledAt)
+        assertSameScheduledInstant(scheduledAt, scheduled.scheduledAt)
         val scheduledDraft = assertNotNull(scheduled.studioDraft)
         val changedWorkingSettings = scheduledSettings.copy(
             featuredImageUrl = "https://images.example.test/unreviewed.jpg"
@@ -945,7 +946,7 @@ class ApiIntegrationTest {
         }
 
         assertEquals(PostStatus.SCHEDULED, restored.status)
-        assertEquals(scheduledAt, restored.scheduledAt)
+        assertSameScheduledInstant(scheduledAt, restored.scheduledAt)
         assertEquals(changedWorkingSettings, restored.studioDraft?.content?.postSettings)
         assertEquals(reviewedSnapshotBefore, reviewedSnapshotAfter)
         assertEquals(
@@ -1872,6 +1873,18 @@ class ApiIntegrationTest {
         assertTrue(publicHtml.contains("<form id=\"comment-submission-form\""))
         assertNull(client.get("$consolePosts/${noProse.id}") { bearerAuth(token) }.body<PostDto>().variants.single().description)
         assertEquals(manual, client.get(publicDetail).body<PublicPostDetailDto>().description)
+    }
+
+    // TIMESTAMP columns keep microsecond precision, so Instant.now() nanoseconds
+    // can round on write. Compare parsed instants within 1 microsecond.
+    private fun assertSameScheduledInstant(expected: String, actual: String?) {
+        val expectedInstant = Instant.parse(expected)
+        val actualInstant = Instant.parse(assertNotNull(actual))
+        val deltaNanos = kotlin.math.abs(Duration.between(expectedInstant, actualInstant).toNanos())
+        assertTrue(
+            deltaNanos <= 1_000,
+            "scheduledAt drifted by ${deltaNanos}ns: expected $expected but was $actual"
+        )
     }
 
     private fun createTestConfig(tempDir: File): AppConfig {
