@@ -16,7 +16,7 @@ repositories {
     mavenCentral()
 }
 
-val ktorVersion = "3.1.1"
+val ktorVersion = "3.6.3"
 val exposedVersion = "0.58.0"
 val flywayVersion = "10.22.0"
 
