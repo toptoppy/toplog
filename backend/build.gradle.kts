@@ -54,7 +54,7 @@ dependencies {
 
     // Security & Auth
     implementation("org.mindrot:jbcrypt:0.4")
-    implementation("com.auth0:java-jwt:4.4.0")
+    implementation("com.auth0:java-jwt:4.6.2")
 
     // Ktor HTTP Client (for AI services)
     implementation("io.ktor:ktor-client-core:$ktorVersion")
