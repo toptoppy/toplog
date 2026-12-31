@@ -29,7 +29,7 @@
     "next": "^15.5.31",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "tailwind-merge": "^3.0.2"
+    "tailwind-merge": "^3.7.3"
   },
   "devDependencies": {
     "@astryxdesign/cli": "^0.7.36",
