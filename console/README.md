@@ -1,5 +1,7 @@
 # TopLog studio - Next.js console
 
+[English](README.md) | [ไทย](README.th.md)
+
 Modern, reactive author console and rich-text editing studio built with **Next.js (App Router)**, **TypeScript**, **TipTap Editor**, and **Tailwind CSS**.
 
 ## Features

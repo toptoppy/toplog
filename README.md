@@ -13,7 +13,7 @@ Self-hosted, multi-tenant blogging platform. One deployment can host many blogs 
 
 Example public blog: [tech.blog.kananek.top](https://tech.blog.kananek.top)
 
-Thai operator guide: [docs/COOKBOOK_TH.md](docs/COOKBOOK_TH.md)
+Operator cookbook: [docs/COOKBOOK.md](docs/COOKBOOK.md) ([ไทย](docs/COOKBOOK_TH.md))
 
 ![Public blog homepage](docs/screenshots/blog-home.png)
 
@@ -122,8 +122,13 @@ Set a strong `DB_PASSWORD` and `JWT_SECRET`, keep PostgreSQL off the public inte
 | [Production deployment](docs/DEPLOYMENT.md) ([ไทย](docs/DEPLOYMENT.th.md)) | VPS hosting, GHCR images, backups |
 | [Architecture](docs/ARCHITECTURE.md) ([ไทย](docs/ARCHITECTURE.th.md)) | Schema, request flow, security model |
 | [Local development](DEV.md) ([ไทย](DEV.th.md)) | Run the backend and console on the host |
-| [Cookbook (Thai)](docs/COOKBOOK_TH.md) | Day-to-day operator recipes |
-| [Changelog](CHANGELOG.md) | Release notes |
+| [Cookbook](docs/COOKBOOK.md) ([ไทย](docs/COOKBOOK_TH.md)) | Day-to-day operator recipes |
+| [Changelog](CHANGELOG.md) ([ไทย](CHANGELOG.th.md)) | Release notes |
+| [Contributing](CONTRIBUTING.md) ([ไทย](CONTRIBUTING.th.md)) | How to propose changes |
+| [Security](SECURITY.md) ([ไทย](SECURITY.th.md)) | Vulnerability reporting |
+| [Code of Conduct](CODE_OF_CONDUCT.md) ([ไทย](CODE_OF_CONDUCT.th.md)) | Community standards |
+| [Backend README](backend/README.md) ([ไทย](backend/README.th.md)) | Ktor API and local backend run |
+| [Console README](console/README.md) ([ไทย](console/README.th.md)) | Next.js studio local run |
 
 ## Repository layout
 
@@ -131,16 +136,20 @@ Set a strong `DB_PASSWORD` and `JWT_SECRET`, keep PostgreSQL off the public inte
 toplog/
 ├── backend/                 Kotlin + Ktor API, Flyway migrations, Pebble themes
 ├── console/                 Next.js studio
-├── docs/                    Setup, deployment, architecture, Thai guides, screenshots
+├── docs/                    Setup, deployment, architecture, cookbooks, screenshots
 ├── Caddyfile                Reverse proxy and on-demand TLS
 ├── docker-compose.yml       Local stack: database, backend, console, Caddy
 ├── docker-compose.prod.yml  Production stack using GHCR images
 ├── .env.example             Environment template
 ├── README.th.md             Thai README
 ├── CHANGELOG.md             Release notes
+├── CHANGELOG.th.md          Release notes in Thai
 ├── CODE_OF_CONDUCT.md       Community standards
+├── CODE_OF_CONDUCT.th.md    Community standards in Thai
 ├── SECURITY.md              Vulnerability reporting
+├── SECURITY.th.md           Vulnerability reporting in Thai
 ├── CONTRIBUTING.md          Contribution notes
+├── CONTRIBUTING.th.md       Contribution notes in Thai
 ├── DEV.md                   Host-native development
 └── DEV.th.md                Host-native development in Thai
 ```
@@ -161,9 +170,9 @@ The JaCoCo HTML report is written to `backend/build/reports/jacoco/test/html/ind
 
 ## Security
 
-Report vulnerabilities through [GitHub Security Advisories](https://github.com/toptoppy/toplog/security/advisories/new) or as described in [SECURITY.md](SECURITY.md). Do not open a public issue for an unpatched vulnerability.
+Report vulnerabilities through [GitHub Security Advisories](https://github.com/toptoppy/toplog/security/advisories/new) or as described in [SECURITY.md](SECURITY.md) ([ไทย](SECURITY.th.md)). Do not open a public issue for an unpatched vulnerability.
 
-Contribution notes are in [CONTRIBUTING.md](CONTRIBUTING.md). Community standards are in [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+Contribution notes are in [CONTRIBUTING.md](CONTRIBUTING.md) ([ไทย](CONTRIBUTING.th.md)). Community standards are in [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) ([ไทย](CODE_OF_CONDUCT.th.md)).
 
 ## License
 

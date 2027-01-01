@@ -1,5 +1,7 @@
 # TopLog Production Deployment Guide
 
+[English](DEPLOYMENT.md) | [ไทย](DEPLOYMENT.th.md)
+
 A step-by-step production deployment manual for hosting **TopLog** on any cloud VPS (DigitalOcean, Hetzner, AWS EC2, Linode, Vultr) with prebuilt GitHub Container Registry (GHCR) images, wildcard DNS, automatic HTTPS for platform hosts, and on-demand TLS for registered custom domains.
 
 ---

@@ -1,11 +1,24 @@
 # Changelog
 
+[English](CHANGELOG.md) | [ไทย](CHANGELOG.th.md)
+
 All notable changes to TopLog are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+### Added
+
+- English operator cookbook at `docs/COOKBOOK.md`, paired with `docs/COOKBOOK_TH.md`.
+- Thai versions of the contributing guide, security policy, changelog, code of conduct, and the backend and console READMEs.
+- Language switchers on each bilingual guide pair.
+
+### Changed
+
+- The Thai README links both English and Thai documents.
+- The postcss override follows the direct postcss dependency so Dependabot can update it.
 
 ## [1.8.3] - 2027-01-01
 

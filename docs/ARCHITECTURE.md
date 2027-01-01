@@ -1,5 +1,7 @@
 # TopLog Architecture & Technical Deep Dive
 
+[English](ARCHITECTURE.md) | [ไทย](ARCHITECTURE.th.md)
+
 This document details the internal architecture, design decisions, data flow, and subsystems of TopLog.
 
 ---
