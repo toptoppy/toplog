@@ -1,5 +1,7 @@
 # Local Development Guide
 
+[English](DEV.md) | [ไทย](DEV.th.md)
+
 This guide details how to develop on TopLog directly on your host machine without running the entire application stack in Docker.
 
 ---

@@ -13,7 +13,7 @@
 
 ตัวอย่างบล็อกสาธารณะ: [tech.blog.kananek.top](https://tech.blog.kananek.top)
 
-คู่มือปฏิบัติภาษาไทย: [docs/COOKBOOK_TH.md](docs/COOKBOOK_TH.md)
+คู่มือปฏิบัติ: [docs/COOKBOOK_TH.md](docs/COOKBOOK_TH.md) ([English](docs/COOKBOOK.md))
 
 ![หน้าแรกของบล็อกสาธารณะ](docs/screenshots/blog-home.png)
 
@@ -118,12 +118,17 @@ docker compose up -d --build
 
 | เอกสาร | สำหรับใคร |
 | --- | --- |
-| [ติดตั้งและตั้งค่า](docs/SETUP_GUIDE.th.md) | ติดตั้งบนเครื่อง ตัวแปรสภาพแวดล้อม และโดเมน |
-| [ขึ้นเซิร์ฟเวอร์จริง](docs/DEPLOYMENT.th.md) | โฮสต์บน VPS อิมเมจ GHCR และการสำรองข้อมูล |
-| [สถาปัตยกรรม](docs/ARCHITECTURE.th.md) | สคีมา ลำดับคำขอ และโมเดลความปลอดภัย |
-| [พัฒนาบนเครื่อง](DEV.th.md) | รันแบ็กเอนด์และคอนโซลบนเครื่องโดยตรง |
-| [Cookbook ภาษาไทย](docs/COOKBOOK_TH.md) | สูตรใช้งานประจำวันสำหรับผู้ดูแล |
-| [บันทึกการเปลี่ยนแปลง](CHANGELOG.md) | บันทึกรีลีส |
+| [ติดตั้งและตั้งค่า](docs/SETUP_GUIDE.th.md) ([English](docs/SETUP_GUIDE.md)) | ติดตั้งบนเครื่อง ตัวแปรสภาพแวดล้อม และโดเมน |
+| [ขึ้นเซิร์ฟเวอร์จริง](docs/DEPLOYMENT.th.md) ([English](docs/DEPLOYMENT.md)) | โฮสต์บน VPS อิมเมจ GHCR และการสำรองข้อมูล |
+| [สถาปัตยกรรม](docs/ARCHITECTURE.th.md) ([English](docs/ARCHITECTURE.md)) | สคีมา ลำดับคำขอ และโมเดลความปลอดภัย |
+| [พัฒนาบนเครื่อง](DEV.th.md) ([English](DEV.md)) | รันแบ็กเอนด์และคอนโซลบนเครื่องโดยตรง |
+| [Cookbook](docs/COOKBOOK_TH.md) ([English](docs/COOKBOOK.md)) | สูตรใช้งานประจำวันสำหรับผู้ดูแล |
+| [บันทึกการเปลี่ยนแปลง](CHANGELOG.th.md) ([English](CHANGELOG.md)) | บันทึกรีลีส |
+| [แนวทางร่วมพัฒนา](CONTRIBUTING.th.md) ([English](CONTRIBUTING.md)) | วิธีเสนอการเปลี่ยนแปลง |
+| [ความปลอดภัย](SECURITY.th.md) ([English](SECURITY.md)) | การรายงานช่องโหว่ |
+| [มาตรฐานชุมชน](CODE_OF_CONDUCT.th.md) ([English](CODE_OF_CONDUCT.md)) | กติกาของชุมชน |
+| [README แบ็กเอนด์](backend/README.th.md) ([English](backend/README.md)) | API ของ Ktor และการรันแบ็กเอนด์บนเครื่อง |
+| [README คอนโซล](console/README.th.md) ([English](console/README.md)) | การรันสตูดิโอ Next.js บนเครื่อง |
 
 ## โครงสร้างรีโพ
 
@@ -131,7 +136,7 @@ docker compose up -d --build
 toplog/
 ├── backend/                 API Kotlin + Ktor, Flyway migrations, ธีม Pebble
 ├── console/                 สตูดิโอ Next.js
-├── docs/                    คู่มือติดตั้ง ขึ้นเซิร์ฟเวอร์ สถาปัตยกรรม ฉบับไทย และภาพหน้าจอ
+├── docs/                    คู่มือติดตั้ง ขึ้นเซิร์ฟเวอร์ สถาปัตยกรรม cookbook และภาพหน้าจอ
 ├── Caddyfile                reverse proxy และ TLS แบบ on-demand
 ├── docker-compose.yml       ชุดท้องถิ่น: ฐานข้อมูล แบ็กเอนด์ คอนโซล และ Caddy
 ├── docker-compose.prod.yml  ชุดขึ้นเซิร์ฟเวอร์จริงที่ใช้อิมเมจจาก GHCR
@@ -139,9 +144,13 @@ toplog/
 ├── README.md                README ภาษาอังกฤษ
 ├── README.th.md             README ภาษาไทย
 ├── CHANGELOG.md             บันทึกรีลีส
+├── CHANGELOG.th.md          บันทึกรีลีสภาษาไทย
 ├── CODE_OF_CONDUCT.md       มาตรฐานชุมชน
+├── CODE_OF_CONDUCT.th.md    มาตรฐานชุมชนภาษาไทย
 ├── SECURITY.md              การรายงานช่องโหว่
+├── SECURITY.th.md           การรายงานช่องโหว่ภาษาไทย
 ├── CONTRIBUTING.md          แนวทางร่วมพัฒนา
+├── CONTRIBUTING.th.md       แนวทางร่วมพัฒนาภาษาไทย
 ├── DEV.md                   พัฒนาบนเครื่องโดยตรง
 └── DEV.th.md                พัฒนาบนเครื่องโดยตรง ฉบับภาษาไทย
 ```
@@ -162,9 +171,9 @@ cd console && npm test
 
 ## ความปลอดภัย
 
-รายงานช่องโหว่ผ่าน [GitHub Security Advisories](https://github.com/toptoppy/toplog/security/advisories/new) หรือทำตาม [SECURITY.md](SECURITY.md) อย่าเปิด issue สาธารณะสำหรับช่องโหว่ที่ยังไม่ได้แก้
+รายงานช่องโหว่ผ่าน [GitHub Security Advisories](https://github.com/toptoppy/toplog/security/advisories/new) หรือทำตาม [SECURITY.th.md](SECURITY.th.md) ([English](SECURITY.md)) อย่าเปิด issue สาธารณะสำหรับช่องโหว่ที่ยังไม่ได้แก้
 
-แนวทางร่วมพัฒนาอยู่ใน [CONTRIBUTING.md](CONTRIBUTING.md) มาตรฐานชุมชนอยู่ใน [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
+แนวทางร่วมพัฒนาอยู่ใน [CONTRIBUTING.th.md](CONTRIBUTING.th.md) ([English](CONTRIBUTING.md)) มาตรฐานชุมชนอยู่ใน [CODE_OF_CONDUCT.th.md](CODE_OF_CONDUCT.th.md) ([English](CODE_OF_CONDUCT.md))
 
 ## สัญญาอนุญาต
 

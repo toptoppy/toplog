@@ -1,5 +1,7 @@
 # TopLog Setup & Deployment Guide
 
+[English](SETUP_GUIDE.md) | [ไทย](SETUP_GUIDE.th.md)
+
 This guide walks you through setting up, configuring, and operating **TopLog**, a self-hosted multi-tenant publishing platform with a **Kotlin (Ktor)** delivery backend and a **Next.js 15 (App Router)** studio.
 
 ---

@@ -1,5 +1,7 @@
 # คู่มือขึ้นเซิร์ฟเวอร์จริงของ TopLog
 
+[English](DEPLOYMENT.md) | [ไทย](DEPLOYMENT.th.md)
+
 คู่มือทีละขั้นสำหรับโฮสต์ **TopLog** บน VPS คลาวด์ใดก็ได้ (DigitalOcean, Hetzner, AWS EC2, Linode, Vultr) ด้วยอิมเมจสำเร็จรูปจาก GitHub Container Registry (GHCR), DNS แบบ wildcard, HTTPS อัตโนมัติสำหรับโฮสต์ของแพลตฟอร์ม และ TLS แบบ on-demand สำหรับโดเมนของตัวเองที่ลงทะเบียนแล้ว
 
 ---

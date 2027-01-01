@@ -1,5 +1,7 @@
 # Security Policy
 
+[English](SECURITY.md) | [ไทย](SECURITY.th.md)
+
 ## Supported versions
 
 Security fixes land on the latest released version of TopLog.

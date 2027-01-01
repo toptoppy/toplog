@@ -1,5 +1,7 @@
 # TopLog backend (Kotlin + Ktor)
 
+[English](README.md) | [ไทย](README.th.md)
+
 Modern, high-performance blogging engine and multi-tenant headless CMS built with **Kotlin**, **Ktor 3.x**, and **PostgreSQL**.
 
 ## Architecture & Features
