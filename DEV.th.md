@@ -22,7 +22,7 @@
 docker compose up -d db
 ```
 
-คำสั่งนี้เริ่ม PostgreSQL ที่พอร์ต `5432` ด้วยผู้ใช้ `postgres` และฐานข้อมูล `blogdb`
+คำสั่งนี้เริ่ม PostgreSQL ที่พอร์ต `5432` ด้วยผู้ใช้ `postgres` และฐานข้อมูล `blogdb` หากพอร์ตนี้ถูกใช้อยู่ ให้ตั้ง `POSTGRES_HOST_PORT` ในไฟล์ `.env` ที่อยู่ข้าง `docker-compose.yml` หรือส่งออกในเชลล์
 
 ---
 
@@ -45,8 +45,9 @@ export STORAGE_UPLOADS_DIR="./uploads"
 ```
 
 - Flyway รัน migration อัตโนมัติตอนเริ่มทำงาน
-- เซิร์ฟเวอร์ Ktor ฟังที่ **`http://localhost:8080`**
+- เซิร์ฟเวอร์ Ktor ฟังที่ **`http://localhost:8080`** ถ้าพอร์ต 8080 ถูกใช้อยู่ ให้ตั้ง `PORT`
 - ตรวจสุขภาพ: `curl http://localhost:8080/health`
+- ถ้าสตาร์ทไม่ขึ้นเพราะ Flyway ตรวจ volume เก่าไม่ผ่าน ให้เก็บ volume นั้นไว้เป็นสำรอง แล้วเริ่ม volume ใหม่ ซ่อมประวัติได้เฉพาะเมื่อไฟล์ migration ที่ใช้ไปแล้วยังตรงกับไฟล์ปัจจุบัน
 
 ### คำสั่ง Gradle ที่ใช้บ่อย
 

@@ -9,7 +9,7 @@ Self-hosted, multi-tenant blogging platform. One deployment can host many blogs 
 [![CI](https://github.com/toptoppy/toplog/actions/workflows/security.yml/badge.svg)](https://github.com/toptoppy/toplog/actions/workflows/security.yml)
 [![GHCR](https://img.shields.io/badge/images-ghcr.io%2Ftoptoppy-blue)](https://github.com/toptoppy/toplog/pkgs/container/toplog-backend)
 
-**Stack:** Java 21 · Kotlin 2.1 · Ktor 3.1 · Next.js 15 · React 19 · PostgreSQL 18 · Caddy 2
+**Stack:** Java 21 · Kotlin 2.5 · Ktor 3.6 · Next.js 15 · React 19 · PostgreSQL 18 · Caddy 2
 
 Seeded sample blog after first boot: [http://tech.localhost](http://tech.localhost). Live deployment: [tech.blog.kananek.top](https://tech.blog.kananek.top)
 

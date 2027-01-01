@@ -39,7 +39,7 @@ fun Route.consoleMediaAndImportRoutes(
                     savedFileName = savedName
                     uploadedUrl = "/uploads/$savedName"
                 }
-                part.dispose()
+                part.release()
             }
 
             if (uploadedUrl != null) {
@@ -79,7 +79,7 @@ fun Route.consoleMediaAndImportRoutes(
                     val inputStream = part.provider().toInputStream()
                     result = importService.importWordPressXml(blogId, inputStream, blog.defaultLanguage)
                 }
-                part.dispose()
+                part.release()
             }
 
             if (result != null) {
@@ -111,7 +111,7 @@ fun Route.consoleMediaAndImportRoutes(
                         fallbackFilename = originalName
                     )
                 }
-                part.dispose()
+                part.release()
             }
 
             if (result != null) {

@@ -45,7 +45,7 @@ services:
       - toplog-net
 
   backend:
-    image: ghcr.io/toptoppy/toplog-backend:${TOPLOG_VERSION:-1.8.3}
+    image: ghcr.io/toptoppy/toplog-backend:${TOPLOG_VERSION:-1.8.4}
     container_name: toplog-backend
     restart: unless-stopped
     env_file:
@@ -74,7 +74,7 @@ services:
       - toplog-net
 
   console:
-    image: ghcr.io/toptoppy/toplog-console:${TOPLOG_VERSION:-1.8.3}
+    image: ghcr.io/toptoppy/toplog-console:${TOPLOG_VERSION:-1.8.4}
     container_name: toplog-console
     restart: unless-stopped
     env_file:

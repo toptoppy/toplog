@@ -13,30 +13,26 @@ updates:
           - minor
           - patch
     ignore:
-      # Major Gradle bumps such as Flyway 13 and JUnit 6 need a separate review.
+      # Major Gradle bumps such as Flyway 14 and JUnit 7 need a separate review.
       - dependency-name: "*"
         update-types:
           - version-update:semver-major
-      # Ktor 3.2+ is built with a newer Kotlin than TopLog's 2.1.10 compiler.
-      - dependency-name: "io.ktor:*"
-        versions:
-          - "[3.2.0,)"
-      # Kotlin 2.2+ needs a compiler review. 2.5.0 fails compileKotlin in AiService.
+      # Kotlin 2.6+ needs a compiler review after the 2.5.0 adoption.
       - dependency-name: "org.jetbrains.kotlin*"
         versions:
-          - "[2.2.0,)"
+          - "[2.6.0,)"
       - dependency-name: "org.jetbrains.kotlin.jvm"
         versions:
-          - "[2.2.0,)"
+          - "[2.6.0,)"
       - dependency-name: "org.jetbrains.kotlin.plugin.serialization"
         versions:
-          - "[2.2.0,)"
+          - "[2.6.0,)"
       - dependency-name: "jvm"
         versions:
-          - "[2.2.0,)"
+          - "[2.6.0,)"
       - dependency-name: "plugin.serialization"
         versions:
-          - "[2.2.0,)"
+          - "[2.6.0,)"
 
   - package-ecosystem: npm
     directory: /console

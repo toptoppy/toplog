@@ -22,7 +22,7 @@ The fastest way to provide a local PostgreSQL instance is using Docker:
 docker compose up -d db
 ```
 
-This starts PostgreSQL on port `5432` with user `postgres` and database `blogdb`.
+This starts PostgreSQL on port `5432` with user `postgres` and database `blogdb`. If that host port is taken, set `POSTGRES_HOST_PORT` in a `.env` file next to `docker-compose.yml`, or export it in the shell.
 
 ---
 
@@ -45,8 +45,9 @@ export STORAGE_UPLOADS_DIR="./uploads"
 ```
 
 - Flyway migrations run automatically on startup.
-- The Ktor server listens at **`http://localhost:8080`**.
+- The Ktor server listens at **`http://localhost:8080`**. Set `PORT` when 8080 is already taken.
 - Health check: `curl http://localhost:8080/health`.
+- If startup fails Flyway validation on an old local volume, keep that volume as a backup and start a new volume. Repair history only when the applied migration files still match the current files.
 
 ### Useful Gradle Tasks
 

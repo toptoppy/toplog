@@ -1,12 +1,12 @@
 plugins {
-    kotlin("jvm") version "2.1.21"
-    kotlin("plugin.serialization") version "2.1.21"
+    kotlin("jvm") version "2.5.0"
+    kotlin("plugin.serialization") version "2.5.0"
     application
     jacoco
 }
 
 group = "com.app"
-version = "1.8.3"
+version = "1.8.4"
 
 application {
     mainClass.set("com.app.ApplicationKt")
@@ -16,9 +16,9 @@ repositories {
     mavenCentral()
 }
 
-val ktorVersion = "3.1.3"
+val ktorVersion = "3.6.3"
 val exposedVersion = "0.61.0"
-val flywayVersion = "10.22.0"
+val flywayVersion = "13.15.0"
 
 dependencies {
     // Ktor Server Core & Netty Engine
@@ -67,8 +67,8 @@ dependencies {
     // Testing
     testImplementation("io.ktor:ktor-server-test-host:$ktorVersion")
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
-    testImplementation("org.junit.jupiter:junit-jupiter-api:5.14.5")
-    testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine:5.14.5")
+    testImplementation("org.junit.jupiter:junit-jupiter-api:6.1.3")
+    testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine:6.1.3")
     testImplementation("com.h2database:h2:2.6.260")
 }
 

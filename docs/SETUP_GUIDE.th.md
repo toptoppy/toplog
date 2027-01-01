@@ -32,7 +32,7 @@
 
 วิธีที่ง่ายและแนะนำคือใช้ Docker Compose ซึ่งจัดเซอร์วิสหลักทั้ง 4 ตัว:
 - **`toplog-postgres`**: ฐานข้อมูล PostgreSQL 18
-- **`toplog-backend`**: บริการส่งหน้าเว็บและ API ด้วย Java 21, Kotlin 2.1 และ Ktor
+- **`toplog-backend`**: บริการส่งหน้าเว็บและ API ด้วย Java 21, Kotlin 2.5 และ Ktor
 - **`toplog-console`**: สตูดิโอ Next.js 15 + React 19
 - **`toplog-caddy`**: reverse proxy ที่จัดการใบรับรอง TLS แบบ On-Demand อัตโนมัติ
 
@@ -108,6 +108,8 @@ AI_API_KEY=
 AI_BASE_URL=https://api.openai.com/v1
 AI_MODEL=gpt-4o-mini
 ```
+
+ถ้าพอร์ตโฮสต์ 5432, 8080 หรือ 3000 ถูกใช้อยู่ ให้ตั้ง `POSTGRES_HOST_PORT`, `BACKEND_HOST_PORT` หรือ `CONSOLE_HOST_PORT` ในไฟล์ `.env` ที่อยู่ข้าง `docker-compose.yml` หรือส่งออกในเชลล์ Compose อ่านพอร์ตที่เผยแพร่จาก `.env` หรือจากเชลล์
 
 > [!IMPORTANT]
 > บนเซิร์ฟเวอร์จริง ให้สร้างสตริงสุ่มที่เดายากยาวอย่างน้อย 32 ตัวอักษรสำหรับ `JWT_SECRET` และเปลี่ยน `DB_PASSWORD`
@@ -225,6 +227,8 @@ export STORAGE_UPLOADS_DIR="./uploads"
 ./gradlew run
 ```
 แบ็กเอนด์เริ่มที่ `http://localhost:8080` และ Flyway จะใส่ migration ให้อัตโนมัติ
+
+ถ้า volume ท้องถิ่นเดิมตรวจ Flyway ไม่ผ่าน ให้เก็บ volume นั้นไว้เป็นสำรอง แล้วเริ่ม volume ใหม่ ซ่อมประวัติได้เฉพาะเมื่อไฟล์ migration ที่ใช้ไปแล้วยังตรงกับไฟล์ปัจจุบัน ห้ามแก้ไฟล์ migration ที่ใช้ไปแล้ว
 
 ### 3. เริ่มคอนโซล
 ```bash

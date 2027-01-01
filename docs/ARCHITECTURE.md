@@ -24,7 +24,7 @@ flowchart TD
 
     subgraph Applications["Application Tier"]
         ConsoleApp["Admin Console (Next.js 15 App Router)<br/>Port 3000"]
-        BackendApp["Core Backend & Delivery (Java 21, Kotlin 2.1, Ktor 3.1)<br/>Port 8080"]
+        BackendApp["Core Backend & Delivery (Java 21, Kotlin 2.5, Ktor 3.6)<br/>Port 8080"]
     end
 
     subgraph BackendModules["Ktor Core Subsystems"]
@@ -70,12 +70,12 @@ flowchart TD
 
 | Tier | Technology | Rationale |
 |---|---|---|
-| **Delivery & API** | **Java 21, Kotlin 2.1, Ktor 3.1** | High concurrency with lightweight coroutines, near-instant cold starts, strong typing, low memory footprint (~90MB RAM under load), and high throughput for public blog delivery. |
+| **Delivery & API** | **Java 21, Kotlin 2.5, Ktor 3.6** | High concurrency with lightweight coroutines, near-instant cold starts, strong typing, low memory footprint (~90MB RAM under load), and high throughput for public blog delivery. |
 | **Console Frontend** | **Next.js 15 + React 19** | Fast SSR/client transitions, React Server Components where beneficial, clean App Router architecture, and modern TypeScript support. |
 | **Rich Text Editor** | **TipTap (ProseMirror)** | Headless, extensible, produces clean semantic HTML and structured JSON, supports Markdown shortcuts, custom embeds, code highlights, and tables. |
 | **Template Engine** | **Pebble Templates** | Jinja/Twig-inspired syntax for Java/Kotlin, sandboxed, fast parsing, built-in inheritance (`{% extends %}` and `{% block %}`), easily themeable by web developers. |
 | **Database & ORM** | **PostgreSQL 18 + Exposed SQL** | Rock-solid relational consistency, ACID guarantees, native JSONB support, and idiomatic Kotlin DSL via JetBrains Exposed. |
-| **Migrations** | **Flyway 10** | Safe, repeatable, version-controlled schema evolution executed automatically on startup. |
+| **Migrations** | **Flyway 13** | Safe, repeatable, version-controlled schema evolution executed automatically on startup. |
 | **Edge Proxy & TLS** | **Caddy 2** | Automatic HTTPS, HTTP/2 & HTTP/3 support, and unique **On-Demand TLS** allowing arbitrary custom domains to receive certificates without server restarts. |
 
 ---

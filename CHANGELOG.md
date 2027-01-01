@@ -9,6 +9,8 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.8.4] - 2027-01-01
+
 ### Added
 
 - English operator cookbook at `docs/COOKBOOK.md`, paired with `docs/COOKBOOK_TH.md`.
@@ -21,6 +23,16 @@ and this project uses [Semantic Versioning](https://semver.org/).
 - The postcss override follows the direct postcss dependency so Dependabot can update it.
 - Project defaults and README showcases use English as the primary language. Thai documentation remains available.
 - Cookbook examples create blogs with `defaultLanguage` `en`.
+- Seeded trail posts 13, 14, and 16 are rewritten to English when the original V10 sample text is still present.
+- Flyway V20 updates the sample post text from Kotlin 2.1 to Kotlin 2.5 when the original seed text is still present.
+- Local Compose host ports can be changed with `POSTGRES_HOST_PORT`, `BACKEND_HOST_PORT`, and `CONSOLE_HOST_PORT`.
+- The backend stack is Kotlin 2.5.0, Ktor 3.6.3, and Flyway 13.15.0. Backend tests use JUnit 6.1.3.
+- Dependabot allows Kotlin 2.5.x and Ktor 3.x updates, and still holds later compiler, Tailwind 4, and other major bumps.
+- App version, production image defaults, and operator docs were aligned with v1.8.4.
+
+### Fixed
+
+- Multipart uploads release Ktor parts with `release()`.
 
 ## [1.8.3] - 2027-01-01
 
@@ -96,7 +108,8 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 - Initial production release of the self-hosted multi-tenant blog platform.
 
-[Unreleased]: https://github.com/toptoppy/toplog/compare/v1.8.3...HEAD
+[Unreleased]: https://github.com/toptoppy/toplog/compare/v1.8.4...HEAD
+[1.8.4]: https://github.com/toptoppy/toplog/compare/v1.8.3...v1.8.4
 [1.8.3]: https://github.com/toptoppy/toplog/compare/v1.8.2...v1.8.3
 [1.8.2]: https://github.com/toptoppy/toplog/compare/v1.8.1...v1.8.2
 [1.8.1]: https://github.com/toptoppy/toplog/compare/v1.8.0...v1.8.1

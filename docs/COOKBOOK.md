@@ -2,7 +2,7 @@
 
 [English](COOKBOOK.md) | [ไทย](COOKBOOK_TH.md)
 
-Welcome to the **TopLog Cookbook**. This guide collects practical recipes, from first boot to production operations, for operators, developers, and authors on **TopLog (`v1.8.3`)**.
+Welcome to the **TopLog Cookbook**. This guide collects practical recipes, from first boot to production operations, for operators, developers, and authors on **TopLog (`v1.8.4`)**.
 
 ---
 
@@ -48,7 +48,7 @@ graph TD
 ```
 
 ### Main services
-- **Backend (`toplog-backend`)**: **Java 21, Kotlin 2.1, and Ktor 3.1**. Uses Exposed ORM, Flyway migrations, and the Pebble template engine to render public pages.
+- **Backend (`toplog-backend`)**: **Java 21, Kotlin 2.5, and Ktor 3.6**. Uses Exposed ORM, Flyway migrations, and the Pebble template engine to render public pages.
 - **Console (`toplog-console`)**: **Next.js 15 (App Router), React 19, TypeScript, and Tailwind CSS**, with the TipTap editor.
 - **Gateway (`toplog-caddy`)**: **Caddy 2**. Reverse proxy, TLS termination, and on-demand Let's Encrypt certificates.
 - **Database (`toplog-postgres`)**: **PostgreSQL 18**. Stores tenant data separately.
@@ -408,7 +408,7 @@ npm test
 
 ## Recipe 13: Production deployment
 
-The full guide is [DEPLOYMENT.md](DEPLOYMENT.md). This recipe summarizes a production run with GHCR images for tag `v1.8.3`.
+The full guide is [DEPLOYMENT.md](DEPLOYMENT.md). This recipe summarizes a production run with GHCR images for tag `v1.8.4`.
 
 ### 1. Prepare the server (Ubuntu or Debian VPS)
 1. Install Docker Engine and Docker Compose v2.
@@ -424,8 +424,8 @@ The full guide is [DEPLOYMENT.md](DEPLOYMENT.md). This recipe summarizes a produ
 ### 2. Download files from the release tag
 ```bash
 mkdir -p /opt/toplog && cd /opt/toplog
-curl -sSL https://raw.githubusercontent.com/toptoppy/toplog/v1.8.3/docker-compose.prod.yml -o docker-compose.yml
-curl -sSL https://raw.githubusercontent.com/toptoppy/toplog/v1.8.3/Caddyfile -o Caddyfile
+curl -sSL https://raw.githubusercontent.com/toptoppy/toplog/v1.8.4/docker-compose.prod.yml -o docker-compose.yml
+curl -sSL https://raw.githubusercontent.com/toptoppy/toplog/v1.8.4/Caddyfile -o Caddyfile
 ```
 
 ### 3. Create the production environment file
@@ -442,7 +442,7 @@ JWT_SECRET=<GENERATE_SECURE_64_CHAR_HEX_STRING>
 JWT_ISSUER=toplog-backend
 JWT_AUDIENCE=toplog-console
 
-TOPLOG_VERSION=1.8.3
+TOPLOG_VERSION=1.8.4
 
 # Optional OpenRouter or OpenAI API key for AI features
 OPENROUTER_API_KEY=
@@ -503,4 +503,4 @@ docker compose logs -f caddy
 
 ---
 
-*This document is current for **TopLog v1.8.3**.*
+*This document is current for **TopLog v1.8.4**.*
