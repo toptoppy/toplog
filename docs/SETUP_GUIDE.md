@@ -43,6 +43,8 @@ The easiest and recommended way to run the platform is using Docker Compose. It 
 cp .env.example .env.app
 ```
 
+If host ports 5432, 8080, or 3000 are already taken, set `POSTGRES_HOST_PORT`, `BACKEND_HOST_PORT`, or `CONSOLE_HOST_PORT` in a `.env` file next to `docker-compose.yml`, or export them in the shell.
+
 ### Step 2: Start All Services
 
 ```bash
@@ -76,8 +78,8 @@ Because the platform is **multi-tenant** and distinguishes blogs by host header 
 ```
 
 Once mapped:
-- **Admin Console**: [http://console.localhost](http://console.localhost) (or direct: [http://localhost:3000](http://localhost:3000))
-- **Sample "Tech" Blog**: [http://tech.localhost](http://tech.localhost) (or direct: [http://localhost:8080](http://localhost:8080) with `Host: tech.localhost`)
+- **Admin Console**: [http://console.localhost](http://console.localhost) (or direct: [http://localhost:3000](http://localhost:3000), or `CONSOLE_HOST_PORT` when that host port is set)
+- **Sample "Tech" Blog**: [http://tech.localhost](http://tech.localhost) (or direct: [http://localhost:8080](http://localhost:8080) with `Host: tech.localhost`, or `BACKEND_HOST_PORT` when that host port is set)
 
 ---
 
@@ -128,7 +130,9 @@ On first boot, Flyway migrations run automatically and seed initial sample data.
 ### Pre-Seeded Sample Blog
 - **Title**: `Engineering & Systems`
 - **Subdomain**: `tech`
-- **Sample Post**: [http://tech.localhost](http://tech.localhost)
+- **Default language**: `en`
+- **Sample posts**: English journal and engineering posts
+- **Sample blog**: [http://tech.localhost](http://tech.localhost)
 
 ---
 
@@ -168,7 +172,7 @@ graph TD
 
 ### Writing Studio & Multi-Language Variants
 - Rich text authoring studio powered by **TipTap** with Markdown shortcuts, code blocks, tables, callout blocks, and direct image uploads.
-- **First-Class Internationalization**: A single post record can hold multiple localized variants (`en`, `es`, `fr`, etc.) with independent titles, slugs, and HTML content.
+- **First-Class Internationalization**: A single post record can hold English and Thai variants (`en`, `th`) with independent titles, slugs, and HTML content.
 - **AI Assistant**: 1-click automatic post translation and SEO meta description generation.
 
 ### Revision History & Rollback
@@ -226,7 +230,7 @@ export STORAGE_UPLOADS_DIR="./uploads"
 
 ./gradlew run
 ```
-The backend starts on `http://localhost:8080`. Flyway will automatically apply migrations.
+The backend starts on `http://localhost:8080`. Set `PORT` when 8080 is already taken, and point `DATABASE_URL` at the published PostgreSQL host port. Flyway will automatically apply migrations.
 
 If an existing local volume fails Flyway validation, keep that volume as a backup and start a new volume. Repair history only when the applied migration files still match the current files. Do not edit applied migration files.
 
@@ -236,7 +240,7 @@ cd console
 npm install
 npm run dev
 ```
-The Next.js console starts on `http://localhost:3000`.
+The Next.js console starts on `http://localhost:3000`. If the backend is not on port 8080, set `BACKEND_API_URL` to that backend URL before `npm run dev`.
 
 ---
 
@@ -296,6 +300,9 @@ sudo systemctl stop nginx
 sudo systemctl disable nginx
 ```
 Or change host port bindings in `docker-compose.yml`.
+
+### Port 5432, 8080, or 3000 Already in Use
+Set `POSTGRES_HOST_PORT`, `BACKEND_HOST_PORT`, or `CONSOLE_HOST_PORT` in a `.env` file next to `docker-compose.yml`, or export them in the shell. Compose reads published host ports from `.env` or the shell.
 
 ### Resolving Subdomains on Localhost
 If `tech.localhost` does not resolve in your browser:

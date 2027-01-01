@@ -2,7 +2,7 @@
 
 [English](README.md) | [ไทย](README.th.md)
 
-Modern, reactive author console and rich-text editing studio built with **Next.js (App Router)**, **TypeScript**, **TipTap Editor**, and **Tailwind CSS**.
+Modern, reactive author console and rich-text editing studio built with **Next.js 15 (App Router)**, **React 19**, **TypeScript**, **TipTap Editor**, and **Tailwind CSS 3**.
 
 ## Features
 
@@ -16,7 +16,7 @@ Modern, reactive author console and rich-text editing studio built with **Next.j
   - Granular draft/publishing workflow per translation.
 - **Media Uploads**: Direct multipart image upload to the backend.
 - **Taxonomy & Tags**: Create, link, and organize tags.
-- **Transparent API Rewriting**: Built-in Next.js rewrites proxy `/api/*` and `/uploads/*` to the Ktor backend (`http://localhost:8080`), eliminating CORS issues.
+- **Transparent API Rewriting**: Built-in Next.js rewrites proxy `/api/*` and `/uploads/*` to the Ktor backend (`http://localhost:8080` by default), eliminating CORS issues. Set `BACKEND_API_URL` when the backend is not on that URL.
 
 ## Running Locally
 
@@ -29,4 +29,4 @@ Modern, reactive author console and rich-text editing studio built with **Next.j
    ```bash
    npm run dev
    ```
-   Open [http://localhost:3000](http://localhost:3000) in your browser.
+   Open [http://localhost:3000](http://localhost:3000) in your browser. If the backend is not on `http://localhost:8080`, set `BACKEND_API_URL` before `npm run dev`.

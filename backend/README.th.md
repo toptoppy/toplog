@@ -2,7 +2,7 @@
 
 [English](README.md) | [ไทย](README.th.md)
 
-เอนจินบล็อกและระบบจัดการเนื้อหาแบบหลายเว็บ พัฒนาด้วย **Kotlin**, **Ktor 3.x** และ **PostgreSQL**
+เอนจินบล็อกและระบบจัดการเนื้อหาแบบหลายเว็บ พัฒนาด้วย **Java 21**, **Kotlin 2.5**, **Ktor 3.6**, **Flyway 13** และ **PostgreSQL 18**
 
 ## สถาปัตยกรรมและความสามารถ
 
@@ -29,18 +29,20 @@
    ```bash
    docker run --name toplog-postgres -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=blogdb -p 5432:5432 -d postgres:18-alpine
    ```
+   ถ้าพอร์ตโฮสต์ 5432 ถูกใช้อยู่ ให้เผยแพร่พอร์ตโฮสต์อื่น แล้วชี้ `DATABASE_URL` ไปที่พอร์ตนั้น
 
 2. **รันแอป**:
    ```bash
    ./gradlew run
    ```
-   Flyway จะรัน migration ของฐานข้อมูลให้อัตโนมัติตอนเริ่มทำงาน
+   Flyway จะรัน migration ของฐานข้อมูลให้อัตโนมัติตอนเริ่มทำงาน แบ็กเอนด์ฟังที่พอร์ต 8080 ถ้าพอร์ต 8080 ถูกใช้อยู่ ให้ตั้ง `PORT` และชี้ `DATABASE_URL` ไปที่พอร์ตโฮสต์ของ PostgreSQL ที่เผยแพร่ไว้
 
 3. **ตรวจสุขภาพระบบ**:
    ```bash
    curl http://localhost:8080/health
    # ได้ผล: {"status": "UP"}
    ```
+   ถ้าตั้ง `PORT` ไว้ ให้ใช้พอร์ตนั้นในการตรวจสุขภาพ
 
 ---
 
@@ -53,10 +55,10 @@
 
 ### 2. การจัดการในคอนโซล (`/api/console`)
 - `GET /api/console/blogs` - รายการบล็อกของผู้ใช้
-- `POST /api/console/blogs` - สร้างบล็อกใหม่ (`{ subdomain, title, defaultLanguage }`)
+- `POST /api/console/blogs` - สร้างบล็อกใหม่ (`{ subdomain, title, defaultLanguage }`) โดย `defaultLanguage` เป็น `en` หรือ `th`
 - `GET /api/console/blogs/{blogId}/posts` - รายการโพสต์ (รองรับ `?language=en&status=PUBLISHED&isPage=false`)
 - `POST /api/console/blogs/{blogId}/posts` - สร้างโพสต์พร้อมฉบับภาษาแรก
-- `PUT /api/console/blogs/{blogId}/posts/{postId}/variants/{lang}` - อัปเดตหรือสร้างฉบับภาษา (TipTap JSON และ HTML)
+- `PUT /api/console/blogs/{blogId}/posts/{postId}/variants/{lang}` - อัปเดตหรือสร้างฉบับภาษา (TipTap JSON และ HTML) โดย `{lang}` เป็น `en` หรือ `th`
 - `POST /api/console/blogs/{blogId}/media` - อัปโหลดรูปหรือไฟล์ (multipart)
 
 ### 3. เอนจินส่งหน้าบล็อกสาธารณะ

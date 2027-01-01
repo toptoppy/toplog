@@ -11,7 +11,7 @@
 
 **สแตก:** Java 21 · Kotlin 2.5 · Ktor 3.6 · Next.js 15 · React 19 · PostgreSQL 18 · Caddy 2
 
-บล็อกตัวอย่างหลังบูตครั้งแรก: [http://tech.localhost](http://tech.localhost) ชุดที่ขึ้นเซิร์ฟเวอร์แล้ว: [tech.blog.kananek.top](https://tech.blog.kananek.top)
+บล็อกตัวอย่างภาษาอังกฤษหลังบูตครั้งแรก: [http://tech.localhost](http://tech.localhost) ชุดที่ขึ้นเซิร์ฟเวอร์แล้ว: [tech.blog.kananek.top](https://tech.blog.kananek.top)
 
 คู่มือปฏิบัติ: [docs/COOKBOOK_TH.md](docs/COOKBOOK_TH.md) ([English](docs/COOKBOOK.md))
 
@@ -80,6 +80,8 @@ cp .env.example .env.app
 docker compose up -d --build
 ```
 
+ถ้าพอร์ตโฮสต์ 5432, 8080 หรือ 3000 ถูกใช้อยู่ ให้ตั้ง `POSTGRES_HOST_PORT`, `BACKEND_HOST_PORT` หรือ `CONSOLE_HOST_PORT` ในไฟล์ `.env` ที่อยู่ข้าง `docker-compose.yml` หรือส่งออกในเชลล์
+
 ถ้าเครื่องยังไม่แปลงชื่อ `*.localhost` ให้เพิ่มรายการนี้:
 
 ```text
@@ -94,7 +96,7 @@ docker compose up -d --build
 | สตูดิโอ | [http://console.localhost](http://console.localhost) หรือ [http://localhost:3000](http://localhost:3000) |
 | บล็อกตัวอย่าง | [http://tech.localhost](http://tech.localhost) |
 
-การบูตครั้งแรกจะสร้างบัญชีผู้ดูแลสำหรับเครื่องท้องถิ่น:
+การบูตครั้งแรกจะสร้างบล็อกตัวอย่างภาษาอังกฤษและบัญชีผู้ดูแลสำหรับเครื่องท้องถิ่น:
 
 - อีเมล: `admin@example.com`
 - รหัสผ่าน: `password123`

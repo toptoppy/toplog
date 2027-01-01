@@ -43,6 +43,8 @@
 cp .env.example .env.app
 ```
 
+ถ้าพอร์ตโฮสต์ 5432, 8080 หรือ 3000 ถูกใช้อยู่ ให้ตั้ง `POSTGRES_HOST_PORT`, `BACKEND_HOST_PORT` หรือ `CONSOLE_HOST_PORT` ในไฟล์ `.env` ที่อยู่ข้าง `docker-compose.yml` หรือส่งออกในเชลล์
+
 ### ขั้นที่ 2: เริ่มทุกเซอร์วิส
 
 ```bash
@@ -76,8 +78,8 @@ toplog-postgres   db         Up (healthy)             0.0.0.0:5432->5432/tcp
 ```
 
 เมื่อแปลงชื่อแล้ว:
-- **คอนโซลผู้ดูแล**: [http://console.localhost](http://console.localhost) (หรือเข้าตรงที่ [http://localhost:3000](http://localhost:3000))
-- **บล็อกตัวอย่าง "Tech"**: [http://tech.localhost](http://tech.localhost) (หรือเข้าตรงที่ [http://localhost:8080](http://localhost:8080) พร้อม `Host: tech.localhost`)
+- **คอนโซลผู้ดูแล**: [http://console.localhost](http://console.localhost) (หรือเข้าตรงที่ [http://localhost:3000](http://localhost:3000) หรือ `CONSOLE_HOST_PORT` ถ้าตั้งพอร์ตโฮสต์นั้นไว้)
+- **บล็อกตัวอย่าง "Tech"**: [http://tech.localhost](http://tech.localhost) (หรือเข้าตรงที่ [http://localhost:8080](http://localhost:8080) พร้อม `Host: tech.localhost` หรือ `BACKEND_HOST_PORT` ถ้าตั้งพอร์ตโฮสต์นั้นไว้)
 
 ---
 
@@ -128,7 +130,9 @@ AI_MODEL=gpt-4o-mini
 ### บล็อกตัวอย่างที่ระบบสร้างให้
 - **ชื่อ**: `Engineering & Systems`
 - **ซับโดเมน**: `tech`
-- **โพสต์ตัวอย่าง**: [http://tech.localhost](http://tech.localhost)
+- **ภาษาหลัก**: `en`
+- **โพสต์ตัวอย่าง**: บันทึกและบทความวิศวกรรมภาษาอังกฤษ
+- **บล็อกตัวอย่าง**: [http://tech.localhost](http://tech.localhost)
 
 ---
 
@@ -168,7 +172,7 @@ graph TD
 
 ### สตูดิโอเขียนบทความและฉบับหลายภาษา
 - สตูดิโอเขียนข้อความแบบจัดรูปแบบด้วย **TipTap** รองรับทางลัด Markdown บล็อกโค้ด ตาราง กล่องเน้นข้อความ และอัปโหลดรูปโดยตรง
-- **หลายภาษาเป็นส่วนหลักของระบบ**: โพสต์หนึ่งรายการเก็บฉบับภาษาได้หลายฉบับ (`en`, `es`, `fr` และอื่น ๆ) โดยชื่อ slug และเนื้อหา HTML แยกกันได้
+- **หลายภาษาเป็นส่วนหลักของระบบ**: โพสต์หนึ่งรายการเก็บฉบับภาษาอังกฤษและภาษาไทย (`en`, `th`) ได้ โดยชื่อ slug และเนื้อหา HTML แยกกันได้
 - **ผู้ช่วย AI**: แปลโพสต์อัตโนมัติและสร้างคำอธิบาย SEO ได้ในคลิกเดียว
 
 ### ประวัติการแก้ไขและการย้อนกลับ
@@ -226,7 +230,7 @@ export STORAGE_UPLOADS_DIR="./uploads"
 
 ./gradlew run
 ```
-แบ็กเอนด์เริ่มที่ `http://localhost:8080` และ Flyway จะใส่ migration ให้อัตโนมัติ
+แบ็กเอนด์เริ่มที่ `http://localhost:8080` ถ้าพอร์ต 8080 ถูกใช้อยู่ ให้ตั้ง `PORT` และชี้ `DATABASE_URL` ไปที่พอร์ตโฮสต์ของ PostgreSQL ที่เผยแพร่ไว้ Flyway จะใส่ migration ให้อัตโนมัติ
 
 ถ้า volume ท้องถิ่นเดิมตรวจ Flyway ไม่ผ่าน ให้เก็บ volume นั้นไว้เป็นสำรอง แล้วเริ่ม volume ใหม่ ซ่อมประวัติได้เฉพาะเมื่อไฟล์ migration ที่ใช้ไปแล้วยังตรงกับไฟล์ปัจจุบัน ห้ามแก้ไฟล์ migration ที่ใช้ไปแล้ว
 
@@ -236,7 +240,7 @@ cd console
 npm install
 npm run dev
 ```
-คอนโซล Next.js เริ่มที่ `http://localhost:3000`
+คอนโซล Next.js เริ่มที่ `http://localhost:3000` ถ้าแบ็กเอนด์ไม่ได้อยู่ที่พอร์ต 8080 ให้ตั้ง `BACKEND_API_URL` เป็น URL ของแบ็กเอนด์นั้นก่อน `npm run dev`
 
 ---
 
@@ -296,6 +300,9 @@ sudo systemctl stop nginx
 sudo systemctl disable nginx
 ```
 หรือเปลี่ยนการผูกพอร์ตของโฮสต์ใน `docker-compose.yml`
+
+### พอร์ต 5432, 8080 หรือ 3000 ถูกใช้อยู่แล้ว
+ตั้ง `POSTGRES_HOST_PORT`, `BACKEND_HOST_PORT` หรือ `CONSOLE_HOST_PORT` ในไฟล์ `.env` ที่อยู่ข้าง `docker-compose.yml` หรือส่งออกในเชลล์ Compose อ่านพอร์ตโฮสต์ที่เผยแพร่จาก `.env` หรือจากเชลล์
 
 ### แปลงซับโดเมนบน localhost
 ถ้าเบราว์เซอร์เปิด `tech.localhost` ไม่ได้:

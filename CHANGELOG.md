@@ -9,6 +9,11 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Public docs now match the current product: supported languages are `en` and `th`, the seeded sample blog uses English with default language `en`, Compose host ports and native `PORT` / `DATABASE_URL` / `BACKEND_API_URL` are documented, and the backend and console READMEs name the current stack.
+- The cookbook AI recipe now uses the current Studio labels: **AI provider**, **Test connection**, **AI Translate**, and **Save as draft**.
+
 ## [1.8.4] - 2027-01-01
 
 ### Added
