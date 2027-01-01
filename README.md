@@ -11,11 +11,11 @@ Self-hosted, multi-tenant blogging platform. One deployment can host many blogs 
 
 **Stack:** Java 21 · Kotlin 2.1 · Ktor 3.1 · Next.js 15 · React 19 · PostgreSQL 18 · Caddy 2
 
-Example public blog: [tech.blog.kananek.top](https://tech.blog.kananek.top)
+Seeded sample blog after first boot: [http://tech.localhost](http://tech.localhost). Live deployment: [tech.blog.kananek.top](https://tech.blog.kananek.top)
 
 Operator cookbook: [docs/COOKBOOK.md](docs/COOKBOOK.md) ([ไทย](docs/COOKBOOK_TH.md))
 
-![Public blog homepage](docs/screenshots/blog-home.png)
+![Seeded English sample blog homepage](docs/screenshots/blog-home.png)
 
 ![Studio dashboard](docs/screenshots/studio-dashboard.png)
 

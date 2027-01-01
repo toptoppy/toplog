@@ -105,7 +105,7 @@ TopLog can host many blogs. Each blog has its own subdomain, theme, logo, and se
 3. Fill in:
    - **Subdomain**: for example `mytech` (the URL becomes `mytech.localhost`)
    - **Title**: for example `My Tech Journal`
-   - **Language**: the default language, such as `en` or `th`
+   - **Language**: the default language. New blogs start at `en`.
 4. Click **"Create Blog"**.
 
 ### 2. Create a blog through the REST API
@@ -119,7 +119,7 @@ curl -X POST https://api.localhost/api/console/blogs \
     "subdomain": "devjournal",
     "title": "Developer Journal",
     "description": "Notes on software development and system architecture",
-    "defaultLanguage": "th",
+    "defaultLanguage": "en",
     "accentColor": "#0ea5e9",
     "fontFamily": "Inter"
   }'

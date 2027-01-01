@@ -19,6 +19,8 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 - The Thai README links both English and Thai documents.
 - The postcss override follows the direct postcss dependency so Dependabot can update it.
+- Project defaults and README showcases use English as the primary language. Thai documentation remains available.
+- Cookbook examples create blogs with `defaultLanguage` `en`.
 
 ## [1.8.3] - 2027-01-01
 

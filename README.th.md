@@ -11,11 +11,11 @@
 
 **สแตก:** Java 21 · Kotlin 2.1 · Ktor 3.1 · Next.js 15 · React 19 · PostgreSQL 18 · Caddy 2
 
-ตัวอย่างบล็อกสาธารณะ: [tech.blog.kananek.top](https://tech.blog.kananek.top)
+บล็อกตัวอย่างหลังบูตครั้งแรก: [http://tech.localhost](http://tech.localhost) ชุดที่ขึ้นเซิร์ฟเวอร์แล้ว: [tech.blog.kananek.top](https://tech.blog.kananek.top)
 
 คู่มือปฏิบัติ: [docs/COOKBOOK_TH.md](docs/COOKBOOK_TH.md) ([English](docs/COOKBOOK.md))
 
-![หน้าแรกของบล็อกสาธารณะ](docs/screenshots/blog-home.png)
+![หน้าแรกของบล็อกตัวอย่างภาษาอังกฤษ](docs/screenshots/blog-home.png)
 
 ![แดชบอร์ดของสตูดิโอ](docs/screenshots/studio-dashboard.png)
 
