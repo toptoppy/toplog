@@ -105,7 +105,7 @@ TopLog รองรับการสร้างบล็อกได้ไม�
 3. กรอกข้อมูล:
    - **Subdomain**: เช่น `mytech` (จะได้ URL: `mytech.localhost`)
    - **Title**: ชื่อสื่อหรือบล็อกของคุณ เช่น `My Tech Journal`
-   - **Language**: ภาษาหลัก เช่น `en` หรือ `th`
+   - **Language**: ภาษาหลัก บล็อกใหม่เริ่มที่ `en`
 4. คลิก **"Create Blog"**
 
 ### 2. การสร้างบล็อกผ่าน REST API
@@ -118,8 +118,8 @@ curl -X POST https://api.localhost/api/console/blogs \
   -d '{
     "subdomain": "devjournal",
     "title": "Developer Journal",
-    "description": "เรื่องราวการพัฒนาซอฟต์แวร์และสถาปัตยกรรมระบบ",
-    "defaultLanguage": "th",
+    "description": "Notes on software development and system architecture",
+    "defaultLanguage": "en",
     "accentColor": "#0ea5e9",
     "fontFamily": "Inter"
   }'
@@ -402,7 +402,7 @@ cd console
 npm test
 ```
 - รันการทดสอบ Component สำหรับ `SeoPreviewModal.test.tsx`, `PostSettingsDrawer.test.tsx`, `GeneralDomainTab.test.tsx`, และ `api.test.ts`
-- ใช้เวลาเพียง ~1.2 วินาที ด้วย Vitest + React Testing Library (JSDOM)
+- ชุดทดสอบรันด้วย Vitest และ React Testing Library (JSDOM)
 
 ---
 
