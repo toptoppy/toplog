@@ -344,7 +344,7 @@ class AiService(private val config: AppConfig) {
         }
     }
 
-    private data class Completion(val text: String, val tokens: Int?)
+    internal data class Completion(val text: String, val tokens: Int?)
 
     private suspend fun callChatCompletion(
         systemPrompt: String,

@@ -24,7 +24,7 @@ flowchart TD
 
     subgraph Applications["Application Tier"]
         ConsoleApp["Admin Console (Next.js 15 App Router)<br/>Port 3000"]
-        BackendApp["Core Backend & Delivery (Java 21, Kotlin 2.1, Ktor 3.1)<br/>Port 8080"]
+        BackendApp["Core Backend & Delivery (Java 21, Kotlin 2.5, Ktor 3.6)<br/>Port 8080"]
     end
 
     subgraph BackendModules["Ktor Core Subsystems"]
@@ -70,12 +70,12 @@ flowchart TD
 
 | ชั้น | เทคโนโลยี | เหตุผล |
 |---|---|---|
-| **ส่งหน้าเว็บและ API** | **Java 21, Kotlin 2.1, Ktor 3.1** | รองรับงานพร้อมกันสูงด้วย coroutine ที่เบา เริ่มทำงานเร็ว มีชนิดข้อมูลชัด ใช้หน่วยความจำต่ำ (ประมาณ 90MB ตอนมีโหลด) และส่งหน้าบล็อกสาธารณะได้ปริมาณสูง |
+| **ส่งหน้าเว็บและ API** | **Java 21, Kotlin 2.5, Ktor 3.6** | รองรับงานพร้อมกันสูงด้วย coroutine ที่เบา เริ่มทำงานเร็ว มีชนิดข้อมูลชัด ใช้หน่วยความจำต่ำ (ประมาณ 90MB ตอนมีโหลด) และส่งหน้าบล็อกสาธารณะได้ปริมาณสูง |
 | **หน้าคอนโซล** | **Next.js 15 + React 19** | เปลี่ยนหน้า SSR/ฝั่งไคลเอนต์ได้เร็ว ใช้ React Server Components เมื่อมีประโยชน์ โครงสร้าง App Router ชัด และรองรับ TypeScript สมัยใหม่ |
 | **ตัวแก้ไขข้อความจัดรูปแบบ** | **TipTap (ProseMirror)** | เป็นแบบ headless ขยายได้ สร้าง HTML เชิงความหมายและ JSON ที่มีโครงสร้าง รองรับทางลัด Markdown การฝังเนื้อหา การไฮไลต์โค้ด และตาราง |
 | **เอนจินเทมเพลต** | **Pebble Templates** | ไวยากรณ์แนว Jinja/Twig สำหรับ Java/Kotlin อยู่ใน sandbox แปลงเร็ว มีการสืบทอดในตัว (`{% extends %}` และ `{% block %}`) และนักพัฒนาเว็บปรับธีมได้ง่าย |
 | **ฐานข้อมูลและ ORM** | **PostgreSQL 18 + Exposed SQL** | ความสอดคล้องของข้อมูลเชิงสัมพันธ์ การรับประกัน ACID รองรับ JSONB และ DSL ของ Kotlin ผ่าน JetBrains Exposed |
-| **Migration** | **Flyway 10** | วิวัฒนาการสคีมาที่ปลอดภัย ทำซ้ำได้ อยู่ในระบบควบคุมเวอร์ชัน และรันอัตโนมัติตอนเริ่มทำงาน |
+| **Migration** | **Flyway 13** | วิวัฒนาการสคีมาที่ปลอดภัย ทำซ้ำได้ อยู่ในระบบควบคุมเวอร์ชัน และรันอัตโนมัติตอนเริ่มทำงาน |
 | **พร็อกซีขอบและ TLS** | **Caddy 2** | HTTPS อัตโนมัติ รองรับ HTTP/2 และ HTTP/3 และมี **On-Demand TLS** ให้โดเมนของตัวเองรับใบรับรองได้โดยไม่ต้องรีสตาร์ทเซิร์ฟเวอร์ |
 
 ---

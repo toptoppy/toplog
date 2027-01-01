@@ -10,7 +10,7 @@ services:
       POSTGRES_USER: ${DB_USER:-postgres}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-supersecurepassword123}
     ports:
-      - "5432:5432"
+      - "${POSTGRES_HOST_PORT:-5432}:5432"
     volumes:
       - toplog_pg_data:/var/lib/postgresql
     command:
@@ -50,7 +50,7 @@ services:
     container_name: toplog-backend
     restart: unless-stopped
     ports:
-      - "8080:8080"
+      - "${BACKEND_HOST_PORT:-8080}:8080"
     env_file:
       - .env.app
       # Local AI secrets (OPENROUTER_API_KEY / AI_MODEL); optional, gitignored.
@@ -86,7 +86,7 @@ services:
     container_name: toplog-console
     restart: unless-stopped
     ports:
-      - "3000:3000"
+      - "${CONSOLE_HOST_PORT:-3000}:3000"
     env_file:
       - .env.app
     environment:

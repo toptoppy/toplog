@@ -88,8 +88,8 @@ mkdir -p /opt/toplog && cd /opt/toplog
 ดาวน์โหลดไฟล์จากแท็กรีลีสที่ตั้งใจจะรัน:
 
 ```bash
-curl -sSL https://raw.githubusercontent.com/toptoppy/toplog/v1.8.3/docker-compose.prod.yml -o docker-compose.yml
-curl -sSL https://raw.githubusercontent.com/toptoppy/toplog/v1.8.3/Caddyfile -o Caddyfile
+curl -sSL https://raw.githubusercontent.com/toptoppy/toplog/v1.8.4/docker-compose.prod.yml -o docker-compose.yml
+curl -sSL https://raw.githubusercontent.com/toptoppy/toplog/v1.8.4/Caddyfile -o Caddyfile
 ```
 
 ### ขั้นที่ 3: ตั้งค่าตัวแปรสภาพแวดล้อม
@@ -115,7 +115,7 @@ JWT_ISSUER=toplog-backend
 JWT_AUDIENCE=toplog-console
 
 # Image tag. Use a released version, not latest.
-TOPLOG_VERSION=1.8.3
+TOPLOG_VERSION=1.8.4
 
 # System-Wide AI Fallback (Optional - can also be configured per-blog in UI)
 OPENROUTER_API_KEY=
@@ -156,13 +156,13 @@ docker compose ps
 ## 5. ดูแลรักษาและอัปเกรด
 
 ### อัปเดตเป็นรีลีสล่าสุด
-TopLog เผยแพร่อิมเมจ Docker `linux/amd64` ทุกแท็กรีลีสไปที่ GitHub Container Registry (`ghcr.io/toptoppy/toplog-*`) ให้ปัก `TOPLOG_VERSION` เป็นแท็กที่ปล่อยแล้ว เช่น `1.8.3`
+TopLog เผยแพร่อิมเมจ Docker `linux/amd64` ทุกแท็กรีลีสไปที่ GitHub Container Registry (`ghcr.io/toptoppy/toplog-*`) ให้ปัก `TOPLOG_VERSION` เป็นแท็กที่ปล่อยแล้ว เช่น `1.8.4`
 
 วิธีอัปเดต:
 ```bash
 cd /opt/toplog
 # Download docker-compose.prod.yml and Caddyfile from the new release tag
-# Set TOPLOG_VERSION in .env to the release you want, for example 1.8.3
+# Set TOPLOG_VERSION in .env to the release you want, for example 1.8.4
 docker compose pull
 docker compose up -d
 ```

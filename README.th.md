@@ -9,7 +9,7 @@
 [![CI](https://github.com/toptoppy/toplog/actions/workflows/security.yml/badge.svg)](https://github.com/toptoppy/toplog/actions/workflows/security.yml)
 [![GHCR](https://img.shields.io/badge/images-ghcr.io%2Ftoptoppy-blue)](https://github.com/toptoppy/toplog/pkgs/container/toplog-backend)
 
-**สแตก:** Java 21 · Kotlin 2.1 · Ktor 3.1 · Next.js 15 · React 19 · PostgreSQL 18 · Caddy 2
+**สแตก:** Java 21 · Kotlin 2.5 · Ktor 3.6 · Next.js 15 · React 19 · PostgreSQL 18 · Caddy 2
 
 บล็อกตัวอย่างหลังบูตครั้งแรก: [http://tech.localhost](http://tech.localhost) ชุดที่ขึ้นเซิร์ฟเวอร์แล้ว: [tech.blog.kananek.top](https://tech.blog.kananek.top)
 

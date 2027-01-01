@@ -32,7 +32,7 @@ This guide walks you through setting up, configuring, and operating **TopLog**, 
 
 The easiest and recommended way to run the platform is using Docker Compose. It orchestrates all four core services:
 - **`toplog-postgres`**: PostgreSQL 18 database.
-- **`toplog-backend`**: Java 21, Kotlin 2.1, and Ktor delivery/API service.
+- **`toplog-backend`**: Java 21, Kotlin 2.5, and Ktor delivery/API service.
 - **`toplog-console`**: Next.js 15 + React 19 studio.
 - **`toplog-caddy`**: Reverse proxy with automatic On-Demand TLS certificate management.
 
@@ -108,6 +108,8 @@ AI_API_KEY=
 AI_BASE_URL=https://api.openai.com/v1
 AI_MODEL=gpt-4o-mini
 ```
+
+If host ports 5432, 8080, or 3000 are already taken, set `POSTGRES_HOST_PORT`, `BACKEND_HOST_PORT`, or `CONSOLE_HOST_PORT` in a `.env` file next to `docker-compose.yml`, or export them in the shell. Compose interpolates published ports from `.env` or the shell.
 
 > [!IMPORTANT]
 > In production environments, generate a cryptographically strong 32+ character random string for `JWT_SECRET` and replace `DB_PASSWORD`.
@@ -225,6 +227,8 @@ export STORAGE_UPLOADS_DIR="./uploads"
 ./gradlew run
 ```
 The backend starts on `http://localhost:8080`. Flyway will automatically apply migrations.
+
+If an existing local volume fails Flyway validation, keep that volume as a backup and start a new volume. Repair history only when the applied migration files still match the current files. Do not edit applied migration files.
 
 ### 3. Console Startup
 ```bash

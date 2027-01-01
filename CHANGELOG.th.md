@@ -9,6 +9,8 @@
 
 ## [Unreleased]
 
+## [1.8.4] - 2027-01-01
+
 ### Added
 
 - คู่มือปฏิบัติภาษาอังกฤษที่ `docs/COOKBOOK.md` คู่กับ `docs/COOKBOOK_TH.md`
@@ -21,6 +23,16 @@
 - override ของ postcss ตามเวอร์ชันของ dependency โดยตรง เพื่อให้ Dependabot อัปเดต postcss ได้
 - ค่าเริ่มต้นของโปรเจกต์และภาพตัวอย่างใน README ใช้ภาษาอังกฤษเป็นหลัก และยังมีเอกสารภาษาไทย
 - ตัวอย่างใน Cookbook สร้างบล็อกด้วย `defaultLanguage` เป็น `en`
+- โพสต์เทรลตัวอย่าง 13, 14 และ 16 ถูกเขียนเป็นภาษาอังกฤษเมื่อยังเป็นข้อความ seed เดิมจาก V10
+- Flyway V20 อัปเดตข้อความโพสต์ตัวอย่างจาก Kotlin 2.1 เป็น Kotlin 2.5 เมื่อยังมีข้อความ seed เดิมอยู่
+- พอร์ตโฮสต์ของ Compose ท้องถิ่นเปลี่ยนได้ด้วย `POSTGRES_HOST_PORT`, `BACKEND_HOST_PORT` และ `CONSOLE_HOST_PORT`
+- สแตกแบ็กเอนด์เป็น Kotlin 2.5.0, Ktor 3.6.3 และ Flyway 13.15.0 ส่วนเทสแบ็กเอนด์ใช้ JUnit 6.1.3
+- Dependabot รับอัปเดต Kotlin 2.5.x และ Ktor 3.x ได้ และยังกันคอมไพเลอร์รุ่นถัดไป Tailwind 4 และ major อื่นไว้
+- ปรับเวอร์ชันแอป ค่าเริ่มต้นอิมเมจสำหรับขึ้นเซิร์ฟเวอร์จริง และเอกสารผู้ดูแลให้ตรงกับ v1.8.4
+
+### Fixed
+
+- การอัปโหลดแบบ multipart ปล่อยพาร์ทของ Ktor ด้วย `release()`
 
 ## [1.8.3] - 2027-01-01
 
@@ -96,7 +108,8 @@
 
 - รีลีสแรกของแพลตฟอร์มบล็อกแบบ self-hosted ที่รองรับหลายเว็บ
 
-[Unreleased]: https://github.com/toptoppy/toplog/compare/v1.8.3...HEAD
+[Unreleased]: https://github.com/toptoppy/toplog/compare/v1.8.4...HEAD
+[1.8.4]: https://github.com/toptoppy/toplog/compare/v1.8.3...v1.8.4
 [1.8.3]: https://github.com/toptoppy/toplog/compare/v1.8.2...v1.8.3
 [1.8.2]: https://github.com/toptoppy/toplog/compare/v1.8.1...v1.8.2
 [1.8.1]: https://github.com/toptoppy/toplog/compare/v1.8.0...v1.8.1
