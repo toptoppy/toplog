@@ -22,7 +22,7 @@ The fastest way to provide a local PostgreSQL instance is using Docker:
 docker compose up -d db
 ```
 
-This starts PostgreSQL on port `5432` with user `postgres` and database `blogdb`. If that host port is taken, set `POSTGRES_HOST_PORT` in a `.env` file next to `docker-compose.yml`, or export it in the shell.
+This starts PostgreSQL on port `5432` with user `postgres` and database `blogdb`. If that host port is taken, set `POSTGRES_HOST_PORT` in a `.env` file next to `docker-compose.yml`, or export it in the shell. Then point `DATABASE_URL` at that published host port.
 
 ---
 
@@ -46,7 +46,8 @@ export STORAGE_UPLOADS_DIR="./uploads"
 
 - Flyway migrations run automatically on startup.
 - The Ktor server listens at **`http://localhost:8080`**. Set `PORT` when 8080 is already taken.
-- Health check: `curl http://localhost:8080/health`.
+- If `POSTGRES_HOST_PORT` is set, use that port in `DATABASE_URL` instead of `5432`.
+- Health check: `curl http://localhost:8080/health`. If `PORT` is set, use that port.
 - If startup fails Flyway validation on an old local volume, keep that volume as a backup and start a new volume. Repair history only when the applied migration files still match the current files.
 
 ### Useful Gradle Tasks
@@ -79,7 +80,7 @@ npm run dev
 ```
 
 - The Next.js dev server starts at **`http://localhost:3000`** with Hot Module Replacement (HMR).
-- API requests are proxied directly to `http://localhost:8080`.
+- API requests are proxied to `http://localhost:8080` by default. If the backend is not on port 8080, set `BACKEND_API_URL` to that backend URL before `npm run dev`.
 
 ### Useful Frontend Scripts
 

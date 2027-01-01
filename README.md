@@ -11,7 +11,7 @@ Self-hosted, multi-tenant blogging platform. One deployment can host many blogs 
 
 **Stack:** Java 21 · Kotlin 2.5 · Ktor 3.6 · Next.js 15 · React 19 · PostgreSQL 18 · Caddy 2
 
-Seeded sample blog after first boot: [http://tech.localhost](http://tech.localhost). Live deployment: [tech.blog.kananek.top](https://tech.blog.kananek.top)
+Seeded English sample blog after first boot: [http://tech.localhost](http://tech.localhost). Live deployment: [tech.blog.kananek.top](https://tech.blog.kananek.top)
 
 Operator cookbook: [docs/COOKBOOK.md](docs/COOKBOOK.md) ([ไทย](docs/COOKBOOK_TH.md))
 
@@ -80,6 +80,8 @@ cp .env.example .env.app
 docker compose up -d --build
 ```
 
+If host ports 5432, 8080, or 3000 are already taken, set `POSTGRES_HOST_PORT`, `BACKEND_HOST_PORT`, or `CONSOLE_HOST_PORT` in a `.env` file next to `docker-compose.yml`, or export them in the shell.
+
 Map local hostnames if your OS does not already resolve `*.localhost`:
 
 ```text
@@ -94,7 +96,7 @@ Then open:
 | Studio | [http://console.localhost](http://console.localhost) or [http://localhost:3000](http://localhost:3000) |
 | Sample blog | [http://tech.localhost](http://tech.localhost) |
 
-The first boot seeds a local admin account:
+The first boot seeds an English sample blog and a local admin account:
 
 - Email: `admin@example.com`
 - Password: `password123`

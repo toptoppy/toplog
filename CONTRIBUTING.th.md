@@ -10,7 +10,8 @@
 
 1. ติดตั้ง JDK 21, Node.js 22 และ Docker
 2. คัดลอก `.env.example` เป็น `.env.app`
-3. ทำตาม [DEV.th.md](DEV.th.md) หากพัฒนาบนเครื่องโดยตรง หรือรัน `docker compose up -d --build`
+3. ถ้าพอร์ตโฮสต์ 5432, 8080 หรือ 3000 ถูกใช้อยู่ ให้ตั้ง `POSTGRES_HOST_PORT`, `BACKEND_HOST_PORT` หรือ `CONSOLE_HOST_PORT` ในไฟล์ `.env` ที่อยู่ข้าง `docker-compose.yml` หรือส่งออกในเชลล์
+4. ทำตาม [DEV.th.md](DEV.th.md) หากพัฒนาบนเครื่องโดยตรง หรือรัน `docker compose up -d --build`
 
 ## การทดสอบ
 

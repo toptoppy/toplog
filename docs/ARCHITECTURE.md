@@ -202,7 +202,7 @@ sequenceDiagram
 
 `POST /api/console/.../revisions/:revId/restore` remains the bodyless legacy rollback endpoint for existing clients. It restores the saved variant under the caller's normal author/editor permissions and public-slug validation. Studio uses the separate `studio-restore` endpoint so working-copy recovery cannot silently replace the live article.
 
-Creating a missing language variant uses `POST /api/console/blogs/:id/posts/:id/variants/:lang`; it is create-only and returns `409 Conflict` if another session created that language first. The `PUT` variant endpoint remains an upsert for existing integrations.
+Supported language codes are `en` and `th`. Creating a missing language variant uses `POST /api/console/blogs/:id/posts/:id/variants/:lang`; it is create-only and returns `409 Conflict` if another session created that language first. The `PUT` variant endpoint remains an upsert for existing integrations.
 
 ---
 

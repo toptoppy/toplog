@@ -2,7 +2,7 @@
 
 [English](README.md) | [ไทย](README.th.md)
 
-Modern, high-performance blogging engine and multi-tenant headless CMS built with **Kotlin**, **Ktor 3.x**, and **PostgreSQL**.
+Modern, high-performance blogging engine and multi-tenant headless CMS built with **Java 21**, **Kotlin 2.5**, **Ktor 3.6**, **Flyway 13**, and **PostgreSQL 18**.
 
 ## Architecture & Features
 
@@ -29,18 +29,20 @@ Modern, high-performance blogging engine and multi-tenant headless CMS built wit
    ```bash
    docker run --name toplog-postgres -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=blogdb -p 5432:5432 -d postgres:18-alpine
    ```
+   If host port 5432 is already taken, publish another host port and point `DATABASE_URL` at that port.
 
 2. **Run the Application**:
    ```bash
    ./gradlew run
    ```
-   Flyway will automatically apply database migrations on startup.
+   Flyway will automatically apply database migrations on startup. The backend listens on port 8080. Set `PORT` when 8080 is already taken, and point `DATABASE_URL` at the published PostgreSQL host port.
 
 3. **Verify Health**:
    ```bash
    curl http://localhost:8080/health
    # Returns: {"status": "UP"}
    ```
+   If `PORT` is set, use that port in the health check.
 
 ---
 
@@ -53,10 +55,10 @@ Modern, high-performance blogging engine and multi-tenant headless CMS built wit
 
 ### 2. Console Management (`/api/console`)
 - `GET /api/console/blogs` - List user's blogs
-- `POST /api/console/blogs` - Create a new blog (`{ subdomain, title, defaultLanguage }`)
+- `POST /api/console/blogs` - Create a new blog (`{ subdomain, title, defaultLanguage }`). `defaultLanguage` is `en` or `th`.
 - `GET /api/console/blogs/{blogId}/posts` - List posts (supports `?language=en&status=PUBLISHED&isPage=false`)
 - `POST /api/console/blogs/{blogId}/posts` - Create post with initial language variant
-- `PUT /api/console/blogs/{blogId}/posts/{postId}/variants/{lang}` - Update/create localized variant (TipTap JSON & HTML)
+- `PUT /api/console/blogs/{blogId}/posts/{postId}/variants/{lang}` - Update/create localized variant (TipTap JSON & HTML). `{lang}` is `en` or `th`.
 - `POST /api/console/blogs/{blogId}/media` - Upload image/asset (multipart)
 
 ### 3. Public Blog Delivery Engine

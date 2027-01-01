@@ -2,7 +2,7 @@
 
 [English](README.md) | [ไทย](README.th.md)
 
-คอนโซลผู้เขียนและสตูดิโอแก้ไขข้อความ พัฒนาด้วย **Next.js (App Router)**, **TypeScript**, **TipTap Editor** และ **Tailwind CSS**
+คอนโซลผู้เขียนและสตูดิโอแก้ไขข้อความ พัฒนาด้วย **Next.js 15 (App Router)**, **React 19**, **TypeScript**, **TipTap Editor** และ **Tailwind CSS 3**
 
 ## ความสามารถ
 
@@ -16,7 +16,7 @@
   - ขั้นตอนฉบับร่างและการเผยแพร่แยกตามคำแปล
 - **อัปโหลดสื่อ**: อัปโหลดรูปไปยังแบ็กเอนด์แบบ multipart
 - **แท็กและหมวดหมู่**: สร้าง เชื่อม และจัดแท็ก
-- **ส่งต่อ API แบบโปร่งใส**: Next.js ส่งต่อ `/api/*` และ `/uploads/*` ไปยังแบ็กเอนด์ Ktor (`http://localhost:8080`) จึงไม่ติดปัญหา CORS
+- **ส่งต่อ API แบบโปร่งใส**: Next.js ส่งต่อ `/api/*` และ `/uploads/*` ไปยังแบ็กเอนด์ Ktor (`http://localhost:8080` เป็นค่าเริ่มต้น) จึงไม่ติดปัญหา CORS ถ้าแบ็กเอนด์ไม่ได้อยู่ที่ URL นั้น ให้ตั้ง `BACKEND_API_URL`
 
 ## รันบนเครื่อง
 
@@ -29,4 +29,4 @@
    ```bash
    npm run dev
    ```
-   เปิด [http://localhost:3000](http://localhost:3000) ในเบราว์เซอร์
+   เปิด [http://localhost:3000](http://localhost:3000) ในเบราว์เซอร์ ถ้าแบ็กเอนด์ไม่ได้อยู่ที่ `http://localhost:8080` ให้ตั้ง `BACKEND_API_URL` ก่อน `npm run dev`

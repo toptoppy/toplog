@@ -22,7 +22,7 @@
 docker compose up -d db
 ```
 
-คำสั่งนี้เริ่ม PostgreSQL ที่พอร์ต `5432` ด้วยผู้ใช้ `postgres` และฐานข้อมูล `blogdb` หากพอร์ตนี้ถูกใช้อยู่ ให้ตั้ง `POSTGRES_HOST_PORT` ในไฟล์ `.env` ที่อยู่ข้าง `docker-compose.yml` หรือส่งออกในเชลล์
+คำสั่งนี้เริ่ม PostgreSQL ที่พอร์ต `5432` ด้วยผู้ใช้ `postgres` และฐานข้อมูล `blogdb` หากพอร์ตนี้ถูกใช้อยู่ ให้ตั้ง `POSTGRES_HOST_PORT` ในไฟล์ `.env` ที่อยู่ข้าง `docker-compose.yml` หรือส่งออกในเชลล์ แล้วชี้ `DATABASE_URL` ไปที่พอร์ตโฮสต์ที่เผยแพร่ไว้
 
 ---
 
@@ -46,7 +46,8 @@ export STORAGE_UPLOADS_DIR="./uploads"
 
 - Flyway รัน migration อัตโนมัติตอนเริ่มทำงาน
 - เซิร์ฟเวอร์ Ktor ฟังที่ **`http://localhost:8080`** ถ้าพอร์ต 8080 ถูกใช้อยู่ ให้ตั้ง `PORT`
-- ตรวจสุขภาพ: `curl http://localhost:8080/health`
+- ถ้าตั้ง `POSTGRES_HOST_PORT` ไว้ ให้ใช้พอร์ตนั้นใน `DATABASE_URL` แทน `5432`
+- ตรวจสุขภาพ: `curl http://localhost:8080/health` ถ้าตั้ง `PORT` ไว้ ให้ใช้พอร์ตนั้น
 - ถ้าสตาร์ทไม่ขึ้นเพราะ Flyway ตรวจ volume เก่าไม่ผ่าน ให้เก็บ volume นั้นไว้เป็นสำรอง แล้วเริ่ม volume ใหม่ ซ่อมประวัติได้เฉพาะเมื่อไฟล์ migration ที่ใช้ไปแล้วยังตรงกับไฟล์ปัจจุบัน
 
 ### คำสั่ง Gradle ที่ใช้บ่อย
@@ -79,7 +80,7 @@ npm run dev
 ```
 
 - เซิร์ฟเวอร์พัฒนาของ Next.js เริ่มที่ **`http://localhost:3000`** พร้อม Hot Module Replacement (HMR)
-- คำขอ API ถูกส่งต่อไปที่ `http://localhost:8080`
+- คำขอ API ถูกส่งต่อไปที่ `http://localhost:8080` เป็นค่าเริ่มต้น ถ้าแบ็กเอนด์ไม่ได้อยู่ที่พอร์ต 8080 ให้ตั้ง `BACKEND_API_URL` เป็น URL ของแบ็กเอนด์นั้นก่อน `npm run dev`
 
 ### สคริปต์ฝั่งหน้าเว็บที่ใช้บ่อย
 

@@ -64,6 +64,7 @@ graph TD
    ```bash
    cp .env.example .env.app
    ```
+   ถ้าพอร์ตโฮสต์ 5432, 8080 หรือ 3000 ถูกใช้อยู่ ให้ตั้ง `POSTGRES_HOST_PORT`, `BACKEND_HOST_PORT` หรือ `CONSOLE_HOST_PORT` ในไฟล์ `.env` ที่อยู่ข้าง `docker-compose.yml` หรือส่งออกในเชลล์
 
 2. **สั่งรันคอนเทนเนอร์ทั้งหมดผ่าน Docker Compose:**
    ```bash
@@ -75,10 +76,10 @@ graph TD
    docker compose ps
    ```
    *ผลลัพธ์ที่ถูกต้อง คอนเทนเนอร์ทั้ง 4 ตัวต้องขึ้นสถานะ `Up` โดย `toplog-postgres` และ `toplog-console` ต้องเป็น `healthy` ด้วย:*
-   - `toplog-backend` (Port 8080)
-   - `toplog-console` (Port 3000)
+   - `toplog-backend` (Port 8080 หรือ `BACKEND_HOST_PORT`)
+   - `toplog-console` (Port 3000 หรือ `CONSOLE_HOST_PORT`)
    - `toplog-caddy` (Port 80, 443)
-   - `toplog-postgres` (Port 5432)
+   - `toplog-postgres` (Port 5432 หรือ `POSTGRES_HOST_PORT`)
 
 4. **ตั้งค่า Local Domain Resolution ใน `/etc/hosts`:**
    เปิดไฟล์ `/etc/hosts` (macOS/Linux) หรือ `C:\Windows\System32\drivers\etc\hosts` (Windows) ด้วยสิทธิ์ Admin แล้วเพิ่มบรรทัดต่อไปนี้:
@@ -91,7 +92,7 @@ graph TD
    - **Admin Console**: [http://console.localhost](http://console.localhost)
      - **Email**: `admin@example.com`
      - **Password**: `password123`
-   - **บล็อกตัวอย่าง (Public Blog)**: [http://tech.localhost](http://tech.localhost)
+   - **บล็อกตัวอย่าง (Public Blog)**: [http://tech.localhost](http://tech.localhost) (เนื้อหา seed ภาษาอังกฤษ ภาษาหลัก `en`)
 
 ---
 
@@ -163,7 +164,7 @@ TipTap Editor ใน TopLog รองรับการจัดรูปแบ�
 - ระบบจะอัปโหลดไปยัง Storage ของบล็อกนั้นๆ โดยแยกโฟลเดอร์ตาม ID และป้องกัน Path Traversal อัตโนมัติ
 
 ### 3. การสร้างเนื้อหาหลายภาษา (Language Variants)
-TopLog จัดเก็บ 1 โพสต์ (`Posts`) ให้มีหลายฉบับภาษา (`PostVariants`) ได้อย่างเป็นอิสระต่อกัน:
+TopLog จัดเก็บ 1 โพสต์ (`Posts`) ให้มีหลายฉบับภาษา (`PostVariants`) ได้อย่างเป็นอิสระต่อกัน ภาษาที่รองรับคือ `en` และ `th`:
 1. ที่แถบด้านบนของบทความ จะมีปุ่มเลือกภาษา เช่น `[EN]`, `[TH]`, `[+ Add Language]`
 2. คลิก **"+ Add Language"** เลือกภาษาที่ต้องการ (เช่น `th`)
 3. กรอก Title และ Slug ประจำภาษานั้น (เช่น `getting-started-th`)
@@ -190,17 +191,17 @@ TopLog ฝังระบบ AI อัจฉริยะที่เชื่อ
 ### 1. การตั้งค่า API Key
 คุณสามารถระบุ API Key ได้ 2 ระดับ:
 - **ระดับระบบ**: กำหนดในไฟล์ `.env.app` (`OPENROUTER_API_KEY=sk-or-v1-...` หรือ `AI_API_KEY=sk-...`)
-- **ระดับบล็อก (Per-Blog Key)**: ไปที่หน้า **Settings > AI Settings** ใน Console
+- **ระดับบล็อก (Per-Blog Key)**: ไปที่หน้า **Settings > AI provider** ใน Console
   - เลือก Provider Preset (OpenRouter, OpenAI, Groq, DeepSeek, หรือ Custom)
   - ใส่ API Key ส่วนตัวของบล็อก
-  - กดปุ่ม **"Test Connection"** เพื่อตรวจสอบความถูกต้อง
+  - กดปุ่ม **"Test connection"** เพื่อตรวจสอบความถูกต้อง
 
 ### 2. สูตรการแปลบทความ 1-Click Translation
 1. เปิดบทความต้นฉบับ (เช่น ภาษาอังกฤษ)
-2. คลิกปุ่ม **"AI Actions" > "Translate with AI"**
+2. คลิกปุ่ม **"AI Translate"**
 3. เลือกภาษาปลายทาง (เช่น `Thai (th)`)
-4. AI จะแปลทั้งหัวข้อ, Slug, สรุปย่อ และเนื้อหา HTML โดยยังคงรักษารูปแบบ Markdown, โค้ด และรูปภาพไว้ครบถ้วน
-5. ตรวจทานเนื้อหาแล้วกด **"Save as Thai Variant"**
+4. กด **"Translate to Thai"** แล้ว AI จะแปลทั้งหัวข้อ, Slug, สรุปย่อ และเนื้อหา HTML โดยยังคงรักษารูปแบบ Markdown, โค้ด และรูปภาพไว้ครบถ้วน
+5. ตรวจทานเนื้อหาแล้วกด **"Save as draft"**
 
 ### 3. สูตรการสร้าง SEO Meta Description ด้วย AI
 1. เปิดลิ้นชัก **"Settings"** หรือคลิก **"SEO & Social"**
@@ -469,6 +470,7 @@ docker compose ps
   ```bash
   curl -i -H "Host: tech.localhost" http://localhost:8080/
   ```
+  ถ้าตั้ง `BACKEND_HOST_PORT` ไว้ ให้ใช้พอร์ตโฮสต์นั้นแทน 8080
 
 ### Q2: Caddy ไม่ออกใบรับรอง SSL สำหรับ Custom Domain
 * **สาเหตุ**: ระเบียน DNS ยังไม่ได้ชี้มาที่เซิร์ฟเวอร์ หรือ Endpoint `/api/internal/check-domain` ปฏิเสธคำขอ
@@ -478,6 +480,7 @@ docker compose ps
      ```bash
      curl -i "http://localhost:8080/api/internal/check-domain?domain=yourdomain.com"
      ```
+     ถ้าตั้ง `BACKEND_HOST_PORT` ไว้ ให้ใช้พอร์ตโฮสต์นั้นแทน 8080
      หากตอบ `200 OK` Caddy จะสามารถออกใบรับรองได้ทันทีเมื่อมีคนเรียกเข้าผ่านพอร์ต 443
 
 ### Q3: ลืมรหัสผ่านของบัญชีผู้ดูแลระบบ (Admin Password Reset)

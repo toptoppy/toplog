@@ -64,6 +64,7 @@ This recipe starts TopLog on a local machine in a few minutes.
    ```bash
    cp .env.example .env.app
    ```
+   If host ports 5432, 8080, or 3000 are already taken, set `POSTGRES_HOST_PORT`, `BACKEND_HOST_PORT`, or `CONSOLE_HOST_PORT` in a `.env` file next to `docker-compose.yml`, or export them in the shell.
 
 2. **Start every container with Docker Compose:**
    ```bash
@@ -75,10 +76,10 @@ This recipe starts TopLog on a local machine in a few minutes.
    docker compose ps
    ```
    *All four containers should be `Up`. `toplog-postgres` and `toplog-console` should also be `healthy`:*
-   - `toplog-backend` (port 8080)
-   - `toplog-console` (port 3000)
+   - `toplog-backend` (port 8080, or `BACKEND_HOST_PORT`)
+   - `toplog-console` (port 3000, or `CONSOLE_HOST_PORT`)
    - `toplog-caddy` (ports 80 and 443)
-   - `toplog-postgres` (port 5432)
+   - `toplog-postgres` (port 5432, or `POSTGRES_HOST_PORT`)
 
 4. **Add local hostnames in `/etc/hosts`:**
    Open `/etc/hosts` on macOS or Linux, or `C:\Windows\System32\drivers\etc\hosts` on Windows, as an administrator, and add:
@@ -91,7 +92,7 @@ This recipe starts TopLog on a local machine in a few minutes.
    - **Admin console**: [http://console.localhost](http://console.localhost)
      - **Email**: `admin@example.com`
      - **Password**: `password123`
-   - **Sample blog**: [http://tech.localhost](http://tech.localhost)
+   - **Sample blog**: [http://tech.localhost](http://tech.localhost) (English seed content, default language `en`)
 
 ---
 
@@ -163,7 +164,7 @@ The TipTap editor supports rich formatting, image drop, and parallel language va
 - TopLog stores the file in that blog's upload folder, keyed by blog ID, and blocks path traversal.
 
 ### 3. Language variants
-One post (`Posts`) can have several language variants (`PostVariants`):
+One post (`Posts`) can have several language variants (`PostVariants`). Supported languages are `en` and `th`.
 1. The post toolbar shows language buttons such as `[EN]`, `[TH]`, and `[+ Add Language]`.
 2. Click **"+ Add Language"** and choose a language, for example `th`.
 3. Enter the title and slug for that language, for example `getting-started-th`.
@@ -190,17 +191,17 @@ TopLog can call **OpenRouter**, **OpenAI**, **Groq**, **DeepSeek**, or another p
 ### 1. Set the API key
 You can set a key at two levels:
 - **System level**: in `.env.app` (`OPENROUTER_API_KEY=sk-or-v1-...` or `AI_API_KEY=sk-...`)
-- **Per-blog key**: **Settings > AI Settings** in the console
+- **Per-blog key**: **Settings > AI provider** in the console
   - Choose a provider preset (OpenRouter, OpenAI, Groq, DeepSeek, or Custom)
   - Enter the blog's own API key
-  - Click **"Test Connection"**
+  - Click **"Test connection"**
 
 ### 2. One-click translation
 1. Open the source post, for example the English version.
-2. Click **"AI Actions" > "Translate with AI"**.
+2. Click **"AI Translate"**.
 3. Choose the target language, for example `Thai (th)`.
-4. The assistant translates the title, slug, excerpt, and HTML body, and keeps Markdown, code, and images.
-5. Review the result, then click **"Save as Thai Variant"**.
+4. Click **"Translate to Thai"**. The assistant translates the title, slug, excerpt, and HTML body, and keeps Markdown, code, and images.
+5. Review the result, then click **"Save as draft"**.
 
 ### 3. Generate an SEO meta description
 1. Open the **"Settings"** drawer or click **"SEO & Social"**.
@@ -469,6 +470,7 @@ All four containers (`toplog-caddy`, `toplog-console`, `toplog-backend`, `toplog
   ```bash
   curl -i -H "Host: tech.localhost" http://localhost:8080/
   ```
+  If `BACKEND_HOST_PORT` is set, use that host port instead of 8080.
 
 ### Q2: Caddy does not issue a TLS certificate for a custom domain
 * **Cause**: DNS does not point at the server yet, or `/api/internal/check-domain` rejected the request.
@@ -478,6 +480,7 @@ All four containers (`toplog-caddy`, `toplog-console`, `toplog-backend`, `toplog
      ```bash
      curl -i "http://localhost:8080/api/internal/check-domain?domain=yourdomain.com"
      ```
+     If `BACKEND_HOST_PORT` is set, use that host port instead of 8080.
      If it returns `200 OK`, Caddy can issue a certificate on the next HTTPS request to port 443.
 
 ### Q3: Reset a forgotten admin password
